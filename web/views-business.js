@@ -517,6 +517,56 @@
     return edit.reason || '';
   }
 
+  function closeSearchSelect(wrapper, restore = true) {
+    const input = wrapper.querySelector('[data-search-select-input]');
+    const hidden = wrapper.querySelector('input[type="hidden"]');
+    const menu = wrapper.querySelector('[data-search-select-menu]');
+    if (!menu) return;
+    menu.classList.add('hidden');
+    if (!restore || !input || !hidden) return;
+    if (hidden.value === '') {
+      input.value = '';
+      return;
+    }
+    const option = Array.from(menu.querySelectorAll('.search-select-option')).find((item) => item.dataset.value === hidden.value);
+    input.value = option ? option.textContent.trim() : hidden.value;
+  }
+
+  function showAllSearchOptions(wrapper) {
+    const menu = wrapper.querySelector('[data-search-select-menu]');
+    const empty = wrapper.querySelector('[data-search-select-empty]');
+    if (!menu) return;
+    menu.querySelectorAll('.search-select-option').forEach((option) => option.classList.remove('hidden'));
+    if (empty) empty.classList.add('hidden');
+  }
+
+  function filterSearchSelect(wrapper) {
+    const input = wrapper.querySelector('[data-search-select-input]');
+    const menu = wrapper.querySelector('[data-search-select-menu]');
+    const empty = wrapper.querySelector('[data-search-select-empty]');
+    if (!input || !menu) return;
+    const query = input.value.trim().toLowerCase();
+    let visible = 0;
+    menu.querySelectorAll('.search-select-option').forEach((option) => {
+      const text = (option.dataset.search || option.textContent || '').toLowerCase();
+      const match = !query || text.includes(query);
+      option.classList.toggle('hidden', !match);
+      if (match) visible += 1;
+    });
+    if (empty) empty.classList.toggle('hidden', visible > 0);
+  }
+
+  function selectSearchOption(wrapper, option) {
+    const input = wrapper.querySelector('[data-search-select-input]');
+    const hidden = wrapper.querySelector('input[type="hidden"]');
+    const menu = wrapper.querySelector('[data-search-select-menu]');
+    if (!input || !hidden) return;
+    hidden.value = option.dataset.value || '';
+    input.value = hidden.value === '' ? '' : option.textContent.trim();
+    if (menu) menu.classList.add('hidden');
+    input.blur();
+  }
+
   async function renderEditInput(input, currentValue, id, opts = {}) {
     const spec = input || { kind: 'text' };
     const current = currentValue === null || currentValue === undefined ? '' : currentValue;
@@ -553,13 +603,27 @@
         a[1].localeCompare(b[1], 'zh-Hans-CN') || a[0].localeCompare(b[0])
       ));
       const allowEmpty = spec.optional || currentStr === '';
-      return `<select id="${esc(id)}" class="input">
-        ${allowEmpty ? '<option value="">（空）</option>' : ''}
-        ${sorted.map(([value, label]) => {
+      const currentLabel = optionMap.get(currentStr) || currentStr;
+      const display = currentStr === '' ? '' : (
+        currentLabel && currentLabel !== currentStr ? `${currentLabel} · ${currentStr}` : currentStr
+      );
+      const optionHtml = [
+        allowEmpty
+          ? '<button type="button" tabindex="-1" class="search-select-option" data-value="" data-search="空 清空" data-label="">（清空 / 空）</button>'
+          : '',
+        ...sorted.map(([value, label]) => {
           const text = label && label !== value ? `${label} · ${value}` : value;
-          return `<option value="${esc(value)}" ${value === currentStr ? 'selected' : ''}>${esc(text)}</option>`;
-        }).join('')}
-      </select>`;
+          return `<button type="button" tabindex="-1" class="search-select-option" data-value="${esc(value)}" data-search="${esc(`${label} ${value}`.toLowerCase())}" data-label="${esc(label)}">${esc(text)}</button>`;
+        }),
+      ].join('');
+      return `<div class="search-select" data-search-select>
+        <input type="hidden" id="${esc(id)}" value="${esc(currentStr)}">
+        <input type="text" class="input search-select-input" id="${esc(id)}-search" value="${esc(display)}" placeholder="搜索中文名或 key…" autocomplete="off" data-search-select-input>
+        <div class="search-select-menu hidden" data-search-select-menu>
+          ${optionHtml}
+          <div class="search-select-empty hidden" data-search-select-empty>没有匹配项</div>
+        </div>
+      </div>`;
     }
     if (spec.kind === 'number') {
       const step = spec.integer ? '1' : 'any';
@@ -820,4 +884,89 @@
       ],
     });
   }
+
+  document.addEventListener('focusin', (ev) => {
+    const input = ev.target.closest && ev.target.closest('[data-search-select-input]');
+    if (!input) return;
+    const wrapper = input.closest('[data-search-select]');
+    if (!wrapper) return;
+    document.querySelectorAll('[data-search-select]').forEach((other) => {
+      if (other !== wrapper) closeSearchSelect(other, true);
+    });
+    const menu = wrapper.querySelector('[data-search-select-menu]');
+    if (menu) menu.classList.remove('hidden');
+    showAllSearchOptions(wrapper);
+    setTimeout(() => { if (document.activeElement === input) input.select(); }, 0);
+  });
+
+  document.addEventListener('input', (ev) => {
+    const input = ev.target.closest && ev.target.closest('[data-search-select-input]');
+    if (!input) return;
+    const wrapper = input.closest('[data-search-select]');
+    if (!wrapper) return;
+    const menu = wrapper.querySelector('[data-search-select-menu]');
+    if (menu) menu.classList.remove('hidden');
+    filterSearchSelect(wrapper);
+  });
+
+  document.addEventListener('mousedown', (ev) => {
+    if (ev.target.closest && ev.target.closest('.search-select-option')) ev.preventDefault();
+  });
+
+  document.addEventListener('click', (ev) => {
+    const option = ev.target.closest && ev.target.closest('.search-select-option');
+    if (option) {
+      const wrapper = option.closest('[data-search-select]');
+      if (wrapper) selectSearchOption(wrapper, option);
+      ev.preventDefault();
+      return;
+    }
+    const activeInput = ev.target.closest && ev.target.closest('[data-search-select-input]');
+    if (activeInput) {
+      const wrapper = activeInput.closest('[data-search-select]');
+      const menu = wrapper && wrapper.querySelector('[data-search-select-menu]');
+      if (menu && menu.classList.contains('hidden')) {
+        menu.classList.remove('hidden');
+        if (wrapper) showAllSearchOptions(wrapper);
+      }
+      return;
+    }
+    if (ev.target.closest && ev.target.closest('[data-search-select]')) return;
+    document.querySelectorAll('[data-search-select]').forEach((wrapper) => closeSearchSelect(wrapper, true));
+  });
+
+  document.addEventListener('focusout', (ev) => {
+    const input = ev.target.closest && ev.target.closest('[data-search-select-input]');
+    if (!input) return;
+    const wrapper = input.closest('[data-search-select]');
+    if (!wrapper) return;
+    if (ev.relatedTarget && wrapper.contains(ev.relatedTarget)) return;
+    setTimeout(() => {
+      if (!wrapper.contains(document.activeElement)) closeSearchSelect(wrapper, true);
+    }, 0);
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    const input = ev.target.closest && ev.target.closest('[data-search-select-input]');
+    if (!input) return;
+    const wrapper = input.closest('[data-search-select]');
+    const menu = wrapper && wrapper.querySelector('[data-search-select-menu]');
+    if (!menu || menu.classList.contains('hidden')) return;
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      closeSearchSelect(wrapper, true);
+      return;
+    }
+    if (ev.key === 'Enter') {
+      const options = Array.from(menu.querySelectorAll('.search-select-option'));
+      if (!options.some((option) => option.classList.contains('hidden'))) return;
+      const first = options.find((option) => !option.classList.contains('hidden'));
+      if (first) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        selectSearchOption(wrapper, first);
+      }
+    }
+  });
 })();
