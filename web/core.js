@@ -154,7 +154,6 @@
   AP.closeModal = () => {
     if (AP.state.modal) {
       try { AP.state.modal.overlay.remove(); } catch (_) {}
-      try { document.removeEventListener('keydown', AP.state.modal.keyHandler); } catch (_) {}
       AP.state.modal = null;
     }
   };
@@ -174,12 +173,7 @@
     const modal = overlay.querySelector('.modal');
     const body = overlay.querySelector('.modal-body');
     const close = () => AP.closeModal();
-    overlay.addEventListener('click', (ev) => {
-      if (ev.target === overlay) close();
-    });
     overlay.querySelector('[data-modal-close]').addEventListener('click', close);
-    const keyHandler = (ev) => { if (ev.key === 'Escape') close(); };
-    document.addEventListener('keydown', keyHandler);
     if (actions.length) {
       const actionBar = overlay.querySelector('.modal-actions');
       actions.forEach((action) => {
@@ -202,7 +196,7 @@
       });
     }
     document.body.appendChild(overlay);
-    AP.state.modal = { overlay, body, close, keyHandler };
+    AP.state.modal = { overlay, body, close };
     return AP.state.modal;
   };
 
