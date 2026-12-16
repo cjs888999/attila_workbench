@@ -584,10 +584,10 @@
   function editBlockerNoticeHtml() {
     const session = S.session || {};
     if (!session.open_project_id) {
-      return '<div class="notice" style="margin-bottom:10px">当前未打开工程；编辑/新增/删除按钮不可用。请在工程页开启工程并选择当前编辑层。</div>';
+      return '<div class="notice" style="margin-bottom:10px;display:flex;gap:10px;align-items:center;justify-content:space-between"><span>当前未打开工程；编辑/新增/删除按钮不可用。请在工程页开启工程并选择当前编辑层。</span><button class="btn btn-sm" data-nav="projects">去工程页</button></div>';
     }
     if (!session.edit_ready) {
-      return `<div class="notice warn" style="margin-bottom:10px">${esc(businessEditBlocker())}</div>`;
+      return `<div class="notice warn" style="margin-bottom:10px;display:flex;gap:10px;align-items:center;justify-content:space-between"><span>${esc(businessEditBlocker())}</span><button class="btn btn-sm" data-nav="projects">去工程页</button></div>`;
     }
     return '';
   }

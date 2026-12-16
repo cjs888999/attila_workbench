@@ -125,6 +125,14 @@ class Workbench:
         if not project_id:
             raise ValueError("缺少工程 ID")
         _meta, layers = self._project_meta_layers(project_id)
+        if not layers:
+            # 空工程打开后没有可编辑层会让所有业务页面按钮处于禁用状态；
+            # 自动创建一个默认编辑层，用户仍可在工程页继续新增、开关或切换层。
+            self.projects.add_layer(
+                project_id, "默认编辑层", "manual", "打开空工程时自动创建",
+                description="工程没有变更层时自动创建，用于直接编辑业务对象。",
+            )
+            _meta, layers = self._project_meta_layers(project_id)
         enabled = [layer for layer in layers if layer.get("enabled") and not layer.get("reverted_at")]
         chosen = None
         if layer_id is not None:
