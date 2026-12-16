@@ -98,6 +98,13 @@ class BusinessResolver:
         self._row_cache = {}
         self._keys_cache = {}
         self._related_cache = {}
+        self._campaigns_cache = None
+        self._availability_cache = None
+        self._factions_cache = None
+        self._chains_cache = None
+        self._subcultures_cache = None
+        self._faction_avail_cache = {}
+        self._object_table_cache = None
 
     # ---------- 基础读取 ----------
 
@@ -281,6 +288,311 @@ class BusinessResolver:
                 "row_key": r["row_key"], "data": data,
                 "source": self.source(r["layer_id"], r["file_path"], r["is_datacore"]),
             })
+        return out
+
+    # ---------- 派系 / 建筑链可用性 ----------
+
+    def _object_by_id(self, object_id: str):
+        for obj in self.objects:
+            if obj.get("id") == object_id:
+                return obj
+        return None
+
+    def _object_by_table(self) -> dict:
+        if self._object_table_cache is None:
+            cache = {}
+            for obj in self.objects:
+                table = obj.get("primary_table")
+                if table and table not in cache:
+                    cache[table] = obj
+            self._object_table_cache = cache
+        return self._object_table_cache
+
+    def campaigns(self) -> list[dict]:
+        if self._campaigns_cache is not None:
+            return self._campaigns_cache
+        items = []
+        for row in self._rows("campaigns"):
+            data = row["data"]
+            key = str(data.get("campaign_name") or row["row_key"])
+            loc = self._loc("campaigns_onscreen_name_" + key)
+            display = clean_loc_text(loc["text"]) if loc and loc.get("text") else key
+            items.append({"key": key, "display": display})
+        seen = set()
+        dedup = []
+        for item in items:
+            if item["key"] in seen:
+                continue
+            seen.add(item["key"])
+            dedup.append(item)
+        dedup.sort(key=lambda item: (0 if item["key"] == "main_attila" else 1, item["key"]))
+        self._campaigns_cache = dedup
+        return dedup
+
+    def default_campaign(self) -> str:
+        items = self.campaigns()
+        for item in items:
+            if item["key"] == "main_attila":
+                return item["key"]
+        return items[0]["key"] if items else ""
+
+    def _campaign_display(self, campaign: str) -> str:
+        for item in self.campaigns():
+            if item["key"] == campaign:
+                return item["display"]
+        return campaign or "（无战役）"
+
+    def _main_campaign_key(self) -> str:
+        return "main_attila" if any(item["key"] == "main_attila" for item in self.campaigns()) else self.default_campaign()
+
+    def _faction_campaign(self, faction_key: str) -> str:
+        """按派系 key 前缀推导所属战役。
+
+        当前 ATTILA 数据的战役派系前缀为 bel_ / cha_，主战役为 att_ / cj_；
+        没有前缀的派系回退主战役。教程战役沿用主战役派系。
+        """
+        main = self._main_campaign_key()
+        for item in self.campaigns():
+            key = item["key"]
+            if key == main or key.startswith("pro_"):
+                continue
+            token = key.split("_", 1)[0]
+            if token and faction_key.startswith(token + "_"):
+                return key
+        return main
+
+    def _faction_in_campaign(self, faction_key: str, campaign: str) -> bool:
+        owner = self._faction_campaign(faction_key)
+        if campaign.startswith("pro_"):
+            return owner == self._main_campaign_key()
+        return owner == campaign
+
+    def _availability(self):
+        if self._availability_cache is None:
+            avail_rows = self._rows("building_chain_availabilities")
+            sets_by_id = {}
+            chain_sets = {}
+            for row in self._rows("building_chain_availability_sets"):
+                data = row["data"]
+                set_id = data.get("id") or ""
+                chain = data.get("building_chain") or ""
+                sets_by_id.setdefault(set_id, []).append(chain)
+                if chain:
+                    chain_sets.setdefault(chain, []).append(set_id)
+            self._availability_cache = (avail_rows, sets_by_id, chain_sets)
+        return self._availability_cache
+
+    def _faction_rows(self) -> list[dict]:
+        if self._factions_cache is None:
+            self._factions_cache = self._rows("factions")
+        return self._factions_cache
+
+    def _chain_rows(self) -> list[dict]:
+        if self._chains_cache is None:
+            self._chains_cache = self._rows("building_chains")
+        return self._chains_cache
+
+    def _subculture_cultures(self) -> dict:
+        if self._subcultures_cache is None:
+            self._subcultures_cache = {
+                row["row_key"]: row["data"] for row in self._rows("cultures_subcultures")
+            }
+        return self._subcultures_cache
+
+    def _availability_for_faction(self, faction_row: dict, campaign: str) -> dict:
+        """复刻 RPFM available_chains 的规则。
+
+        调用方保证 campaign 非空；规则与 RPFM availability.rs 一致：
+        1. 忽略 campaign 与当前战役不同的行；
+        2. 无 culture/sub_culture/faction 的全局行总是加入；
+        3. 战役行优先于通用行；同组内 faction > subculture > culture。
+        """
+        data = faction_row["data"]
+        key = data.get("key") or faction_row["row_key"]
+        subculture = data.get("subculture") or ""
+        culture = (self._subculture_cultures().get(subculture) or {}).get("culture") or ""
+        cache_key = (campaign, key, subculture, culture)
+        if cache_key in self._faction_avail_cache:
+            return self._faction_avail_cache[cache_key]
+
+        avail_rows, sets_by_id, _chain_sets = self._availability()
+        global_sets = []
+        campaign_groups = {0: [], 1: [], 2: []}
+        generic_groups = {0: [], 1: [], 2: []}
+        for row in avail_rows:
+            row_data = row["data"]
+            row_campaign = row_data.get("campaign") or ""
+            if row_campaign and row_campaign != campaign:
+                continue
+            row_faction = row_data.get("faction") or ""
+            row_subculture = row_data.get("sub_culture") or ""
+            row_culture = row_data.get("culture") or ""
+            set_id = row_data.get("set_id") or ""
+            if not row_faction and not row_subculture and not row_culture:
+                global_sets.append(set_id)
+                continue
+            if row_faction == key:
+                level = 0
+            elif not row_faction and row_subculture and row_subculture == subculture:
+                level = 1
+            elif not row_faction and not row_subculture and row_culture and row_culture == culture:
+                level = 2
+            else:
+                continue
+            (campaign_groups if row_campaign else generic_groups)[level].append(set_id)
+
+        chosen_level = None
+        chosen_group = None
+        chosen_sets = []
+        for group_name, groups in (("campaign", campaign_groups), ("generic", generic_groups)):
+            for level in (0, 1, 2):
+                if groups[level]:
+                    chosen_level = level
+                    chosen_group = group_name
+                    chosen_sets = groups[level]
+                    break
+            if chosen_sets:
+                break
+
+        set_ids = set(global_sets) | set(chosen_sets)
+        chains = sorted({
+            chain
+            for set_id in set_ids
+            for chain in sets_by_id.get(set_id, [])
+            if chain
+        })
+        scope = {0: "faction", 1: "subculture", 2: "culture"}.get(chosen_level)
+        if not scope:
+            scope = "global" if global_sets else "none"
+        result = {
+            "chains": chains,
+            "set_ids": sorted(set_ids),
+            "global_set_ids": sorted(set(global_sets)),
+            "chosen_set_ids": sorted(set(chosen_sets)),
+            "scope": scope,
+            "group": chosen_group or ("global" if global_sets else "none"),
+        }
+        self._faction_avail_cache[cache_key] = result
+        return result
+
+    def _chain_display(self, chain_row: dict) -> str:
+        obj = self._object_by_id("building_chains")
+        return self._display_for(obj, chain_row) if obj else chain_row["row_key"]
+
+    def _faction_display(self, faction_row: dict) -> str:
+        obj = self._object_by_id("factions")
+        return self._display_for(obj, faction_row) if obj else faction_row["row_key"]
+
+    def _faction_available_chain_items(self, faction_row: dict, campaign: str) -> tuple[list[dict], str]:
+        avail = self._availability_for_faction(faction_row, campaign)
+        chain_rows = {row["row_key"]: row for row in self._chain_rows()}
+        items = []
+        for chain_key in avail["chains"]:
+            chain_row = chain_rows.get(chain_key)
+            if not chain_row:
+                continue
+            items.append({
+                "key": chain_key,
+                "display": self._chain_display(chain_row),
+                "data": chain_row["data"],
+                "source": chain_row["source"],
+                "target_object": "building_chains",
+            })
+        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
+        scope_label = {
+            "faction": "派系专属", "subculture": "子文化", "culture": "文化",
+            "global": "全局", "none": "未命中",
+        }.get(avail["scope"], avail["scope"])
+        group_label = "战役专属行" if avail["group"] == "campaign" else (
+            "通用行" if avail["group"] == "generic" else "全局行"
+        )
+        set_ids = "、".join(avail["set_ids"][:8]) or "无"
+        if len(avail["set_ids"]) > 8:
+            set_ids += " 等"
+        note = (
+            f"当前战役：{self._campaign_display(campaign)}。规则：战役行优先于通用行，"
+            f"faction > subculture > culture；命中 {scope_label}（{group_label}）。"
+            f"生效可用性集合：{set_ids}。"
+        )
+        return items, note
+
+    def _chain_available_faction_items(self, chain_key: str, campaign: str) -> tuple[list[dict], str]:
+        items = []
+        for faction_row in self._faction_rows():
+            faction_data = faction_row["data"]
+            faction_key = faction_data.get("key") or faction_row["row_key"]
+            if not self._faction_in_campaign(faction_key, campaign):
+                continue
+            avail = self._availability_for_faction(faction_row, campaign)
+            if chain_key not in avail["chains"]:
+                continue
+            items.append({
+                "key": faction_key,
+                "display": self._faction_display(faction_row),
+                "data": faction_data,
+                "source": faction_row["source"],
+                "target_object": "factions",
+            })
+        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
+        _avail_rows, _sets_by_id, chain_sets = self._availability()
+        set_ids = "、".join(chain_sets.get(chain_key, [])[:8]) or "无"
+        if len(chain_sets.get(chain_key, [])) > 8:
+            set_ids += " 等"
+        note = (
+            f"当前战役：{self._campaign_display(campaign)}。按 RPFM availability 规则反查："
+            "战役行优先于通用行，faction > subculture > culture。"
+            "派系战役归属按 key 前缀推导（att/cj 为主战役，bel/cha 为其余战役；教程战役沿用主战役派系）。"
+            f"包含该链的可用性集合：{set_ids}。"
+        )
+        return items, note
+
+    def _building_chain_items(self, chain_key: str) -> tuple[list[dict], str]:
+        chain_rows = {row["row_key"]: row for row in self._chain_rows()}
+        chain_row = chain_rows.get(chain_key)
+        if not chain_row:
+            return [], f"找不到建筑链：{chain_key or '（空）'}"
+        return [{
+            "key": chain_key,
+            "display": self._chain_display(chain_row),
+            "data": chain_row["data"],
+            "source": chain_row["source"],
+            "target_object": "building_chains",
+        }], f"当前建筑所属链：{chain_key}。"
+
+    def _derived_sections(self, obj: dict, row: dict, campaign: str) -> list[dict]:
+        out = []
+        for spec in obj.get("derived_sections") or []:
+            target_id = spec.get("target_object") or ""
+            target_obj = self._object_by_id(target_id) or {}
+            sec = {
+                "id": spec.get("id", ""), "name_zh": spec.get("name_zh", ""),
+                "name_en": spec.get("name_en", ""),
+                "table": target_obj.get("primary_table", ""),
+                "columns": spec.get("columns") or [],
+                "items": [], "total": 0, "truncated": False,
+                "relation": spec.get("relation", ""), "error": None,
+                "derived": True, "target_object": target_id, "note": "",
+            }
+            try:
+                resolver = spec.get("resolver")
+                if resolver == "faction_chains":
+                    items, note = self._faction_available_chain_items(row, campaign)
+                elif resolver == "chain_factions":
+                    items, note = self._chain_available_faction_items(row["row_key"], campaign)
+                elif resolver == "building_chain":
+                    chain_key = (row["data"] or {}).get("chain") or ""
+                    items, note = self._building_chain_items(chain_key)
+                elif resolver == "building_chain_factions":
+                    chain_key = (row["data"] or {}).get("chain") or ""
+                    items, note = self._chain_available_faction_items(chain_key, campaign)
+                else:
+                    raise ValueError("未知派生关系：%s" % resolver)
+                sec["items"] = items
+                sec["total"] = len(items)
+                sec["note"] = note
+            except Exception as e:
+                sec["error"] = str(e)
+            out.append(sec)
         return out
 
     # ---------- 字段绑定 ----------
@@ -839,6 +1151,7 @@ class BusinessResolver:
                     sec["total"] = count_row[0] if count_row else 0
                 sec_limit = min(int(section.get("limit", 200) or 200), 1000)
                 display_binding = section.get("display")
+                target_obj = self._object_by_table().get(section.get("table"))
                 for child in self._rows(section.get("table"), match.get("column"), match_value, sec_limit):
                     display = child["row_key"]
                     if isinstance(display_binding, dict):
@@ -852,6 +1165,7 @@ class BusinessResolver:
                     sec["items"].append({
                         "key": child["row_key"], "display": display,
                         "data": child["data"], "source": child["source"],
+                        "target_object": target_obj.get("id") if target_obj else "",
                     })
                 sec["truncated"] = sec["total"] > len(sec["items"])
             except Exception as e:
@@ -859,11 +1173,15 @@ class BusinessResolver:
             out.append(sec)
         return out
 
-    def object_detail(self, obj: dict, key: str) -> dict:
+    def object_detail(self, obj: dict, key: str, campaign: str | None = None) -> dict:
         table = obj.get("primary_table")
         row = self._row(table, key)
         if not row:
             raise KeyError("对象不存在：%s / %s" % (obj.get("id"), key))
+        campaign = campaign or self.default_campaign()
+        campaigns = self.campaigns()
+        if campaigns and campaign not in {item["key"] for item in campaigns}:
+            campaign = self.default_campaign()
         fields = []
         for field in obj.get("fields") or []:
             result = self.resolve_binding(
@@ -891,11 +1209,18 @@ class BusinessResolver:
         display = next((f.get("value") for f in fields if f.get("id") == obj.get("display_field")), None)
         if display is None or (isinstance(display, str) and not display.strip()):
             display = key
-        return {
+        sections = self._sections(obj, row)
+        if obj.get("derived_sections"):
+            sections = self._derived_sections(obj, row, campaign) + sections
+        result = {
             "type": self.object_def(obj), "key": key, "display": str(display),
-            "source": row["source"], "fields": fields, "sections": self._sections(obj, row),
+            "source": row["source"], "fields": fields, "sections": sections,
             "raw": row["data"],
         }
+        if obj.get("derived_sections"):
+            result["campaign"] = campaign
+            result["campaigns"] = campaigns
+        return result
 
     def _edit_spec(self, obj: dict, key: str, field: dict, result: dict) -> dict:
         """把业务字段映射回具体表/行/列或 loc key，供工程编辑使用。"""
@@ -966,9 +1291,9 @@ class BusinessService:
         obj = self.get_object(object_id)
         return self.resolver.list_objects(obj, q, limit, offset)
 
-    def object_detail(self, object_id: str, key: str) -> dict:
+    def object_detail(self, object_id: str, key: str, campaign: str | None = None) -> dict:
         obj = self.get_object(object_id)
-        return self.resolver.object_detail(obj, key)
+        return self.resolver.object_detail(obj, key, campaign=campaign)
 
     def field_edit_spec(self, object_id: str, key: str, field_id: str) -> dict:
         obj = self.get_object(object_id)

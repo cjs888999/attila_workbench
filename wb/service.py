@@ -410,7 +410,8 @@ class Workbench:
             for conn in conns:
                 conn.close()
 
-    def object_detail(self, object_id: str, key: str, project_id: str | None = None) -> dict:
+    def object_detail(self, object_id: str, key: str, project_id: str | None = None,
+                      campaign: str | None = None) -> dict:
         if project_id:
             sid, conns, svc, meta = self._business_service_for_project(project_id)
         else:
@@ -418,7 +419,7 @@ class Workbench:
             conns = [conn]
             meta = None
         try:
-            data = svc.object_detail(object_id, key)
+            data = svc.object_detail(object_id, key, campaign=campaign)
             data["snapshot"] = sid
             if meta is not None:
                 data["project"] = {

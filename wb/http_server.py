@@ -139,7 +139,10 @@ class Handler(BaseHTTPRequestHandler):
                     q1("type"), q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0),
                     q1("project_id") or None))
             elif path == "/api/object":
-                self.send_json(wb.object_detail(q1("type"), q1("key"), q1("project_id") or None))
+                self.send_json(wb.object_detail(
+                    q1("type"), q1("key"), q1("project_id") or None,
+                    q1("campaign") or None,
+                ))
             elif path == "/api/projects":
                 self.send_json(wb.projects_list())
             elif path == "/api/project":

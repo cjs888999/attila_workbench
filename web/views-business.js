@@ -8,7 +8,7 @@
 
   function businessState() {
     if (!S.business) {
-      S.business = { types: null, typeId: null, key: null, q: '', items: [], total: 0, offset: 0, loading: false, detail: null, projectId: null, projects: null, projectInfo: null };
+      S.business = { types: null, typeId: null, key: null, q: '', items: [], total: 0, offset: 0, loading: false, detail: null, projectId: null, projects: null, projectInfo: null, campaign: null, campaigns: null };
     }
     return S.business;
   }
@@ -40,7 +40,7 @@
       if (nav) nav.textContent = String(b.types.length);
       root.innerHTML = `
         <div class="notice" style="margin-bottom:14px">
-          业务对象由 <span class="code">workbench/meta/business_objects.json</span> 定义。字段来源沿关系注册表解析：直接列显示主行来源；loc 字段显示命中的 loc key 和 pack；沿关系字段显示目标行来源。
+          业务对象由 <span class="code">meta/business_objects.json</span> 定义。字段来源沿关系注册表解析：直接列显示主行来源；loc 字段显示命中的 loc key 和 pack；沿关系字段显示目标行来源。派系、建筑链、建筑等级支持按建筑可用性互相反查，关联项可直接跳转到对应业务对象。
         </div>
         <div class="grid-cards object-grid">
           ${b.types.map((t) => `<button class="card object-card" data-object-type="${esc(t.id)}">
@@ -110,6 +110,39 @@
       b.offset = 0;
       await AP.renderView();
     });
+  }
+
+  function campaignSelectHtml(detail) {
+    const b = businessState();
+    const campaigns = detail.campaigns || [];
+    if (!campaigns.length) return '';
+    const current = b.campaign || detail.campaign || campaigns[0].key;
+    const options = campaigns.map((item) => `<option value="${esc(item.key)}" ${item.key === current ? 'selected' : ''}>${esc(item.display || item.key)} · ${esc(item.key)}</option>`).join('');
+    return `<label class="small muted" for="biz-campaign" style="align-self:center">建筑可用性战役</label>
+      <select id="biz-campaign" class="input" style="max-width:300px" title="切换派系/建筑链/建筑可用性反查使用的战役">${options}</select>`;
+  }
+
+  function bindCampaignSelect(root, b) {
+    const select = root.querySelector('#biz-campaign');
+    if (!select) return;
+    select.addEventListener('change', async () => {
+      b.campaign = select.value || null;
+      b.detail = null;
+      await AP.renderView();
+    });
+  }
+
+  async function openBusinessObject(typeId, key) {
+    if (!typeId || !key) return;
+    const b = businessState();
+    b.typeId = typeId;
+    b.key = key;
+    b.detail = null;
+    b.q = '';
+    b.items = [];
+    b.total = 0;
+    b.offset = 0;
+    await AP.renderView();
   }
 
   async function renderList(root, b) {
@@ -237,7 +270,7 @@
     }
     if (f.error) extras.push(`<div class="small danger">${esc(f.error)}</div>`);
     const editBtn = f.edit && f.edit.editable
-      ? `<div class="object-field-edit"><button class="btn btn-sm" data-biz-edit-field="${esc(f.id)}">编辑到工程</button></div>`
+      ? `<div class="object-field-edit"><button class="btn btn-sm" data-biz-edit-field="${esc(f.id)}" title="写入所选工程的启用变更层；需要先在工程页创建工程并启用变更层">编辑到工程</button></div>`
       : '';
     return `<div class="object-field">
       <div class="object-field-label"><span>${esc(f.name_zh || f.id)}</span>${f.name_en ? `<span class="faint small">${esc(f.name_en)}</span>` : ''}</div>
@@ -250,21 +283,28 @@
   function sectionHtml(s) {
     const cols = s.columns || [];
     const sources = uniqueSources(s.items || []);
-    const rows = s.items.map((item) => `<tr>
-      <td><button class="btn btn-sm btn-ghost" data-biz-row="${esc(s.id)}" data-biz-row-key="${esc(item.key)}" title="查看原始表行">${esc(item.display || item.key)}</button></td>
+    const rows = s.items.map((item) => {
+      const rawBtn = `<button class="btn btn-sm btn-ghost" data-biz-row="${esc(s.id)}" data-biz-row-key="${esc(item.key)}" title="查看原始表行">${item.target_object ? '原始' : esc(item.display || item.key)}</button>`;
+      const openBtn = item.target_object
+        ? `<button class="btn btn-sm btn-ghost" data-biz-target-object="${esc(item.target_object)}" data-biz-target-key="${esc(item.key)}" title="打开业务对象">${esc(item.display || item.key)}</button>`
+        : '';
+      return `<tr>
+      <td><span style="display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center">${openBtn}${rawBtn}</span></td>
       ${cols.map((c) => {
         const v = item.data ? item.data[c] : undefined;
         const t = AP.fmtVal(v);
         return `<td class="cell" title="${esc(t)}"><span>${v === null || v === undefined ? '' : esc(t)}</span></td>`;
       }).join('')}
       <td>${AP.renderSource(item.source)}</td>
-    </tr>`).join('');
+    </tr>`;
+    }).join('');
     return `<div class="card panel section-card">
       <div class="section-head">
-        <div><h3 class="section-title">${esc(s.name_zh || s.id)} <span class="muted small">${AP.fmtCount(s.total)} 条</span></h3>
+        <div><h3 class="section-title">${esc(s.name_zh || s.id)} <span class="muted small">${AP.fmtCount(s.total)} 条</span>${s.derived ? ' <span class="tag mono">推导</span>' : ''}</h3>
           <div class="section-sub">${esc(s.name_en || '')}${s.relation ? ' · relation: ' + esc(s.relation) : ''}</div></div>
       </div>
       ${sourceSummaryHtml(sources, '来源汇总')}
+      ${s.note ? `<div class="faint small" style="margin:0 0 8px 0">${esc(s.note)}</div>` : ''}
       ${s.error ? `<div class="notice error" style="margin-bottom:8px">${esc(s.error)}</div>` : ''}
       ${s.items.length ? `<div class="table-wrap"><table class="sys-table">
         <thead><tr><th>显示</th>${cols.map((c) => `<th class="mono">${esc(c)}</th>`).join('')}<th>来源</th></tr></thead>
@@ -314,6 +354,7 @@
     try {
       detail = await AP.get('/api/object' + AP.query({
         type: b.typeId, key: b.key, project_id: b.projectId || undefined,
+        campaign: b.campaign || undefined,
       }));
     } catch (e) {
       root.innerHTML = `<button class="back-link" id="biz-detail-back">← 返回列表</button>
@@ -327,6 +368,10 @@
     if (S.view !== 'business' || b.typeId === null || !b.key) return;
     b.detail = detail;
     b.projectInfo = detail.project || null;
+    if (detail.campaign) {
+      b.campaign = detail.campaign;
+      b.campaigns = detail.campaigns || b.campaigns;
+    }
     const type = detail.type || {};
     const fieldSources = uniqueSources(detail.fields || []);
     const project = b.projectInfo || (b.projects || []).find((p) => p.id === b.projectId);
@@ -338,6 +383,7 @@
       <button class="back-link" id="biz-detail-back">← 返回${esc(type.name_zh || '列表')}</button>
       <div class="toolbar">
         ${projectSelectHtml(b)}
+        ${campaignSelectHtml(detail)}
         <span class="faint small">${b.projectId ? '显示工程基线与启用层叠加后的值和来源；未改动字段仍显示原 pack。' : '当前显示游戏生效快照；选择工程可查看工程改动后的值和来源。'}</span>
       </div>
       <div class="detail-head">
@@ -349,7 +395,7 @@
       </div>
       <div class="card panel">
         <div class="section-head">
-          <div><h3 class="section-title">业务字段</h3><div class="section-sub">每个字段都显示实际来源；loc 字段显示命中的 key，沿关系字段显示目标行来源。带「编辑到工程」的字段会映射到具体表/行/列或 loc key。</div></div>
+          <div><h3 class="section-title">业务字段</h3><div class="section-sub">每个字段都显示实际来源；loc 字段显示命中的 key，沿关系字段显示目标行来源。带「编辑到工程」的字段会映射到具体表/行/列或 loc key；编辑前需要先在工程页创建工程并启用变更层。</div></div>
         </div>
         ${sourceSummaryHtml(fieldSources, '字段来源汇总')}
         <div class="object-fields">${(detail.fields || []).map(fieldHtml).join('')}</div>
@@ -372,6 +418,7 @@
       await AP.renderView();
     });
     bindProjectSelect(root, b);
+    bindCampaignSelect(root, b);
     AP.$$('[data-biz-edit-field]', root).forEach((btn) => {
       btn.addEventListener('click', () => {
         const field = (detail.fields || []).find((f) => f.id === btn.dataset.bizEditField);
@@ -386,6 +433,11 @@
         AP.dataViews.openRow(section.table, {
           row_key: item.key, data: item.data || {}, source: item.source,
         });
+      });
+    });
+    AP.$$('[data-biz-target-object]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openBusinessObject(btn.dataset.bizTargetObject, btn.dataset.bizTargetKey);
       });
     });
     const usedDetails = root.querySelector('#biz-used-by-details');

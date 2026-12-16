@@ -75,6 +75,10 @@
         {"id": "required_technology", "name_zh": "所需科技", "name_en": "Required technology", "relation": "building_level_required_technology_junctions.building_level_key->building_levels.level_name", "table": "building_level_required_technology_junctions", "match": {"column": "building_level_key", "source": {"kind": "column", "column": "level_name"}}, "columns": ["technology_key"], "display": {"kind": "loc", "candidates": [{"template": "technologies_onscreen_name_{technology_key}"}]}},
         {"id": "upgrades_to", "name_zh": "可升级到", "name_en": "Upgrades to", "relation": "building_upgrades_junction.from->building_levels.level_name", "table": "building_upgrades_junction", "match": {"column": "from", "source": {"kind": "column", "column": "level_name"}}, "columns": ["from", "to"], "display": {"kind": "column", "column": "to"}},
         {"id": "upgrades_from", "name_zh": "由哪些等级升级而来", "name_en": "Upgrades from", "relation": "building_upgrades_junction.to->building_levels.level_name", "table": "building_upgrades_junction", "match": {"column": "to", "source": {"kind": "column", "column": "level_name"}}, "columns": ["from", "to"], "display": {"kind": "column", "column": "from"}}
+      ],
+      "derived_sections": [
+        {"id": "building_chain", "name_zh": "所属建筑链", "name_en": "Building chain", "resolver": "building_chain", "target_object": "building_chains", "columns": ["chain_category", "building_superchain"]},
+        {"id": "available_factions", "name_zh": "可使用该建筑的派系", "name_en": "Factions that can use this building", "resolver": "building_chain_factions", "target_object": "factions", "columns": ["subculture", "category"]}
       ]
     },
     {
@@ -95,6 +99,9 @@
       ],
       "sections": [
         {"id": "levels", "name_zh": "建筑等级", "name_en": "Building levels", "relation": "building_levels.chain->building_chains.key", "table": "building_levels", "match": {"column": "chain", "source": {"kind": "column", "column": "key"}}, "columns": ["level_name", "level"], "display": {"kind": "column", "column": "level_name"}}
+      ],
+      "derived_sections": [
+        {"id": "available_factions", "name_zh": "可使用该链的派系", "name_en": "Factions that can use this chain", "resolver": "chain_factions", "target_object": "factions", "columns": ["subculture", "category"]}
       ]
     },
     {
@@ -122,6 +129,9 @@
       "sections": [
         {"id": "faction_groups", "name_zh": "派系组", "name_en": "Faction groups", "relation": "faction_to_faction_groups_junctions.faction_key->factions.key", "table": "faction_to_faction_groups_junctions", "match": {"column": "faction_key", "source": {"kind": "column", "column": "key"}}, "columns": ["faction_group_key"], "display": {"kind": "loc", "candidates": [{"template": "faction_groups_name_localised_{faction_group_key}"}]}},
         {"id": "political_parties", "name_zh": "政治党派", "name_en": "Political parties", "relation": "faction_political_parties_junctions.faction_key->factions.key", "table": "faction_political_parties_junctions", "match": {"column": "faction_key", "source": {"kind": "column", "column": "key"}}, "columns": ["political_party_key"], "display": {"kind": "loc", "candidates": [{"template": "political_parties_name_localised_{political_party_key}"}]}}
+      ],
+      "derived_sections": [
+        {"id": "available_building_chains", "name_zh": "可用建筑链", "name_en": "Available building chains", "resolver": "faction_chains", "target_object": "building_chains", "columns": ["chain_category", "building_superchain"]}
       ]
     },
     {
