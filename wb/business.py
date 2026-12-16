@@ -1220,9 +1220,7 @@ class BusinessResolver:
             out.append(item)
         return out
 
-    def list_objects(self, obj: dict, q: str = "", limit: int = 100, offset: int = 0) -> dict:
-        limit = max(1, min(int(limit), 500))
-        offset = max(0, int(offset))
+    def _rows_for_query(self, obj: dict, q: str = "") -> list[dict]:
         rows = self._primary_rows(obj)
         if q:
             qq = q.casefold()
@@ -1233,6 +1231,12 @@ class BusinessResolver:
                     row = dict(row); row["_display"] = display
                     filtered.append(row)
             rows = filtered
+        return rows
+
+    def list_objects(self, obj: dict, q: str = "", limit: int = 100, offset: int = 0) -> dict:
+        limit = max(1, min(int(limit), 500))
+        offset = max(0, int(offset))
+        rows = self._rows_for_query(obj, q)
         total = len(rows)
         page = rows[offset:offset + limit]
         items = []
@@ -1243,6 +1247,26 @@ class BusinessResolver:
             "type": self.object_def(obj), "total": total, "limit": limit, "offset": offset,
             "items": items,
         }
+
+    def export_rows(self, obj: dict, q: str = "") -> list[dict]:
+        """按列表搜索条件取全部匹配行，返回与对象字段顺序一致的生效值。"""
+        out = []
+        fields = obj.get("fields") or []
+        for row in self._rows_for_query(obj, q):
+            values = []
+            for field in fields:
+                result = self.resolve_binding(
+                    field.get("binding"), row["data"], row["source"], obj.get("primary_table"),
+                    diagnostics=False, field_sources=row.get("field_sources"),
+                    default_source=row.get("default_source"),
+                )
+                values.append(result.get("value") if result.get("found") else None)
+            out.append({
+                "key": row["row_key"],
+                "display": row.get("_display") or self._display_for(obj, row),
+                "values": values,
+            })
+        return out
 
     def _section_edit_spec(self, section: dict) -> dict | None:
         edit = section.get("edit")
@@ -1508,6 +1532,10 @@ class BusinessService:
     def list_objects(self, object_id: str, q: str, limit: int, offset: int) -> dict:
         obj = self.get_object(object_id)
         return self.resolver.list_objects(obj, q, limit, offset)
+
+    def export_rows(self, object_id: str, q: str) -> list[dict]:
+        obj = self.get_object(object_id)
+        return self.resolver.export_rows(obj, q)
 
     def object_detail(self, object_id: str, key: str, campaign: str | None = None) -> dict:
         obj = self.get_object(object_id)

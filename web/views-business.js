@@ -174,6 +174,7 @@
         <input id="biz-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
         <span class="spacer"></span>
         <span id="biz-total" class="muted small"></span>
+        <button class="btn btn-sm" id="biz-export-list" title="按当前搜索条件导出全部匹配记录">导出 Excel</button>
       </div>
       <div id="biz-list"></div>`;
     const search = root.querySelector('#biz-search');
@@ -182,6 +183,23 @@
       b.q = search.value.trim();
       loadBusinessList(root, b, true);
     }, 250));
+    const exportList = root.querySelector('#biz-export-list');
+    exportList.addEventListener('click', async () => {
+      const label = exportList.textContent;
+      exportList.disabled = true;
+      exportList.textContent = '导出中…';
+      try {
+        await AP.download('/api/object/export', {
+          type: b.typeId, q: b.q, include_sections: false,
+        }, `${b.typeId}.xlsx`);
+        AP.toast('已导出 Excel', 'success');
+      } catch (e) {
+        AP.toast(e.message, 'error');
+      } finally {
+        exportList.disabled = false;
+        exportList.textContent = label;
+      }
+    });
     root.querySelector('#biz-back-types').addEventListener('click', async () => {
       b.typeId = null;
       b.key = null;
@@ -361,6 +379,41 @@
     return `<div class="source-line" style="margin:4px 0 8px 0"><span class="faint small">${esc(label)}：</span>${badges}<span class="faint small">（${AP.fmtCount(packs.length)} 个 pack / ${AP.fmtCount(sources.length)} 个来源项）</span></div>`;
   }
 
+  function openBusinessExportModal(detail) {
+    const type = detail.type || {};
+    const sections = (detail.sections || []).filter((section) => (section.items || []).length);
+    const sectionsHtml = sections.length
+      ? `<div class="field">
+          <label class="checkbox-row"><input type="checkbox" id="biz-export-sections" checked> 包含关联区（每个关联区单独一个 sheet）</label>
+          <div class="field-hint">关联区会按当前详情页的分组导出为独立 sheet；不勾选则只导出上方业务字段。</div>
+        </div>`
+      : '<div class="field-hint">该对象当前没有可导出的关联区，将只导出业务字段。</div>';
+    const modal = AP.showModal({
+      title: `导出 Excel：${detail.display || detail.key}`,
+      subtitle: `${type.name_zh || type.id || ''} · ${detail.key}`,
+      html: `<div class="stack" style="gap:12px">
+        <div class="field-hint">导出当前生效值（快照 + 当前打开工程），不导出字段来源。</div>
+        ${sectionsHtml}
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '导出',
+          primary: true,
+          onClick: async () => {
+            const checkbox = modal.body.querySelector('#biz-export-sections');
+            await AP.download('/api/object/export', {
+              type: detail.type.id, key: detail.key,
+              include_sections: checkbox ? checkbox.checked : false,
+              campaign: detail.campaign || undefined,
+            }, `${detail.type.id}_${detail.key}.xlsx`);
+            AP.toast('已导出 Excel', 'success');
+          },
+        },
+      ],
+    });
+  }
+
   async function renderDetail(root, b) {
     root.innerHTML = '<div class="empty-state">加载业务对象…</div>';
     let detail;
@@ -398,6 +451,7 @@
         ${campaignSelectHtml(detail)}
         <span class="faint small">${session.open_project_id ? '显示当前打开工程的叠加结果和来源；未改动字段仍显示原 pack。' : '当前未打开工程，显示快照数据；开启工程后可在此直接编辑。'}</span>
         <span class="spacer"></span>
+        <button class="btn btn-sm" id="biz-export-detail">导出 Excel</button>
         <button class="btn btn-sm" data-nav="projects">工程页</button>
       </div>
       ${editBlockerNoticeHtml()}
@@ -432,6 +486,8 @@
       b.detail = null;
       await AP.renderView();
     });
+    const exportDetail = root.querySelector('#biz-export-detail');
+    if (exportDetail) exportDetail.addEventListener('click', () => openBusinessExportModal(detail));
     bindCampaignSelect(root, b);
     AP.$$('[data-biz-edit-field]', root).forEach((btn) => {
       btn.addEventListener('click', () => {

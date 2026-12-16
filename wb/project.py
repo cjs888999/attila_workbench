@@ -1839,6 +1839,10 @@ class ProjectManager:
             conn.close()
 
     def _coerce(self, field_type: str, value):
+        if value is None:
+            return None
+        if not isinstance(field_type, str):
+            return value
         t = field_type or ""
         if "Boolean" in t:
             if isinstance(value, bool):
@@ -2552,6 +2556,66 @@ class ProjectManager:
             return {
                 "layer": dict(layer), "operation_id": operation_id,
                 "changes": added, "revision": int(_meta_get(conn, "revision", "0")),
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+            if baseline_conn:
+                baseline_conn.close()
+
+    def add_import_pack_layer(self, project_id: str, name: str, source_detail: str,
+                              changes: list[dict], operation: dict | None = None,
+                              description: str = "") -> dict:
+        """在一个事务里创建导入层、操作和全部差异改动，失败时整体回滚。"""
+        name = (name or "").strip()
+        if not name:
+            raise ProjectError("变更层名称不能为空")
+        if not isinstance(changes, list) or not changes:
+            raise ProjectError("没有可导入的改动")
+        source_type = "import_pack"
+        if source_type not in SOURCE_TYPES:
+            raise ProjectError("不支持的改动来源类型：%s" % source_type)
+        conn = self._open(project_id, readonly=False)
+        baseline_conn = None
+        try:
+            meta = _meta_all(conn)
+            baseline_conn = self._baseline_conn(meta)
+            if baseline_conn is None:
+                raise ProjectError("基线快照不可用，不能导入 pack")
+            baseline_conn.row_factory = sqlite3.Row
+            operation = operation if isinstance(operation, dict) else {}
+            max_order = conn.execute(
+                "SELECT COALESCE(MAX(sort_order),0) FROM layers"
+            ).fetchone()[0] or 0
+            now = now_iso()
+            cur = conn.execute(
+                "INSERT INTO layers(name,description,source_type,source_detail,author,created_at,enabled,sort_order) "
+                "VALUES(?,?,?,?,?,?,1,?)",
+                (name, description or "", source_type, source_detail or "", "", now, max_order + 1),
+            )
+            layer_id = cur.lastrowid
+            operation_id = self._create_operation(
+                conn, layer_id,
+                str(operation.get("kind") or "import_pack"),
+                str(operation.get("name") or "导入已有 pack"),
+                source_type, source_detail or "",
+                operation.get("target") if isinstance(operation.get("target"), dict) else {},
+            )
+            added = self._apply_changes_to_layer(
+                conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
+            self._bump_revision(conn, "import_pack_added", {
+                "layer_id": layer_id, "operation_id": operation_id,
+                "change_ids": [c["id"] for c in added],
+                "source_detail": source_detail or "",
+            })
+            conn.commit()
+            return {
+                "layer": dict(self._layer(conn, layer_id)),
+                "operation_id": operation_id,
+                "changes": added,
+                "revision": int(_meta_get(conn, "revision", "0")),
             }
         except Exception:
             conn.rollback()

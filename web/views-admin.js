@@ -497,7 +497,7 @@
 
   // ---------- 路径选择 ----------
 
-  function openPathPicker(mode, targetId) {
+  function openPathPicker(mode, targetId, options = {}) {
     const target = document.getElementById(targetId);
     if (!target) return;
     let start = (target.value || '').trim();
@@ -505,6 +505,7 @@
       const m = start.match(/^(.*)[\\/][^\\/]*$/);
       if (m) start = m[1];
     }
+    if (!start && options.start) start = options.start;
     if (!start) start = (S.config && S.config.game_root) || (S.config && S.config.workbench_dir) || '';
     let currentPath = '';
     let currentParent = null;
@@ -512,7 +513,7 @@
     let currentFiles = [];
     let filterText = '';
     const modal = AP.showModal({
-      title: mode === 'file' ? '选择 RPFM 服务程序' : '选择游戏目录',
+      title: options.title || (mode === 'file' ? '选择 RPFM 服务程序' : '选择游戏目录'),
       subtitle: '点击目录进入；输入完整路径后按回车可直接跳转。',
       wide: true,
       html: `<div class="toolbar">
@@ -522,7 +523,7 @@
         </div>
         <input class="input" id="picker-filter" placeholder="${mode === 'file' ? '按文件名筛选…' : '按目录名筛选…'}" autocomplete="off">
         <div class="fs-list" id="picker-list"></div>
-        <div class="faint small" style="margin-top:8px">${mode === 'file' ? '点击一个 .exe 文件作为 RPFM 服务程序。' : '进入目标目录后点击下方「选择当前目录」。'}</div>`,
+        <div class="faint small" style="margin-top:8px">${options.hint || (mode === 'file' ? '点击一个 .exe 文件作为 RPFM 服务程序。' : '进入目标目录后点击下方「选择当前目录」。')}</div>`,
       actions: mode === 'dir' ? [
         { label: '取消' },
         { label: '选择当前目录', primary: true, onClick: () => {
@@ -578,6 +579,7 @@
       } else if (mode === 'file') {
         target.value = item.dataset.fsPath;
         modal.close();
+        if (typeof options.onSelect === 'function') options.onSelect(item.dataset.fsPath);
       }
     });
     upBtn.addEventListener('click', () => { if (currentParent) loadFs(currentParent); });
@@ -587,4 +589,6 @@
     });
     loadFs(start);
   }
+
+  AP.openPathPicker = openPathPicker;
 })();

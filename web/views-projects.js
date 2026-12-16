@@ -12,6 +12,7 @@
     layer_toggled: '开关变更层',
     layer_reverted: '撤回变更层',
     changes_added: '新增改动',
+    import_pack_added: '导入 pack',
     business_operation: '业务操作',
     baseline_rebased: '重新对齐基线',
     project_copied: '复制工程',
@@ -781,6 +782,7 @@
       </div>
       <div class="toolbar">
         <button class="btn btn-primary" id="proj-add-layer">新增变更层</button>
+        <button class="btn" id="proj-import-pack">导入 pack</button>
         ${activeLayers.length ? '<button class="btn" id="proj-add-change-top">添加改动</button>' : '<span class="muted small">先新增变更层才能添加改动。</span>'}
         <button class="btn" id="proj-business-op">批量解锁</button>
         <button class="btn" id="proj-clone-unit">克隆兵种</button>
@@ -789,6 +791,7 @@
         <button class="btn" id="proj-duplicate">另存 / 复制</button>
         <button class="btn btn-danger" id="proj-delete">删除工程文件</button>
       </div>
+      <input type="hidden" id="proj-import-pack-target" value="">
       ${driftHtml(detail)}
       <div class="grid-cards" style="margin-bottom:14px">
         <div class="card stat"><div class="stat-label">修订</div><div class="stat-value">${esc(detail.revision)}</div><div class="stat-hint">${esc(AP.fmtDate(detail.updated_at))}</div></div>
@@ -854,6 +857,7 @@
       }
     });
     root.querySelector('#proj-add-layer').addEventListener('click', () => openAddLayerModal(s));
+    root.querySelector('#proj-import-pack').addEventListener('click', () => chooseImportPack(s));
     const topAdd = root.querySelector('#proj-add-change-top');
     if (topAdd) topAdd.addEventListener('click', () => openAddChangeModal(detail, activeLayers[0] && activeLayers[0].id, s));
     root.querySelector('#proj-business-op').addEventListener('click', () => openBatchUnlockModal(s));
@@ -924,6 +928,54 @@
             close();
             AP.toast('变更层已创建', 'success');
             await refreshAfterSessionChange();
+            await AP.renderView();
+          },
+        },
+      ],
+    });
+  }
+
+  function chooseImportPack(s) {
+    const target = document.querySelector('#proj-import-pack-target');
+    if (!AP.openPathPicker || !target) {
+      AP.toast('路径选择器不可用', 'error');
+      return;
+    }
+    AP.openPathPicker('file', target.id, {
+      title: '选择已有 pack',
+      hint: '点击一个 .pack 文件作为导入源；只接受只包含 DB 表和 text/db/*.loc 的文件。',
+      onSelect: (path) => openImportPackModal(s, path),
+    });
+  }
+
+  function openImportPackModal(s, selectedPath) {
+    const detail = s.detail || {};
+    const modal = AP.showModal({
+      title: '导入已有 pack',
+      subtitle: `导入到工程：${detail.name || s.currentId}`,
+      wide: true,
+      html: `<div class="stack" style="gap:12px">
+        <div class="field">
+          <label class="field-label">pack 文件</label>
+          <input id="import-pack-path" class="input mono" value="${esc(selectedPath || '')}" autocomplete="off">
+          <div class="field-hint">只接受只包含 DB 表和 text/db/*.loc 的 pack；包含 startpos、模型、variantmesh、UI、脚本等其他文件时会拒绝导入。</div>
+        </div>
+        <div class="notice">导入后会新增一个来源为「导入已有 pack」的变更层，并设为当前编辑层；原 pack 不会被修改，现有工程层保留。fragment 按行覆盖，datacore 按整表替换，差异基于导入时工程生效数据生成。</div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '导入', primary: true,
+          onClick: async (close) => {
+            const path = modal.body.querySelector('#import-pack-path').value.trim();
+            if (!path) throw new Error('请先选择 pack 文件');
+            AP.toast('正在读取 pack 并生成变更层…');
+            const result = await AP.post('/api/project/import-pack', { project_id: s.currentId, path });
+            close();
+            const st = result.stats || {};
+            AP.toast(`已导入：表 ${AP.fmtCount(st.tables || 0)}，loc key ${AP.fmtCount(st.loc_keys || 0)}，改动 ${AP.fmtCount(st.changes || 0)}（新增 ${AP.fmtCount(st.insert || 0)} / 修改 ${AP.fmtCount(st.update || 0)} / 删除 ${AP.fmtCount(st.delete || 0)}）`, 'success', { ms: 7000 });
+            await refreshAfterSessionChange();
+            s.detail = null;
             await AP.renderView();
           },
         },

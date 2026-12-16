@@ -17,6 +17,8 @@ from .metadata import (
     import_draft_doc, merge_import_doc, merged_dictionary, normalize_doc, relation_rows,
 )
 from .impact import incoming_references
+from .excel_export import build_object_workbook
+from .pack_import import import_pack
 from .rpfm import RpfmError, RpfmExternalStop, get_manager
 from .snapshot import SnapshotRegistry, meta_dict
 from .util import key_text
@@ -653,6 +655,22 @@ class Workbench:
         finally:
             self._export_lock.release()
 
+    def project_import_pack(self, project_id: str, path: str) -> dict:
+        if self.jobs.busy():
+            raise ValueError("有导入任务正在运行，请等待任务结束再导入 pack")
+        if not self._export_lock.acquire(blocking=False):
+            raise ValueError("已有导出、验证或 pack 导入正在进行，请稍候")
+        try:
+            result = import_pack(self.projects, project_id, path)
+            try:
+                cfgmod.save_project_edit_layer(project_id, result["layer"]["id"])
+            except Exception:
+                pass
+            result["project"] = self.projects.project_detail(project_id)
+            return result
+        finally:
+            self._export_lock.release()
+
     # ---------- 业务对象 ----------
 
     def _business_service(self):
@@ -732,6 +750,19 @@ class Workbench:
                     "baseline_snapshot_id": meta.get("baseline_snapshot_id", ""),
                 }
             return data
+        finally:
+            for conn in conns:
+                conn.close()
+
+    def object_export_xlsx(self, object_id: str, key: str | None = None, q: str = "",
+                           include_sections: bool = True, project_id: str | None = None,
+                           campaign: str | None = None) -> tuple[str, bytes]:
+        _pid, _sid, conns, svc, _meta = self._business_context(project_id)
+        try:
+            return build_object_workbook(
+                svc, object_id, key=key or None, q=q or "",
+                include_sections=bool(include_sections), campaign=campaign or None,
+            )
         finally:
             for conn in conns:
                 conn.close()

@@ -36,6 +36,8 @@ def _pack_file_inventory(path: Path) -> dict:
     db_files = []
     loc_files = []
     unparsed_db = []
+    other_files = []
+    reserved_files = []
     for size, inner in idx["entries"]:
         m = DB_PATH_RE.match(inner)
         if m:
@@ -48,8 +50,12 @@ def _pack_file_inventory(path: Path) -> dict:
             })
         elif inner.startswith("db/"):
             unparsed_db.append(inner)
-        if inner.startswith("text/db/") and inner.lower().endswith(".loc"):
+        elif inner.startswith("text/db/") and inner.lower().endswith(".loc"):
             loc_files.append({"path": inner, "size": size})
+        elif inner.lower().endswith(".rpfm_reserved"):
+            reserved_files.append(inner)
+        else:
+            other_files.append(inner)
     db_files.sort(key=lambda x: (x["table"], 0 if x["is_datacore"] else 1, x["path"]))
     loc_files.sort(key=lambda x: x["path"])
     return {
@@ -60,6 +66,8 @@ def _pack_file_inventory(path: Path) -> dict:
         "db_files": db_files,
         "loc_files": loc_files,
         "unparsed_db": unparsed_db,
+        "other_files": sorted(other_files),
+        "reserved_files": sorted(reserved_files),
     }
 
 

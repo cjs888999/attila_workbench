@@ -6,7 +6,7 @@ import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import config as cfgmod
 from .jobs import JobBusyError
@@ -55,6 +55,16 @@ class Handler(BaseHTTPRequestHandler):
         if code:
             payload["code"] = code
         self.send_json(payload, status)
+
+    def send_download(self, data: bytes, filename: str,
+                      ctype: str = "application/octet-stream"):
+        fallback = filename.encode("ascii", "replace").decode("ascii")
+        fallback = fallback.replace('"', "_").replace("\r", "_").replace("\n", "_")
+        self._send(200, data, ctype, {
+            "Content-Disposition": "attachment; filename=\"%s\"; filename*=UTF-8''%s" % (
+                fallback, quote(filename),
+            ),
+        })
 
     def read_json(self):
         try:
@@ -250,6 +260,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/project/export":
                 self.send_json(wb.project_export(
                     str(body.get("project_id", "")), bool(body.get("ignore_errors", False))))
+            elif path == "/api/project/import-pack":
+                self.send_json(wb.project_import_pack(
+                    str(body.get("project_id", "")), str(body.get("path", ""))))
             elif path == "/api/object/change":
                 self.send_json(wb.object_field_change(
                     body.get("project_id") or None, body.get("layer_id"),
@@ -262,6 +275,16 @@ class Handler(BaseHTTPRequestHandler):
                     body.get("row_key"), body.get("target_key"),
                     body.get("values") if isinstance(body.get("values"), dict) else {},
                 ))
+            elif path == "/api/object/export":
+                filename, data = wb.object_export_xlsx(
+                    str(body.get("type", "")), body.get("key") or None,
+                    str(body.get("q", "")), bool(body.get("include_sections", True)),
+                    body.get("project_id") or None, body.get("campaign") or None,
+                )
+                self.send_download(
+                    data, filename,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
             elif path == "/api/project/business-operation":
                 self.send_json(wb.project_business_operation(
                     str(body.get("project_id", "")), str(body.get("operation", "")),

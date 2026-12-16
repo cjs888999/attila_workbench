@@ -227,6 +227,47 @@
   AP.put = (path, body = {}) => AP.api('PUT', path, body);
   AP.del = (path) => AP.api('DELETE', path);
 
+  AP.download = async (path, body, fallbackName = 'download.bin') => {
+    const opts = { method: 'POST', headers: { Accept: '*/*' } };
+    if (body !== undefined) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    let res;
+    try {
+      res = await fetch(path, opts);
+    } catch (e) {
+      throw new Error('无法连接本地工作台服务：' + e.message);
+    }
+    if (!res.ok) {
+      let data = {};
+      try { data = await res.json(); } catch (_) {}
+      const err = new Error(data.error || ('HTTP ' + res.status));
+      err.status = res.status;
+      err.code = data.code || '';
+      throw err;
+    }
+    const disposition = res.headers.get('Content-Disposition') || '';
+    let filename = fallbackName;
+    const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+    const plain = /filename="?([^";]+)"?/i.exec(disposition);
+    if (star) {
+      try { filename = decodeURIComponent(star[1]); } catch (_) {}
+    } else if (plain) {
+      filename = plain[1];
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename || fallbackName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    return { size: blob.size, filename: link.download };
+  };
+
   AP.setHeader = (eyebrow, title, subtitle) => {
     const e = AP.$('#page-eyebrow');
     const t = AP.$('#page-title');
