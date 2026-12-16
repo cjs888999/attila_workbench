@@ -1,0 +1,403 @@
+{
+  "table": "unit_armour_types",
+  "table_doc": {
+    "name_zh": {
+      "text": "盔甲类型",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "以 unit_armour_types 为主表；按 land_units.armour 反查使用它的兵种。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "装备",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "内部 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "记录的主键；中文显示名来自本数据字典的对应值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "att_cataphract",
+          "zh": {
+            "text": "铁甲具装",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cloth",
+          "zh": {
+            "text": "布甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cuirass",
+          "zh": {
+            "text": "胸甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_horse_stabber_cloak",
+          "zh": {
+            "text": "刺马者披风",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_iron_lamellar",
+          "zh": {
+            "text": "铁札甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_lamellar_heavy",
+          "zh": {
+            "text": "重型札甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_leather",
+          "zh": {
+            "text": "皮甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_leather_heavy",
+          "zh": {
+            "text": "重型皮甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_leather_lamellar",
+          "zh": {
+            "text": "皮札甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_leather_very_heavy",
+          "zh": {
+            "text": "超重型皮甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_mail",
+          "zh": {
+            "text": "锁子甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_mail_heavy",
+          "zh": {
+            "text": "重型锁子甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_none",
+          "zh": {
+            "text": "无甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_scale",
+          "zh": {
+            "text": "鳞甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_scale_mail_heavy",
+          "zh": {
+            "text": "重型鳞锁甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_wolfskin",
+          "zh": {
+            "text": "狼皮甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_cataphract",
+          "zh": {
+            "text": "查理曼铁甲具装",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_cloth",
+          "zh": {
+            "text": "查理曼布甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_cloth_helmet",
+          "zh": {
+            "text": "查理曼布盔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_cuirass",
+          "zh": {
+            "text": "查理曼胸甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_horse_stabber_cloak",
+          "zh": {
+            "text": "查理曼刺马者披风",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_iron_lamellar",
+          "zh": {
+            "text": "查理曼铁札甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_lamellar_heavy",
+          "zh": {
+            "text": "查理曼重型札甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_leather",
+          "zh": {
+            "text": "查理曼皮甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_leather_heavy",
+          "zh": {
+            "text": "查理曼重型皮甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_leather_lamellar",
+          "zh": {
+            "text": "查理曼皮札甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_leather_very_heavy",
+          "zh": {
+            "text": "查理曼超重型皮甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_mail",
+          "zh": {
+            "text": "查理曼锁子甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_mail_heavy",
+          "zh": {
+            "text": "查理曼重型锁子甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_mail_long",
+          "zh": {
+            "text": "查理曼长锁子甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_none",
+          "zh": {
+            "text": "查理曼无甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_scale",
+          "zh": {
+            "text": "查理曼鳞甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_scale_mail_heavy",
+          "zh": {
+            "text": "查理曼重型鳞锁甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_wolfskin",
+          "zh": {
+            "text": "查理曼狼皮甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:22:32+08:00"
+}

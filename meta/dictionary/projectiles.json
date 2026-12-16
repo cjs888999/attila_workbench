@@ -1,0 +1,1371 @@
+{
+  "table": "projectiles",
+  "table_doc": {
+    "name_zh": {
+      "text": "弹药 / 投射物",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "以 projectiles 为主表；包含陆战远程武器、海军武器和其他弹药引用。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "装备",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "内部 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "记录的主键；中文显示名来自本数据字典的对应值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "arrow_flaming",
+          "zh": {
+            "text": "火焰箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_elite_flaming",
+          "zh": {
+            "text": "精锐火焰弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_elite_heavy",
+          "zh": {
+            "text": "精锐重型弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_elite_normal",
+          "zh": {
+            "text": "精锐普通弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_elite_whistling",
+          "zh": {
+            "text": "精锐啸音弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_flaming",
+          "zh": {
+            "text": "火焰弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_flaming_shp",
+          "zh": {
+            "text": "舰载火焰弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_heavy",
+          "zh": {
+            "text": "重型弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_levy_whistling",
+          "zh": {
+            "text": "征召啸音弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_normal",
+          "zh": {
+            "text": "普通弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_bow_whistling",
+          "zh": {
+            "text": "啸音弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_elite_flaming",
+          "zh": {
+            "text": "精锐火焰复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_elite_heavy",
+          "zh": {
+            "text": "精锐重型复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_elite_normal",
+          "zh": {
+            "text": "精锐普通复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_elite_whistling",
+          "zh": {
+            "text": "精锐啸音复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_flaming",
+          "zh": {
+            "text": "火焰复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_flaming_horse",
+          "zh": {
+            "text": "骑射火焰复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_flaming_shp",
+          "zh": {
+            "text": "舰载火焰复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_heavy",
+          "zh": {
+            "text": "重型复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_heavy_horse",
+          "zh": {
+            "text": "骑射重型复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_normal",
+          "zh": {
+            "text": "普通复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_normal_horse",
+          "zh": {
+            "text": "骑射普通复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_whistling",
+          "zh": {
+            "text": "啸音复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_composite_whistling_horse",
+          "zh": {
+            "text": "骑射啸音复合弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_crossbow_elite_flaming",
+          "zh": {
+            "text": "精锐火焰弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_crossbow_elite_heavy",
+          "zh": {
+            "text": "精锐重型弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_crossbow_elite_normal",
+          "zh": {
+            "text": "精锐普通弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_crossbow_elite_whistling",
+          "zh": {
+            "text": "精锐啸音弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_crossbow_flaming",
+          "zh": {
+            "text": "火焰弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_crossbow_flaming_shp",
+          "zh": {
+            "text": "舰载火焰弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_crossbow_heavy",
+          "zh": {
+            "text": "重型弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_crossbow_normal",
+          "zh": {
+            "text": "普通弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_crossbow_whistling",
+          "zh": {
+            "text": "啸音弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_fighting_tower_heavy",
+          "zh": {
+            "text": "重型战斗塔箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_fighting_tower_light",
+          "zh": {
+            "text": "轻型战斗塔箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_fighting_tower_medium",
+          "zh": {
+            "text": "中型战斗塔箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_long_elite_flaming",
+          "zh": {
+            "text": "精锐火焰长弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_long_elite_heavy",
+          "zh": {
+            "text": "精锐重型长弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_long_elite_normal",
+          "zh": {
+            "text": "精锐普通长弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_long_elite_whistling",
+          "zh": {
+            "text": "精锐啸音长弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_long_flaming",
+          "zh": {
+            "text": "火焰长弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_long_flaming_shp",
+          "zh": {
+            "text": "舰载火焰长弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_long_heavy",
+          "zh": {
+            "text": "重型长弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_long_normal",
+          "zh": {
+            "text": "普通长弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_long_whistling",
+          "zh": {
+            "text": "啸音长弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_elite_flaming",
+          "zh": {
+            "text": "精锐火焰反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_elite_heavy",
+          "zh": {
+            "text": "精锐重型反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_elite_normal",
+          "zh": {
+            "text": "精锐普通反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_elite_whistling",
+          "zh": {
+            "text": "精锐啸音反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_flaming",
+          "zh": {
+            "text": "火焰反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_flaming_horse",
+          "zh": {
+            "text": "骑射火焰反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_heavy",
+          "zh": {
+            "text": "重型反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_heavy_horse",
+          "zh": {
+            "text": "骑射重型反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_normal",
+          "zh": {
+            "text": "普通反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_normal_horse",
+          "zh": {
+            "text": "骑射普通反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_whistling",
+          "zh": {
+            "text": "啸音反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_reflex_whistling_horse",
+          "zh": {
+            "text": "骑射啸音反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_tower_stone_flaming",
+          "zh": {
+            "text": "石制箭塔火焰箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_tower_stone_normal",
+          "zh": {
+            "text": "石制箭塔普通箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_tower_wooden_flaming",
+          "zh": {
+            "text": "木制箭塔火焰箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_arrow_tower_wooden_normal",
+          "zh": {
+            "text": "木制箭塔普通箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_axe_throw_precursor_normal",
+          "zh": {
+            "text": "前驱飞斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_barbed_javelin_heavy",
+          "zh": {
+            "text": "重型倒刺标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_barbed_javelin_normal",
+          "zh": {
+            "text": "倒刺标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bolt_flaming",
+          "zh": {
+            "text": "火焰弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bolt_normal",
+          "zh": {
+            "text": "普通弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_francisca_precursor_normal",
+          "zh": {
+            "text": "前驱法兰西斯卡投斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_grenade_naft_precursor_normal",
+          "zh": {
+            "text": "前驱希腊火手雷",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_heavy_flaming",
+          "zh": {
+            "text": "重型火焰标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_heavy_normal",
+          "zh": {
+            "text": "重型标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_heavy_precursor_normal",
+          "zh": {
+            "text": "前驱重型标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_normal",
+          "zh": {
+            "text": "标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_precursor_normal",
+          "zh": {
+            "text": "前驱标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_wooden_normal",
+          "zh": {
+            "text": "木制标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_pilum_precursor_normal",
+          "zh": {
+            "text": "前驱重标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_plumbata_normal",
+          "zh": {
+            "text": "铅坠标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_plumbata_precursor_normal",
+          "zh": {
+            "text": "前驱铅坠标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_pot_explosion_debris",
+          "zh": {
+            "text": "爆炸罐碎片",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_pot_explosive",
+          "zh": {
+            "text": "爆炸罐",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_pot_explosive_large",
+          "zh": {
+            "text": "大型爆炸罐",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rock_flaming",
+          "zh": {
+            "text": "火焰石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rock_flaming_bastion",
+          "zh": {
+            "text": "堡垒火焰石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rock_flaming_large",
+          "zh": {
+            "text": "大型火焰石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rock_normal",
+          "zh": {
+            "text": "普通石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rock_normal_bastion",
+          "zh": {
+            "text": "堡垒普通石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rock_normal_large",
+          "zh": {
+            "text": "大型普通石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_scattershot_sling",
+          "zh": {
+            "text": "霰弹投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_scattershot_sling_long",
+          "zh": {
+            "text": "长霰弹投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_bolt_flammable",
+          "zh": {
+            "text": "舰载易燃弩箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_fire_siphon_heavy",
+          "zh": {
+            "text": "重型舰载喷火器",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_fire_siphon_light",
+          "zh": {
+            "text": "轻型舰载喷火器",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_fire_siphon_medium",
+          "zh": {
+            "text": "中型舰载喷火器",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_pot_explosive",
+          "zh": {
+            "text": "舰载爆炸罐",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_rock_flaming",
+          "zh": {
+            "text": "舰载火焰石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_rock_flaming_light",
+          "zh": {
+            "text": "轻型舰载火焰石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_rock_normal",
+          "zh": {
+            "text": "舰载普通石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_rock_normal_light",
+          "zh": {
+            "text": "轻型舰载普通石弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_sling_long_normal",
+          "zh": {
+            "text": "长投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_sling_normal",
+          "zh": {
+            "text": "投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "boiling_oil",
+          "zh": {
+            "text": "沸油",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_bow_levy_flaming",
+          "zh": {
+            "text": "查理曼征召火焰弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_bow_levy_heavy",
+          "zh": {
+            "text": "查理曼重型征召弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_bow_levy_normal",
+          "zh": {
+            "text": "查理曼征召普通弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_reflex_flaming",
+          "zh": {
+            "text": "查理曼火焰反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_reflex_flaming_horse",
+          "zh": {
+            "text": "查理曼骑射火焰反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_reflex_heavy",
+          "zh": {
+            "text": "查理曼重型反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_reflex_heavy_horse",
+          "zh": {
+            "text": "查理曼骑射重型反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_reflex_normal",
+          "zh": {
+            "text": "查理曼普通反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_reflex_normal_horse",
+          "zh": {
+            "text": "查理曼骑射普通反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_reflex_whistling",
+          "zh": {
+            "text": "查理曼啸音反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_arrow_reflex_whistling_horse",
+          "zh": {
+            "text": "查理曼骑射啸音反曲弓箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_jav_normal",
+          "zh": {
+            "text": "查理曼标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_jav_precursor",
+          "zh": {
+            "text": "查理曼前驱标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_sling_normal",
+          "zh": {
+            "text": "查理曼投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "debug_projectile",
+          "zh": {
+            "text": "调试投射物",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "fireball",
+          "zh": {
+            "text": "火球",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "flame",
+          "zh": {
+            "text": "火焰",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "heavy_poison_arrows",
+          "zh": {
+            "text": "重型毒箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "poison_arrows",
+          "zh": {
+            "text": "毒箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "poison_javellins",
+          "zh": {
+            "text": "毒标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "torch",
+          "zh": {
+            "text": "火把",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "torch_firestarter",
+          "zh": {
+            "text": "引火火把",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:22:32+08:00"
+}

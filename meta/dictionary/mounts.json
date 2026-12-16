@@ -1,0 +1,4671 @@
+{
+  "table": "mounts",
+  "table_doc": {
+    "name_zh": {
+      "text": "坐骑",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "以 mounts 为主表；包含坐骑变体和按 land_units.mount 反查的兵种。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "装备",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "内部 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "记录的主键；中文显示名来自本数据字典的对应值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "att_alan_alani_cavalry_raiders",
+          "zh": {
+            "text": "掳掠骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_alani_cavalry_warriors",
+          "zh": {
+            "text": "阿兰勇士骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_alani_chosen_raiders",
+          "zh": {
+            "text": "阿兰精选掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_alani_horse_archers",
+          "zh": {
+            "text": "阿兰骑乘弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_alani_mounted_bows",
+          "zh": {
+            "text": "阿兰骑马弓手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_alani_mounted_sword_raiders",
+          "zh": {
+            "text": "骑马持剑掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_anti_cav_light_tier_3",
+          "zh": {
+            "text": "阿兰骑马部落民（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_anti_cav_light_tier_4",
+          "zh": {
+            "text": "阿兰骑马老兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_cataphract_archers",
+          "zh": {
+            "text": "具装骑兵弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_elite_sarmatian_cataphracts",
+          "zh": {
+            "text": "萨尔马提亚精锐具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_grey_hair",
+          "zh": {
+            "text": "皓首弓骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_sarmatian_cataphracts",
+          "zh": {
+            "text": "萨尔马提亚具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_sarmatian_cataphracts_general",
+          "zh": {
+            "text": "阿兰萨尔马提亚具装铁甲将领",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_sarmatian_cataphracts_infantry_destroyer_tier_5",
+          "zh": {
+            "text": "阿兰重型具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_sarmatian_mounted_skirmishers",
+          "zh": {
+            "text": "萨尔马提亚骑马突袭兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_sarmatian_shock_tier_1",
+          "zh": {
+            "text": "萨尔马提亚冲击骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_sarmatian_shock_tier_4",
+          "zh": {
+            "text": "萨尔马提亚重骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_alan_tank",
+          "zh": {
+            "text": "萨尔马提亚具装枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cel_cavalry_raiders",
+          "zh": {
+            "text": "凯尔特骑兵掠夺者",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cel_irish_cavalry_raiders",
+          "zh": {
+            "text": "凯尔特爱尔兰骑兵掠夺者",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cel_irish_chosen_raiders",
+          "zh": {
+            "text": "精选掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cel_irish_kings_fiana",
+          "zh": {
+            "text": "国王爱尔兰勇士卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cel_mormaer_horse",
+          "zh": {
+            "text": "凯尔特伯爵骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cel_mounted_spear_ambushers",
+          "zh": {
+            "text": "凯尔特骑乘长矛伏击者",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cel_round_shield_hunters",
+          "zh": {
+            "text": "圆盾掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_amazigh_lancers_horse",
+          "zh": {
+            "text": "柏柏尔自由民枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_amazigh_raiders_horse",
+          "zh": {
+            "text": "柏柏尔自由民掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_arabic_horsemen_horse",
+          "zh": {
+            "text": "阿拉伯骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_armoured_camel_warriors_camel",
+          "zh": {
+            "text": "重甲骆驼勇士骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_lance_h",
+          "zh": {
+            "text": "沙漠重型骑枪骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_lance_l",
+          "zh": {
+            "text": "沙漠轻型骑枪骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_lancers_camel",
+          "zh": {
+            "text": "骆驼枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_spear_h",
+          "zh": {
+            "text": "具装圆盾十字矛反骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_spear_l",
+          "zh": {
+            "text": "重装圆盾十字矛反骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_spear_shield_h",
+          "zh": {
+            "text": "沙漠重型长矛盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_spear_shield_l",
+          "zh": {
+            "text": "沙漠轻型长矛盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_sword_h",
+          "zh": {
+            "text": "沙漠重型剑骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_sword_l",
+          "zh": {
+            "text": "沙漠轻型剑骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_sword_shield_h",
+          "zh": {
+            "text": "沙漠重型剑盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_sword_shield_l",
+          "zh": {
+            "text": "沙漠轻型剑盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_camel_warriors_camel",
+          "zh": {
+            "text": "骆驼勇士（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_desert_chieftain_horse",
+          "zh": {
+            "text": "沙漠酋长卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_desert_mounted_javelinmen_horse",
+          "zh": {
+            "text": "沙漠骑马标枪兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_desert_mounted_skirmishers_horse",
+          "zh": {
+            "text": "沙漠骑马突袭兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_desert_raiders_horse",
+          "zh": {
+            "text": "沙漠掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_desert_warlord_horse",
+          "zh": {
+            "text": "沙漠军阀卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_abuna’s_guard_horse",
+          "zh": {
+            "text": "埃塞俄比亚主教卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_afar_camel_riders_camel",
+          "zh": {
+            "text": "阿法尔骆驼骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_al_dawser_horse",
+          "zh": {
+            "text": "达瑟尔骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_al_shahba_horse",
+          "zh": {
+            "text": "萨尔巴骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_almaqah’s_lancers_camel",
+          "zh": {
+            "text": "阿玛拉赫枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_armoured_himyarite_shotelai_camel",
+          "zh": {
+            "text": "希木叶尔重甲弯刀手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_bet_giorgis_cavalry_horse",
+          "zh": {
+            "text": "圣乔治骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_dune_lancers_horse",
+          "zh": {
+            "text": "沙丘枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_himyarite_shotelai_camel",
+          "zh": {
+            "text": "希木叶尔弯刀手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_jamal_al_baltha_camel",
+          "zh": {
+            "text": "巴尔赫骆驼骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_jamal_al_rumha_camel",
+          "zh": {
+            "text": "伦哈骆驼骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_king's_radif_horse",
+          "zh": {
+            "text": "国王扈从卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_mavia's_bodyguards_horse",
+          "zh": {
+            "text": "马维亚女王卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_mavia’s_chargers_horse",
+          "zh": {
+            "text": "马维亚陷阵骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_mavia’s_chosen_horse",
+          "zh": {
+            "text": "马维亚精选骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_mavia’s_lancers_horse",
+          "zh": {
+            "text": "马维亚枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_mounted_marz_archers_horse",
+          "zh": {
+            "text": "马尔斯骑马弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_sandstorm_lancers_horse",
+          "zh": {
+            "text": "沙暴枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_wada'i_horse",
+          "zh": {
+            "text": "瓦达突击骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_es_zodiac_archers_horse",
+          "zh": {
+            "text": "黄道弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_garamantian_lancers_horse",
+          "zh": {
+            "text": "葛拉玛提亚枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_h",
+          "zh": {
+            "text": "沙漠重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_l",
+          "zh": {
+            "text": "沙漠轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_m",
+          "zh": {
+            "text": "沙漠中型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_shield_h",
+          "zh": {
+            "text": "沙漠重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_shield_l",
+          "zh": {
+            "text": "沙漠轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_shield_m",
+          "zh": {
+            "text": "沙漠中型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_shield_vh",
+          "zh": {
+            "text": "沙漠超重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_shield_vl",
+          "zh": {
+            "text": "沙漠超轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_vh",
+          "zh": {
+            "text": "沙漠超重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_lance_vl",
+          "zh": {
+            "text": "沙漠超轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_spear_shield_h",
+          "zh": {
+            "text": "沙漠重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_spear_shield_l",
+          "zh": {
+            "text": "沙漠轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_spear_shield_m",
+          "zh": {
+            "text": "沙漠中型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_spear_shield_vh",
+          "zh": {
+            "text": "沙漠超重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_spear_shield_vl",
+          "zh": {
+            "text": "沙漠超轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_h",
+          "zh": {
+            "text": "沙漠重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_l",
+          "zh": {
+            "text": "沙漠轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_m",
+          "zh": {
+            "text": "沙漠中型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_shield_h",
+          "zh": {
+            "text": "沙漠重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_shield_l",
+          "zh": {
+            "text": "沙漠轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_shield_m",
+          "zh": {
+            "text": "沙漠中型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_shield_vh",
+          "zh": {
+            "text": "沙漠超重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_shield_vl",
+          "zh": {
+            "text": "沙漠超轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_vh",
+          "zh": {
+            "text": "沙漠超重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_horse_sword_vl",
+          "zh": {
+            "text": "沙漠超轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_kushite_mounted_shotelai_horse",
+          "zh": {
+            "text": "库希特骑马弯刀手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_noble_numidian_cavalry_horse",
+          "zh": {
+            "text": "努米底亚贵族骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_tuareg_camel_spearmen_camel",
+          "zh": {
+            "text": "图阿雷格骆驼持矛兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_armoured_indian_elephants_elephant",
+          "zh": {
+            "text": "印度重甲战象（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_axe_shield_h",
+          "zh": {
+            "text": "东方重型斧盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_axe_shield_l",
+          "zh": {
+            "text": "东方轻型斧盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_clibanarii_camel",
+          "zh": {
+            "text": "骆驼全装铁甲骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_lance_h",
+          "zh": {
+            "text": "东方重型骑枪骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_lance_l",
+          "zh": {
+            "text": "东方轻型骑枪骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_spear_h",
+          "zh": {
+            "text": "东方重型长矛骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_spear_l",
+          "zh": {
+            "text": "东方轻型长矛骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_spear_shield_h",
+          "zh": {
+            "text": "东方重型长矛盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_spear_shield_l",
+          "zh": {
+            "text": "东方轻型长矛盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_sword_h",
+          "zh": {
+            "text": "东方重型剑骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_sword_l",
+          "zh": {
+            "text": "东方轻型剑骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_sword_shield_h",
+          "zh": {
+            "text": "东方重型剑盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_camel_sword_shield_l",
+          "zh": {
+            "text": "东方轻型剑盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_elite_savaran_cavalry_horse",
+          "zh": {
+            "text": "精锐铁甲弩骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_grivpanvar_cataphracts_horse",
+          "zh": {
+            "text": "波斯铁甲具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_gyan_avspar_horse",
+          "zh": {
+            "text": "圣殒骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_h",
+          "zh": {
+            "text": "东方重型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_l",
+          "zh": {
+            "text": "东方轻型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_m",
+          "zh": {
+            "text": "东方中型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_shield_h",
+          "zh": {
+            "text": "东方重型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_shield_l",
+          "zh": {
+            "text": "东方轻型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_shield_m",
+          "zh": {
+            "text": "东方中型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_shield_vh",
+          "zh": {
+            "text": "东方超重型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_shield_vl",
+          "zh": {
+            "text": "东方超轻型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_vh",
+          "zh": {
+            "text": "东方超重型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_cataphract_vl",
+          "zh": {
+            "text": "东方超轻型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_h",
+          "zh": {
+            "text": "东方重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_l",
+          "zh": {
+            "text": "东方轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_m",
+          "zh": {
+            "text": "东方中型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_shield_h",
+          "zh": {
+            "text": "东方重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_shield_l",
+          "zh": {
+            "text": "东方轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_shield_m",
+          "zh": {
+            "text": "东方中型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_shield_vh",
+          "zh": {
+            "text": "东方超重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_shield_vl",
+          "zh": {
+            "text": "东方超轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_vh",
+          "zh": {
+            "text": "东方超重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_lance_vl",
+          "zh": {
+            "text": "东方超轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_spear_shield_h",
+          "zh": {
+            "text": "东方重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_spear_shield_l",
+          "zh": {
+            "text": "东方轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_spear_shield_m",
+          "zh": {
+            "text": "东方中型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_spear_shield_vh",
+          "zh": {
+            "text": "东方超重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_spear_shield_vl",
+          "zh": {
+            "text": "东方超轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_h",
+          "zh": {
+            "text": "东方重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_l",
+          "zh": {
+            "text": "东方轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_m",
+          "zh": {
+            "text": "东方中型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_shield_h",
+          "zh": {
+            "text": "东方重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_shield_l",
+          "zh": {
+            "text": "东方轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_shield_m",
+          "zh": {
+            "text": "东方中型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_shield_vh",
+          "zh": {
+            "text": "东方超重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_shield_vl",
+          "zh": {
+            "text": "东方超轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_vh",
+          "zh": {
+            "text": "东方超重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_horse_sword_vl",
+          "zh": {
+            "text": "东方超轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_indian_elephant_h",
+          "zh": {
+            "text": "东方印度重型战象",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_indian_elephant_m",
+          "zh": {
+            "text": "东方印度中型战象",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_indian_elephants_elephant",
+          "zh": {
+            "text": "印度战象（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_lakhmid_scouts_horse",
+          "zh": {
+            "text": "拉赫姆斥候骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_persian_camel_archers_camel",
+          "zh": {
+            "text": "波斯骆驼弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_persian_camel_raiders_camel",
+          "zh": {
+            "text": "波斯骆驼掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_persian_cataphracts_horse",
+          "zh": {
+            "text": "波斯具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_persian_mounted_bowmen_horse",
+          "zh": {
+            "text": "波斯骑马弓箭兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_persian_mounted_warriors_horse",
+          "zh": {
+            "text": "波斯骑马勇士（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_persian_nobles_horse",
+          "zh": {
+            "text": "波斯贵族（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_persian_scouts_horse",
+          "zh": {
+            "text": "波斯斥候骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_pushtighban_cataphracts_horse",
+          "zh": {
+            "text": "萨珊禁卫具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_savaran_cataphracts_horse",
+          "zh": {
+            "text": "铁甲具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_savaran_cavalry_horse",
+          "zh": {
+            "text": "铁甲弩骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_savaran_sardar_horse",
+          "zh": {
+            "text": "铁甲将领卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_sogdian_camel_raiders_camel",
+          "zh": {
+            "text": "粟特骆驼掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_spahbed_horse",
+          "zh": {
+            "text": "波斯统帅卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_zhayedan_immortal_cavalry_horse",
+          "zh": {
+            "text": "萨珊不死军弓箭骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_alani_general_horse",
+          "zh": {
+            "text": "阿兰将领卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_alani_horsemen_horse",
+          "zh": {
+            "text": "阿兰骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_antrustriones_cavalry_guard_horse",
+          "zh": {
+            "text": "法兰克国王侍卫骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_barbed_lancers_horse",
+          "zh": {
+            "text": "倒刺长矛枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_burgundian_mounted_axemen_horse",
+          "zh": {
+            "text": "勃艮第骑马持斧兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_chnodomar's_raiders_horse",
+          "zh": {
+            "text": "切诺多玛亲兵掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_chosen_vandal_raiders_horse",
+          "zh": {
+            "text": "精选汪达尔掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_elite_agathyrsi_cavalry_horse",
+          "zh": {
+            "text": "阿伽杜尔索伊精锐骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_elite_sarmatian_cataphracts_horse",
+          "zh": {
+            "text": "萨尔马提亚精锐具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_frankish_general_horse",
+          "zh": {
+            "text": "法兰克将领卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_frankish_lancers_horse",
+          "zh": {
+            "text": "法兰克枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_gardingi_cavalry_horse",
+          "zh": {
+            "text": "哥特扈从骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_germanic_horsemen_horse",
+          "zh": {
+            "text": "日耳曼骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_germanic_lancers_horse",
+          "zh": {
+            "text": "日耳曼枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_germanic_mounted_brigands_horse",
+          "zh": {
+            "text": "日耳曼盗匪骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_germanic_mounted_warband_horse",
+          "zh": {
+            "text": "日耳曼骑马战斗团（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_germanic_night_raiders_horse",
+          "zh": {
+            "text": "日耳曼夜袭掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_germanic_raiders_horse",
+          "zh": {
+            "text": "日耳曼掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_gothic_general_horse",
+          "zh": {
+            "text": "哥特将领卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_gothic_lancers_horse",
+          "zh": {
+            "text": "哥特枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_grey_hairs_horse",
+          "zh": {
+            "text": "皓首弓骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_h",
+          "zh": {
+            "text": "日耳曼重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_l",
+          "zh": {
+            "text": "日耳曼轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_m",
+          "zh": {
+            "text": "日耳曼中型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_shield_h",
+          "zh": {
+            "text": "日耳曼重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_shield_l",
+          "zh": {
+            "text": "日耳曼轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_shield_m",
+          "zh": {
+            "text": "日耳曼中型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_shield_vh",
+          "zh": {
+            "text": "日耳曼超重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_shield_vl",
+          "zh": {
+            "text": "日耳曼超轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_vh",
+          "zh": {
+            "text": "日耳曼超重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_lance_vl",
+          "zh": {
+            "text": "日耳曼超轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_spear_shield_h",
+          "zh": {
+            "text": "日耳曼重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_spear_shield_l",
+          "zh": {
+            "text": "日耳曼轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_spear_shield_m",
+          "zh": {
+            "text": "日耳曼中型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_spear_shield_vh",
+          "zh": {
+            "text": "日耳曼超重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_spear_shield_vl",
+          "zh": {
+            "text": "日耳曼超轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_h",
+          "zh": {
+            "text": "日耳曼重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_l",
+          "zh": {
+            "text": "日耳曼轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_m",
+          "zh": {
+            "text": "日耳曼中型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_shield_h",
+          "zh": {
+            "text": "日耳曼重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_shield_l",
+          "zh": {
+            "text": "日耳曼轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_shield_m",
+          "zh": {
+            "text": "日耳曼中型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_shield_vh",
+          "zh": {
+            "text": "日耳曼超重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_shield_vl",
+          "zh": {
+            "text": "日耳曼超轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_vh",
+          "zh": {
+            "text": "日耳曼超重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_horse_sword_vl",
+          "zh": {
+            "text": "日耳曼超轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_light_moorish_cavalry_horse",
+          "zh": {
+            "text": "轻装摩尔骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_noble_alani_cavalry_horse",
+          "zh": {
+            "text": "阿兰贵族骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_noble_germanic_horsemen_horse",
+          "zh": {
+            "text": "日耳曼贵族骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_noble_gothic_lancers_horse",
+          "zh": {
+            "text": "哥特贵族枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_royal_lancers_horse",
+          "zh": {
+            "text": "皇家枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_royal_saiones_horse",
+          "zh": {
+            "text": "皇家哥特卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_royal_suebi_cavalry_horse",
+          "zh": {
+            "text": "皇家苏维汇骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_sacra_francisca_horse",
+          "zh": {
+            "text": "法兰克圣骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_salian_frankish_lancers_horse",
+          "zh": {
+            "text": "撒利法兰克枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_sarmatian_cataphract_archers_horse",
+          "zh": {
+            "text": "萨尔马提亚具装骑兵弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_sarmatian_cataphracts_horse",
+          "zh": {
+            "text": "萨尔马提亚具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_sarmatian_mounted_skirmishers_horse",
+          "zh": {
+            "text": "萨尔马提亚骑马突袭兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_taifali_cavalry_horse",
+          "zh": {
+            "text": "日耳曼部族精选骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_vandal_raiders_horse",
+          "zh": {
+            "text": "汪达尔掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_vandal_warlord_horse",
+          "zh": {
+            "text": "汪达尔军阀卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_avar_horde_horse",
+          "zh": {
+            "text": "阿瓦尔游牧弓骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_elite_hunnic_lancers_horse",
+          "zh": {
+            "text": "匈人精锐枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_first_wave_lancers_horse",
+          "zh": {
+            "text": "陷阵枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_axe_shield_h",
+          "zh": {
+            "text": "游牧重型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_axe_shield_l",
+          "zh": {
+            "text": "游牧轻型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_axe_shield_m",
+          "zh": {
+            "text": "游牧中型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_axe_shield_vh",
+          "zh": {
+            "text": "游牧超重型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_axe_shield_vl",
+          "zh": {
+            "text": "游牧超轻型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_h",
+          "zh": {
+            "text": "游牧重型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_l",
+          "zh": {
+            "text": "游牧轻型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_m",
+          "zh": {
+            "text": "游牧中型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_shield_h",
+          "zh": {
+            "text": "游牧重型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_shield_l",
+          "zh": {
+            "text": "游牧轻型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_shield_m",
+          "zh": {
+            "text": "游牧中型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_shield_vh",
+          "zh": {
+            "text": "游牧超重型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_shield_vl",
+          "zh": {
+            "text": "游牧超轻型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_vh",
+          "zh": {
+            "text": "游牧超重型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_cataphract_vl",
+          "zh": {
+            "text": "游牧超轻型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_h",
+          "zh": {
+            "text": "游牧重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_l",
+          "zh": {
+            "text": "游牧轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_m",
+          "zh": {
+            "text": "游牧中型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_shield_h",
+          "zh": {
+            "text": "游牧重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_shield_l",
+          "zh": {
+            "text": "游牧轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_shield_m",
+          "zh": {
+            "text": "游牧中型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_shield_vh",
+          "zh": {
+            "text": "游牧超重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_shield_vl",
+          "zh": {
+            "text": "游牧超轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_vh",
+          "zh": {
+            "text": "游牧超重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_lance_vl",
+          "zh": {
+            "text": "游牧超轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_spear_shield_h",
+          "zh": {
+            "text": "游牧重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_spear_shield_l",
+          "zh": {
+            "text": "游牧轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_spear_shield_m",
+          "zh": {
+            "text": "游牧中型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_spear_shield_vh",
+          "zh": {
+            "text": "游牧超重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_spear_shield_vl",
+          "zh": {
+            "text": "游牧超轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_h",
+          "zh": {
+            "text": "游牧重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_l",
+          "zh": {
+            "text": "游牧轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_m",
+          "zh": {
+            "text": "游牧中型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_shield_h",
+          "zh": {
+            "text": "游牧重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_shield_l",
+          "zh": {
+            "text": "游牧轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_shield_m",
+          "zh": {
+            "text": "游牧中型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_shield_vh",
+          "zh": {
+            "text": "游牧超重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_shield_vl",
+          "zh": {
+            "text": "游牧超轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_vh",
+          "zh": {
+            "text": "游牧超重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_horse_sword_vl",
+          "zh": {
+            "text": "游牧超轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_hunnic_ambushers_horse",
+          "zh": {
+            "text": "匈人伏击战士（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_hunnic_devil_archers_horse",
+          "zh": {
+            "text": "匈人凶蛮弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_hunnic_devil_cavalry_horse",
+          "zh": {
+            "text": "匈人凶蛮骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_hunnic_horse_archers_horse",
+          "zh": {
+            "text": "匈人骑乘弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_hunnic_horsemen_horse",
+          "zh": {
+            "text": "匈人骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_hunnic_lancers_horse",
+          "zh": {
+            "text": "匈人枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_hunnic_mounted_bows_horse",
+          "zh": {
+            "text": "匈人弓骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_hunnic_mounted_warband_horse",
+          "zh": {
+            "text": "匈人骑马战斗团（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_hunnic_warlord_horse",
+          "zh": {
+            "text": "匈人军阀卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_noble_acatziri_raiders_horse",
+          "zh": {
+            "text": "阿卡茨里贵族掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_noble_horse_archers_horse",
+          "zh": {
+            "text": "贵族骑乘弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_noble_steppe_cataphracts_horse",
+          "zh": {
+            "text": "草原贵族具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_nokkors_horse",
+          "zh": {
+            "text": "匈王卫队骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_shamans_of_the_eternal_sky_horse",
+          "zh": {
+            "text": "长生天萨满骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_steppe_cataphracts_horse",
+          "zh": {
+            "text": "草原具装骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_steppe_chieftain_horse",
+          "zh": {
+            "text": "草原酋长卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_steppe_horse_archers_horse",
+          "zh": {
+            "text": "草原骑乘弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_steppe_lancers_horse",
+          "zh": {
+            "text": "草原枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_steppe_mounted_bows_horse",
+          "zh": {
+            "text": "草原弓骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_steppe_mounted_brigands_horse",
+          "zh": {
+            "text": "草原盗匪骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_steppe_mounted_tribespeople_horse",
+          "zh": {
+            "text": "草原骑马部落民（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_steppe_raiders_horse",
+          "zh": {
+            "text": "草原掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_steppe_warlord_horse",
+          "zh": {
+            "text": "草原军阀卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_unnigarde_horse",
+          "zh": {
+            "text": "匈人精锐弓骑手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_heroic_cavalry_horse",
+          "zh": {
+            "text": "无畏骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_axe_shield_h",
+          "zh": {
+            "text": "北欧重型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_axe_shield_l",
+          "zh": {
+            "text": "北欧轻型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_axe_shield_m",
+          "zh": {
+            "text": "北欧中型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_axe_shield_vh",
+          "zh": {
+            "text": "北欧超重型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_axe_shield_vl",
+          "zh": {
+            "text": "北欧超轻型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_h",
+          "zh": {
+            "text": "北欧重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_l",
+          "zh": {
+            "text": "北欧轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_m",
+          "zh": {
+            "text": "北欧中型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_shield_h",
+          "zh": {
+            "text": "北欧重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_shield_l",
+          "zh": {
+            "text": "北欧轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_shield_m",
+          "zh": {
+            "text": "北欧中型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_shield_vh",
+          "zh": {
+            "text": "北欧超重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_shield_vl",
+          "zh": {
+            "text": "北欧超轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_vh",
+          "zh": {
+            "text": "北欧超重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_lance_vl",
+          "zh": {
+            "text": "北欧超轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_spear_shield_h",
+          "zh": {
+            "text": "北欧重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_spear_shield_l",
+          "zh": {
+            "text": "北欧轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_spear_shield_m",
+          "zh": {
+            "text": "北欧中型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_spear_shield_vh",
+          "zh": {
+            "text": "北欧超重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_spear_shield_vl",
+          "zh": {
+            "text": "北欧超轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_h",
+          "zh": {
+            "text": "北欧重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_l",
+          "zh": {
+            "text": "北欧轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_m",
+          "zh": {
+            "text": "北欧中型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_shield_h",
+          "zh": {
+            "text": "北欧重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_shield_l",
+          "zh": {
+            "text": "北欧轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_shield_m",
+          "zh": {
+            "text": "北欧中型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_shield_vh",
+          "zh": {
+            "text": "北欧超重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_shield_vl",
+          "zh": {
+            "text": "北欧超轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_vh",
+          "zh": {
+            "text": "北欧超重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_horse_sword_vl",
+          "zh": {
+            "text": "北欧超轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_nordic_horse_lords_horse",
+          "zh": {
+            "text": "北欧骑乘贵族（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_nordic_horse_raiders_horse",
+          "zh": {
+            "text": "北欧骑乘掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_nordic_mounted_raiders_horse",
+          "zh": {
+            "text": "北欧骑马掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_nordic_raiders_horse",
+          "zh": {
+            "text": "北欧掳掠者（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_saxon_lancers_horse",
+          "zh": {
+            "text": "撒克逊枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_saxon_mounted_warband_horse",
+          "zh": {
+            "text": "撒克逊骑马战斗团（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_viking_raider_cavalry_horse",
+          "zh": {
+            "text": "维京掳掠骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_axe_shield_h",
+          "zh": {
+            "text": "罗马重型斧盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_axe_shield_l",
+          "zh": {
+            "text": "罗马轻型斧盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_lance_h",
+          "zh": {
+            "text": "罗马重型骑枪骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_lance_l",
+          "zh": {
+            "text": "罗马轻型骑枪骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_spear_h",
+          "zh": {
+            "text": "罗马重型长矛骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_spear_l",
+          "zh": {
+            "text": "罗马轻型长矛骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_spear_shield_h",
+          "zh": {
+            "text": "罗马重型长矛盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_spear_shield_l",
+          "zh": {
+            "text": "罗马轻型长矛盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_sword_h",
+          "zh": {
+            "text": "罗马重型剑骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_sword_l",
+          "zh": {
+            "text": "罗马轻型剑骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_sword_shield_h",
+          "zh": {
+            "text": "罗马重型剑盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_camel_sword_shield_l",
+          "zh": {
+            "text": "罗马轻型剑盾骆驼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_catafractarii_horse",
+          "zh": {
+            "text": "波斯式重骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_clibanarii_horse",
+          "zh": {
+            "text": "罗马全装铁甲重骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_comes_horse",
+          "zh": {
+            "text": "罗马亲随卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_contarii_horse",
+          "zh": {
+            "text": "罗马重装枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_equites_dalmatae_horse",
+          "zh": {
+            "text": "达尔马提亚骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_equites_promoti_horse",
+          "zh": {
+            "text": "罗马分队骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_equites_sagittarii_horse",
+          "zh": {
+            "text": "罗马弓箭骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_excubitores_cavalry_guard_horse",
+          "zh": {
+            "text": "罗马禁卫骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_axe_shield_h",
+          "zh": {
+            "text": "罗马重型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_axe_shield_l",
+          "zh": {
+            "text": "罗马轻型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_axe_shield_m",
+          "zh": {
+            "text": "罗马中型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_axe_shield_vh",
+          "zh": {
+            "text": "罗马超重型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_axe_shield_vl",
+          "zh": {
+            "text": "罗马超轻型斧盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_h",
+          "zh": {
+            "text": "罗马重型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_l",
+          "zh": {
+            "text": "罗马轻型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_m",
+          "zh": {
+            "text": "罗马中型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_shield_h",
+          "zh": {
+            "text": "罗马重型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_shield_l",
+          "zh": {
+            "text": "罗马轻型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_shield_m",
+          "zh": {
+            "text": "罗马中型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_shield_vh",
+          "zh": {
+            "text": "罗马超重型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_shield_vl",
+          "zh": {
+            "text": "罗马超轻型具装铁甲盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_vh",
+          "zh": {
+            "text": "罗马超重型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_cataphract_vl",
+          "zh": {
+            "text": "罗马超轻型具装铁甲战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_h",
+          "zh": {
+            "text": "罗马重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_l",
+          "zh": {
+            "text": "罗马轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_m",
+          "zh": {
+            "text": "罗马中型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_shield_h",
+          "zh": {
+            "text": "罗马重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_shield_l",
+          "zh": {
+            "text": "罗马轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_shield_m",
+          "zh": {
+            "text": "罗马中型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_shield_vh",
+          "zh": {
+            "text": "罗马超重型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_shield_vl",
+          "zh": {
+            "text": "罗马超轻型骑枪盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_vh",
+          "zh": {
+            "text": "罗马超重型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_lance_vl",
+          "zh": {
+            "text": "罗马超轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_spear_shield_h",
+          "zh": {
+            "text": "罗马重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_spear_shield_l",
+          "zh": {
+            "text": "罗马轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_spear_shield_m",
+          "zh": {
+            "text": "罗马中型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_spear_shield_vh",
+          "zh": {
+            "text": "罗马超重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_spear_shield_vl",
+          "zh": {
+            "text": "罗马超轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_h",
+          "zh": {
+            "text": "罗马重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_l",
+          "zh": {
+            "text": "罗马轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_m",
+          "zh": {
+            "text": "罗马中型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_shield_h",
+          "zh": {
+            "text": "罗马重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_shield_l",
+          "zh": {
+            "text": "罗马轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_shield_m",
+          "zh": {
+            "text": "罗马中型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_shield_vh",
+          "zh": {
+            "text": "罗马超重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_shield_vl",
+          "zh": {
+            "text": "罗马超轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_vh",
+          "zh": {
+            "text": "罗马超重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_horse_sword_vl",
+          "zh": {
+            "text": "罗马超轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_imperial_dromedarii_camel",
+          "zh": {
+            "text": "帝国骆驼骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_magister_militum_horse",
+          "zh": {
+            "text": "罗马元帅卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_scholae_gentiles_horse",
+          "zh": {
+            "text": "皇家异族卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_scholae_palatinae_horse",
+          "zh": {
+            "text": "宫廷侍卫骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_scout_equites_horse",
+          "zh": {
+            "text": "罗马斥候骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_tagmata_cavalry_horse",
+          "zh": {
+            "text": "皇家禁卫骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_wh_hephthalite_chargers_horse",
+          "zh": {
+            "text": "厌哒陷阵骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_wh_kindred_of_the_sun_horse",
+          "zh": {
+            "text": "旭日血族卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_wh_spet_xyon_archers_horse",
+          "zh": {
+            "text": "白匈尼特弓箭射手（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_armour_horse_spear_shield_h",
+          "zh": {
+            "text": "查理曼重型装甲长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_armour_horse_spear_shield_vh",
+          "zh": {
+            "text": "查理曼超重型装甲长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_armour_horse_sword_shield_vh",
+          "zh": {
+            "text": "查理曼超重型装甲剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_ger_horse_lance_shield_l",
+          "zh": {
+            "text": "伦巴底枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_ger_horse_spear_shield_h",
+          "zh": {
+            "text": "查理曼日耳曼重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_ger_horse_spear_shield_l",
+          "zh": {
+            "text": "查理曼日耳曼轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_ger_horse_spear_shield_m",
+          "zh": {
+            "text": "查理曼日耳曼中型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_ger_horse_spear_shield_vh",
+          "zh": {
+            "text": "查理曼日耳曼超重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_ger_horse_sword_h",
+          "zh": {
+            "text": "查理曼日耳曼重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_nom_horse_lance_h",
+          "zh": {
+            "text": "阿瓦尔贵族枪骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_nom_horse_lance_l",
+          "zh": {
+            "text": "查理曼游牧轻型骑枪战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_nom_horse_lance_vh",
+          "zh": {
+            "text": "阿瓦尔卫队（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_nom_horse_sword_h",
+          "zh": {
+            "text": "查理曼游牧重型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_nom_horse_sword_l",
+          "zh": {
+            "text": "查理曼游牧轻型剑战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_rom_horse_spear_shield_l",
+          "zh": {
+            "text": "查理曼罗马轻型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_rom_horse_spear_shield_m",
+          "zh": {
+            "text": "撒克逊骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_rom_horse_spear_shield_vh",
+          "zh": {
+            "text": "查理曼罗马超重型长矛盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_rom_horse_spear_shield_vl",
+          "zh": {
+            "text": "斥候骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_rom_horse_sword_shield_h",
+          "zh": {
+            "text": "伦巴底封邑骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_rom_horse_sword_shield_m",
+          "zh": {
+            "text": "伊比利亚骑兵（坐骑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_rom_horse_sword_shield_vh",
+          "zh": {
+            "text": "查理曼罗马超重型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_rom_horse_sword_shield_vl",
+          "zh": {
+            "text": "查理曼罗马超轻型剑盾战马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:22:32+08:00"
+}

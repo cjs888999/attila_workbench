@@ -1,0 +1,436 @@
+{
+  "table": "melee_weapons",
+  "table_doc": {
+    "name_zh": {
+      "text": "近战武器",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "以 melee_weapons 为主表；按 land_units.primary_melee_weapon 反查使用它的兵种。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "装备",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "内部 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "记录的主键；中文显示名来自本数据字典的对应值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "att_axe",
+          "zh": {
+            "text": "战斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_barbed_lance",
+          "zh": {
+            "text": "倒刺骑枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_barbed_spear",
+          "zh": {
+            "text": "倒刺矛",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bearded_axe",
+          "zh": {
+            "text": "胡须战斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_club",
+          "zh": {
+            "text": "棍棒",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_club_heavy",
+          "zh": {
+            "text": "重型棍棒",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_dagger",
+          "zh": {
+            "text": "匕首",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_dane_axe",
+          "zh": {
+            "text": "丹麦战斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_falx",
+          "zh": {
+            "text": "法尔克斯弯刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_horse_hewer",
+          "zh": {
+            "text": "斩马刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_khanda",
+          "zh": {
+            "text": "坎达剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_lance",
+          "zh": {
+            "text": "骑枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_lance_elite",
+          "zh": {
+            "text": "精锐骑枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_mace",
+          "zh": {
+            "text": "钉头锤",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_pike",
+          "zh": {
+            "text": "长枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_sax",
+          "zh": {
+            "text": "撒克逊长刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shotelai",
+          "zh": {
+            "text": "肖特莱弯刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_spatha",
+          "zh": {
+            "text": "斯帕塔剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_spatha_heavy",
+          "zh": {
+            "text": "重型斯帕塔剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_spear",
+          "zh": {
+            "text": "矛",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_spear_cross",
+          "zh": {
+            "text": "叉刃矛",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_spear_heavy",
+          "zh": {
+            "text": "重型矛",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_spear_short",
+          "zh": {
+            "text": "短矛",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_spear_split",
+          "zh": {
+            "text": "分叉矛",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_sword",
+          "zh": {
+            "text": "剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_sword_afar",
+          "zh": {
+            "text": "阿法尔剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_sword_himyar",
+          "zh": {
+            "text": "希木叶尔剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_tusk",
+          "zh": {
+            "text": "象牙棒",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_axe",
+          "zh": {
+            "text": "查理曼战斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_club",
+          "zh": {
+            "text": "查理曼棍棒",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_dagger",
+          "zh": {
+            "text": "查理曼匕首",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_dane_axe",
+          "zh": {
+            "text": "查理曼丹麦战斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_lance",
+          "zh": {
+            "text": "查理曼骑枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_lance_elite",
+          "zh": {
+            "text": "查理曼精锐骑枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_sax",
+          "zh": {
+            "text": "查理曼撒克逊长刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_seax",
+          "zh": {
+            "text": "查理曼撒克逊长刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_spatha_heavy",
+          "zh": {
+            "text": "查理曼重型斯帕塔剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:22:32+08:00"
+}

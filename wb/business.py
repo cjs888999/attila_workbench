@@ -12,6 +12,7 @@ import sqlite3
 from pathlib import Path
 
 from . import config as cfgmod
+from .metadata import DictionaryStore
 from .util import key_text, now_iso, read_json
 
 _CJK_GAP = re.compile(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])")
@@ -106,6 +107,8 @@ class BusinessResolver:
         self._faction_avail_cache = {}
         self._object_table_cache = None
         self._column_def_cache = {}
+        self._dictionary_store = DictionaryStore()
+        self._dictionary_cache = {}
 
     # ---------- 基础读取 ----------
 
@@ -762,6 +765,25 @@ class BusinessResolver:
                 }
             return {"value": None, "raw": None, "found": False, "source": row_source, "error": "列不存在：%s" % col}
 
+        if kind == "dictionary_value":
+            col = binding.get("column")
+            if col not in data:
+                return {"value": None, "raw": None, "found": False, "source": row_source, "error": "列不存在：%s" % col}
+            raw = data.get(col)
+            label = self._dictionary_value_label(binding.get("table") or table_name, col, raw)
+            if label:
+                return {
+                    "value": label, "raw": raw, "found": True,
+                    "source": row_source, "dictionary_display": True,
+                }
+            fallback_col = binding.get("fallback_column", col)
+            if fallback_col in data and data.get(fallback_col) not in (None, ""):
+                return {
+                    "value": data.get(fallback_col), "raw": raw, "found": True,
+                    "source": row_source, "fallback_used": True,
+                }
+            return {"value": None, "raw": raw, "found": False, "source": row_source}
+
         if kind == "follow":
             rid = binding.get("relation")
             rel = self._relations_map().get(rid)
@@ -1389,6 +1411,24 @@ class BusinessResolver:
             result["campaigns"] = campaigns
         return result
 
+    def _dictionary_value_label(self, table: str, column: str, value) -> str:
+        if value is None or value == "":
+            return ""
+        doc = self._dictionary_cache.get(table)
+        if doc is None:
+            doc = self._dictionary_store.load_curated(table)
+            self._dictionary_cache[table] = doc
+        entry = (doc.get("columns") or {}).get(column) or {}
+        target = _key_for_match(value)
+        for item in entry.get("values") or []:
+            if not isinstance(item, dict):
+                continue
+            if _key_for_match(item.get("value")) == target:
+                text = ((item.get("zh") or {}).get("text") or "").strip()
+                if text:
+                    return text
+        return ""
+
     def _edit_spec(self, obj: dict, key: str, field: dict, result: dict) -> dict:
         """把业务字段映射回具体表/行/列或 loc key，供工程编辑使用。"""
         binding = field.get("binding") or {}
@@ -1405,6 +1445,11 @@ class BusinessResolver:
             if not spec["editable"]:
                 spec["reason"] = "主键列"
             return spec
+        if kind == "dictionary_value":
+            return {
+                "kind": "dictionary_value", "editable": False,
+                "reason": "中文名来自数据字典，不写回游戏数据",
+            }
         if kind == "follow":
             rel = self._relations_map().get(binding.get("relation"))
             if rel and result.get("target_key"):

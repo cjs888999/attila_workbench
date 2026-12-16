@@ -1,0 +1,689 @@
+{
+  "table": "warscape_equipment_items",
+  "table_doc": {
+    "name_zh": {
+      "text": "装备外观项",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "以 warscape_equipment_items 为主表。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "装备",
+  "columns": {
+    "equipment_key": {
+      "name_zh": {
+        "text": "装备外观 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "记录的主键；中文显示名来自本数据字典的对应值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "arrow_foot",
+          "zh": {
+            "text": "箭（步射）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "arrow_horse",
+          "zh": {
+            "text": "箭（骑射）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "blinding_grenade",
+          "zh": {
+            "text": "致盲手雷",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "bow_east",
+          "zh": {
+            "text": "东方弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cannon_ball",
+          "zh": {
+            "text": "加农炮弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cannon_ramrod",
+          "zh": {
+            "text": "加农炮通条",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cinematic_basket",
+          "zh": {
+            "text": "过场用篮",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cinematic_hoe",
+          "zh": {
+            "text": "过场用锄",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cinematic_kama",
+          "zh": {
+            "text": "过场用镰",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cinematic_lantern",
+          "zh": {
+            "text": "过场用灯笼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cinematic_umbrella",
+          "zh": {
+            "text": "过场用伞",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "drumstick1",
+          "zh": {
+            "text": "鼓槌1",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "drumstick2",
+          "zh": {
+            "text": "鼓槌2",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "euro_carbine",
+          "zh": {
+            "text": "欧洲卡宾枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "euro_cavalry_sabre",
+          "zh": {
+            "text": "欧洲骑兵军刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "euro_tomahawk",
+          "zh": {
+            "text": "欧洲战斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "euro_wooden_stake",
+          "zh": {
+            "text": "欧洲木桩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "fire_stone",
+          "zh": {
+            "text": "火石",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "firebomb_sling",
+          "zh": {
+            "text": "火弹投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_wakizashi",
+          "zh": {
+            "text": "将军胁差",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "musket_ramrod",
+          "zh": {
+            "text": "火枪通条",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "nap_lance",
+          "zh": {
+            "text": "拿破仑骑枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "nobori",
+          "zh": {
+            "text": "帜旗",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "plug_bayonet",
+          "zh": {
+            "text": "塞式刺刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "ring_bayonet",
+          "zh": {
+            "text": "环形刺刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "rocket",
+          "zh": {
+            "text": "火箭",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "sashimono_cavalry",
+          "zh": {
+            "text": "骑兵背旗",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "sashimono_infantry",
+          "zh": {
+            "text": "步兵背旗",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "seppuku_dagger",
+          "zh": {
+            "text": "切腹短刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_cavalry_equipment",
+          "zh": {
+            "text": "幕府骑兵装备",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_geisha_dagger",
+          "zh": {
+            "text": "幕府艺伎短刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_geisha_fan",
+          "zh": {
+            "text": "幕府艺伎扇",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_infantry_equipment",
+          "zh": {
+            "text": "幕府步兵装备",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_katana",
+          "zh": {
+            "text": "幕府打刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_katana_2",
+          "zh": {
+            "text": "幕府打刀2",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_katana_3",
+          "zh": {
+            "text": "幕府打刀3",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_katana_scabbard",
+          "zh": {
+            "text": "幕府打刀刀鞘",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_long_yari",
+          "zh": {
+            "text": "幕府长枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_monk_staff",
+          "zh": {
+            "text": "幕府僧兵杖",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_naginata",
+          "zh": {
+            "text": "幕府薙刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_ninja_flashbang",
+          "zh": {
+            "text": "幕府忍者闪光弹",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_ninja_scabbard",
+          "zh": {
+            "text": "幕府忍者刀鞘",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_ninja_wakizashi",
+          "zh": {
+            "text": "幕府忍者胁差",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_nodachi",
+          "zh": {
+            "text": "幕府野太刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_oversized_teppo",
+          "zh": {
+            "text": "幕府大铁炮",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_priest_staff",
+          "zh": {
+            "text": "幕府僧侣杖",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_teppo",
+          "zh": {
+            "text": "幕府铁炮",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_wakizashi",
+          "zh": {
+            "text": "幕府胁差",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_wakizashi_scabbard",
+          "zh": {
+            "text": "幕府胁差刀鞘",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_yari",
+          "zh": {
+            "text": "幕府枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_yumi",
+          "zh": {
+            "text": "幕府弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_yumi_2",
+          "zh": {
+            "text": "幕府弓2",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_yumi_3",
+          "zh": {
+            "text": "幕府弓3",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "shogun_yumi_extended",
+          "zh": {
+            "text": "幕府长弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "socket_bayonet",
+          "zh": {
+            "text": "套筒刺刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "stool",
+          "zh": {
+            "text": "踏脚凳",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "tenkagoken_sword",
+          "zh": {
+            "text": "天下御免刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "torch",
+          "zh": {
+            "text": "火把",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "warfan",
+          "zh": {
+            "text": "军配扇",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "wooden_stake",
+          "zh": {
+            "text": "木桩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:22:32+08:00"
+}

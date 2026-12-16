@@ -1,0 +1,106 @@
+{
+  "table": "naval_weapons",
+  "table_doc": {
+    "name_zh": {
+      "text": "海军武器",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "以 naval_weapons 为主表；按 naval_units 的海军武器字段反查海军单位。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "装备",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "内部 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "记录的主键；中文显示名来自本数据字典的对应值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "att_dromon_fighting_tower",
+          "zh": {
+            "text": "德罗蒙战斗塔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_fire_pots",
+          "zh": {
+            "text": "火罐",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_fire_siphon",
+          "zh": {
+            "text": "喷火器",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_fire_siphon_light",
+          "zh": {
+            "text": "轻型喷火器",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_persian_fighting_tower",
+          "zh": {
+            "text": "波斯战斗塔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_roman_fighting_tower",
+          "zh": {
+            "text": "罗马战斗塔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_scorpio",
+          "zh": {
+            "text": "舰载蝎弩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:22:32+08:00"
+}

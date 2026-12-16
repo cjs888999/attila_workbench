@@ -1,0 +1,106 @@
+{
+  "table": "models_entity_weapons",
+  "table_doc": {
+    "name_zh": {
+      "text": "武器模型",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "以 models_entity_weapons 为主表。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "装备",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "内部 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "记录的主键；中文显示名来自本数据字典的对应值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "att_dromon_fighting_tower",
+          "zh": {
+            "text": "德罗蒙战斗塔模型",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_fire_pots",
+          "zh": {
+            "text": "火罐模型",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_fire_siphon",
+          "zh": {
+            "text": "喷火器模型",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_fire_siphon_light",
+          "zh": {
+            "text": "轻型喷火器模型",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_greek_light_tower",
+          "zh": {
+            "text": "希腊轻型塔模型",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_persian_light_fighting_tower",
+          "zh": {
+            "text": "波斯轻型战斗塔模型",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_roman_light_fighting_tower",
+          "zh": {
+            "text": "罗马轻型战斗塔模型",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:22:32+08:00"
+}

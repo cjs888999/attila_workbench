@@ -1,0 +1,656 @@
+{
+  "table": "missile_weapons",
+  "table_doc": {
+    "name_zh": {
+      "text": "远程武器",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "以 missile_weapons 为主表；显示默认弹道、可用弹药和使用的兵种。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "装备",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "内部 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "记录的主键；中文显示名来自本数据字典的对应值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "att_axe_throw_precursor",
+          "zh": {
+            "text": "前驱飞斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_barbed_javelin",
+          "zh": {
+            "text": "倒刺标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_barbed_javelin_heavy",
+          "zh": {
+            "text": "重型倒刺标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow",
+          "zh": {
+            "text": "弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_composite",
+          "zh": {
+            "text": "复合弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_composite_elite",
+          "zh": {
+            "text": "精锐复合弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_composite_horse",
+          "zh": {
+            "text": "骑射复合弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_composite_horse_precursor",
+          "zh": {
+            "text": "前驱骑射复合弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_composite_shp",
+          "zh": {
+            "text": "舰载复合弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_elite",
+          "zh": {
+            "text": "精锐弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_long",
+          "zh": {
+            "text": "长弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_long_elite",
+          "zh": {
+            "text": "精锐长弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_long_shp",
+          "zh": {
+            "text": "舰载长弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_reflex",
+          "zh": {
+            "text": "反曲弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_reflex_elite",
+          "zh": {
+            "text": "精锐反曲弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_reflex_horse",
+          "zh": {
+            "text": "骑射反曲弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_reflex_horse_precursor",
+          "zh": {
+            "text": "前驱骑射反曲弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_shp",
+          "zh": {
+            "text": "舰载弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_slavs",
+          "zh": {
+            "text": "斯拉夫弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_bow_slavs_heavy_poison",
+          "zh": {
+            "text": "斯拉夫重型毒弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_celtic_javellin",
+          "zh": {
+            "text": "凯尔特标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_celtic_javellin_precursor",
+          "zh": {
+            "text": "前驱凯尔特标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cheiroballistra",
+          "zh": {
+            "text": "手弩炮",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_crossbow",
+          "zh": {
+            "text": "弩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_crossbow_elite",
+          "zh": {
+            "text": "精锐弩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_crossbow_shp",
+          "zh": {
+            "text": "舰载弩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_francisca_precursor",
+          "zh": {
+            "text": "前驱法兰西斯卡投斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_grenade_precursor",
+          "zh": {
+            "text": "前驱手雷",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin",
+          "zh": {
+            "text": "标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_heavy",
+          "zh": {
+            "text": "重型标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_heavy_precursor",
+          "zh": {
+            "text": "前驱重型标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_precursor",
+          "zh": {
+            "text": "前驱标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_slavs",
+          "zh": {
+            "text": "斯拉夫标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_javelin_wooden",
+          "zh": {
+            "text": "木制标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_onager",
+          "zh": {
+            "text": "投石机",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_onager_bastion",
+          "zh": {
+            "text": "堡垒投石机",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_onager_large",
+          "zh": {
+            "text": "大型投石机",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_pilum_precursor",
+          "zh": {
+            "text": "前驱重标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_plumbata",
+          "zh": {
+            "text": "铅坠标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_plumbata_precursor",
+          "zh": {
+            "text": "前驱铅坠标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_scattershot_sling",
+          "zh": {
+            "text": "霰弹投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_scattershot_sling_long",
+          "zh": {
+            "text": "长霰弹投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_scorpion",
+          "zh": {
+            "text": "蝎弩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_fire_siphon",
+          "zh": {
+            "text": "舰载喷火器",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_onager",
+          "zh": {
+            "text": "舰载投石机",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_onager_light",
+          "zh": {
+            "text": "轻型舰载投石机",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_shp_scorpion",
+          "zh": {
+            "text": "舰载蝎弩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_sling",
+          "zh": {
+            "text": "投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_sling_long",
+          "zh": {
+            "text": "长投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_tower_stone",
+          "zh": {
+            "text": "石制箭塔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_tower_wooden",
+          "zh": {
+            "text": "木制箭塔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_bow_levy",
+          "zh": {
+            "text": "查理曼征召弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_jav",
+          "zh": {
+            "text": "查理曼标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_jav_precursor",
+          "zh": {
+            "text": "查理曼前驱标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_reflex",
+          "zh": {
+            "text": "查理曼反曲弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_reflex_horse",
+          "zh": {
+            "text": "查理曼骑射反曲弓",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_sling",
+          "zh": {
+            "text": "查理曼投石索",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:22:32+08:00"
+}

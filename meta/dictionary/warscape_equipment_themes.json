@@ -1,0 +1,40 @@
+{
+  "table": "warscape_equipment_themes",
+  "table_doc": {
+    "name_zh": {
+      "text": "装备外观主题",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "以 warscape_equipment_themes 为主表。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "装备",
+  "columns": {
+    "theme": {
+      "name_zh": {
+        "text": "主题",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "记录的主键；中文显示名来自本数据字典的对应值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "test_sword",
+          "zh": {
+            "text": "测试剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:22:32+08:00"
+}
