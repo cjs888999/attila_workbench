@@ -1,0 +1,299 @@
+(() => {
+  'use strict';
+
+  const AP = window.AP = window.AP || {};
+  AP.views = AP.views || {};
+  AP.state = {
+    overview: null,
+    config: null,
+    rpfm: null,
+    job: null,
+    view: 'overview',
+    tableName: null,
+    tableTab: 'rows',
+    tableDetail: null,
+    rows: { q: '', items: [], total: 0, offset: 0, columns: [], loading: false },
+    dictionary: null,
+    tables: { q: '', items: [], total: 0, offset: 0, loading: false },
+    dictionaryList: { q: '', items: [], total: 0, offset: 0, loading: false },
+    relations: { q: '', table: '', kind: '', items: [], total: 0, offset: 0, loading: false },
+    loc: { q: '', items: [], total: 0, offset: 0, loading: false },
+    snapshots: { items: [], active: null, layers: [] },
+    business: { types: null, typeId: null, key: null, q: '', items: [], total: 0, offset: 0, loading: false, detail: null, projectId: null, projects: null, projectInfo: null },
+    projects: { items: null, currentId: null, detail: null, loading: false },
+    jobs: {},
+    modal: null,
+  };
+
+  AP.$ = (sel, root = document) => root.querySelector(sel);
+  AP.$$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  AP.enc = encodeURIComponent;
+  AP.debounce = (fn, ms = 250) => {
+    let timer = null;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), ms);
+    };
+  };
+  AP.esc = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  AP.fmtVal = (value) => {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'object') return JSON.stringify(value);
+    if (typeof value === 'boolean') return value ? 'true' : 'false';
+    return String(value);
+  };
+  AP.fmtBytes = (n) => {
+    if (n === null || n === undefined) return '-';
+    const num = Number(n);
+    if (!Number.isFinite(num)) return String(n);
+    if (num < 1024) return num + ' B';
+    if (num < 1024 * 1024) return (num / 1024).toFixed(1) + ' KB';
+    if (num < 1024 * 1024 * 1024) return (num / 1024 / 1024).toFixed(1) + ' MB';
+    return (num / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  };
+  AP.fmtDate = (value) => {
+    if (!value) return '-';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value);
+    return d.toLocaleString('zh-CN', { hour12: false });
+  };
+  AP.fmtCount = (n) => {
+    const num = Number(n ?? 0);
+    return Number.isFinite(num) ? num.toLocaleString('zh-CN') : String(n ?? '');
+  };
+
+  AP.packClass = (kind) => {
+    if (kind === 'official') return 'pack-official';
+    if (kind === 'local') return 'pack-local';
+    if (kind === 'workshop') return 'pack-workshop';
+    if (kind === 'project') return 'pack-project';
+    return 'pack-other';
+  };
+  AP.packBadge = (pack, kind) => {
+    if (!pack) return '<span class="pack-badge pack-other">?</span>';
+    return `<span class="pack-badge ${AP.packClass(kind)}" title="${AP.esc(pack)}">${AP.esc(pack)}</span>`;
+  };
+  AP.DOC_LABEL = {
+    official: '官方原文',
+    verified: '已人工核对',
+    ai_draft: 'AI 初稿待核对',
+    todo: '待补充',
+  };
+  AP.docBadge = (status) => {
+    const s = status || 'todo';
+    return `<span class="doc-badge doc-${AP.esc(s)}">${AP.esc(AP.DOC_LABEL[s] || s)}</span>`;
+  };
+  AP.copyDoc = (doc) => ({
+    text: doc && doc.text ? String(doc.text) : '',
+    status: doc && doc.status ? doc.status : 'todo',
+  });
+  AP.docMeaningful = (doc) => !!(doc && ((doc.text || '').trim() || (doc.status && doc.status !== 'todo')));
+  AP.emptyDoc = () => ({ text: '', status: 'todo' });
+
+  AP.kvHtml = (data) => {
+    const entries = Object.entries(data || {});
+    if (!entries.length) return '<div class="empty-state">没有字段</div>';
+    return entries.map(([key, value]) => {
+      const text = AP.fmtVal(value);
+      const rendered = value === null || value === undefined
+        ? '<span class="null">null</span>'
+        : AP.esc(text);
+      return `<div class="kv"><div class="kv-key">${AP.esc(key)}</div><div class="kv-val">${rendered}</div></div>`;
+    }).join('');
+  };
+  AP.progressHtml = (pct, cls = '') => {
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    return `<div class="progress ${cls}"><i style="width:${p}%"></i></div>`;
+  };
+  AP.coverageHtml = (cov) => {
+    if (!cov || !cov.columns) return '<span class="muted small">无字段</span>';
+    const pct = Math.round(100 * cov.documented_columns / cov.columns);
+    return `<div class="coverage-cell">
+      <span class="small">${AP.fmtCount(cov.documented_columns)}/${AP.fmtCount(cov.columns)} 字段有中文说明</span>
+      <div class="progress green"><i style="width:${pct}%"></i></div>
+      <div class="faint small">已核对 ${cov.verified_columns} · 初稿 ${cov.ai_draft_columns} · 待补 ${cov.todo_columns}</div>
+    </div>`;
+  };
+
+  AP.toast = (message, type = 'info', options = {}) => {
+    const root = AP.$('#toast-root');
+    if (!root) return;
+    const el = document.createElement('div');
+    el.className = 'toast' + (type && type !== 'info' ? ' ' + type : '');
+    const text = document.createElement('div');
+    text.textContent = String(message);
+    el.appendChild(text);
+    if (options.action) {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm';
+      btn.textContent = options.action.label;
+      btn.addEventListener('click', () => {
+        try { options.action.onClick(); } finally { el.remove(); }
+      });
+      el.appendChild(btn);
+    }
+    if (options.sticky !== true) {
+      setTimeout(() => el.remove(), options.ms || (type === 'error' ? 7000 : 3800));
+    }
+    const close = document.createElement('button');
+    close.className = 'toast-close';
+    close.textContent = '×';
+    close.title = '关闭';
+    close.addEventListener('click', () => el.remove());
+    el.appendChild(close);
+    root.appendChild(el);
+  };
+
+  AP.closeModal = () => {
+    if (AP.state.modal) {
+      try { AP.state.modal.overlay.remove(); } catch (_) {}
+      try { document.removeEventListener('keydown', AP.state.modal.keyHandler); } catch (_) {}
+      AP.state.modal = null;
+    }
+  };
+  AP.showModal = ({ title, subtitle = '', html = '', wide = false, actions = [] }) => {
+    AP.closeModal();
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal ${wide ? 'wide' : ''}">
+        <div class="modal-head">
+          <div><h2 class="modal-title">${AP.esc(title)}</h2>${subtitle ? `<div class="modal-sub">${AP.esc(subtitle)}</div>` : ''}</div>
+          <button class="btn btn-sm btn-ghost" data-modal-close>关闭</button>
+        </div>
+        <div class="modal-body">${html}</div>
+        ${actions.length ? '<div class="modal-actions"></div>' : ''}
+      </div>`;
+    const modal = overlay.querySelector('.modal');
+    const body = overlay.querySelector('.modal-body');
+    const close = () => AP.closeModal();
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) close();
+    });
+    overlay.querySelector('[data-modal-close]').addEventListener('click', close);
+    const keyHandler = (ev) => { if (ev.key === 'Escape') close(); };
+    document.addEventListener('keydown', keyHandler);
+    if (actions.length) {
+      const actionBar = overlay.querySelector('.modal-actions');
+      actions.forEach((action) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn' + (action.primary ? ' btn-primary' : '') + (action.danger ? ' btn-danger' : '');
+        btn.textContent = action.label;
+        btn.addEventListener('click', async () => {
+          if (btn.disabled) return;
+          btn.disabled = true;
+          try {
+            const result = action.onClick ? await action.onClick(close) : undefined;
+            if (result !== false) close();
+          } catch (e) {
+            AP.toast(e.message || String(e), 'error');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+        actionBar.appendChild(btn);
+      });
+    }
+    document.body.appendChild(overlay);
+    AP.state.modal = { overlay, body, close, keyHandler };
+    return AP.state.modal;
+  };
+
+  AP.api = async (method, path, body) => {
+    const opts = { method, headers: { Accept: 'application/json' } };
+    if (body !== undefined) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    let res;
+    try {
+      res = await fetch(path, opts);
+    } catch (e) {
+      throw new Error('无法连接本地工作台服务：' + e.message);
+    }
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      const err = new Error(data.error || ('HTTP ' + res.status));
+      err.status = res.status;
+      err.code = data.code || '';
+      throw err;
+    }
+    return data;
+  };
+  AP.get = (path) => AP.api('GET', path);
+  AP.post = (path, body = {}) => AP.api('POST', path, body);
+  AP.put = (path, body = {}) => AP.api('PUT', path, body);
+  AP.del = (path) => AP.api('DELETE', path);
+
+  AP.setHeader = (eyebrow, title, subtitle) => {
+    const e = AP.$('#page-eyebrow');
+    const t = AP.$('#page-title');
+    const s = AP.$('#page-subtitle');
+    if (e) e.textContent = eyebrow || '';
+    if (t) t.textContent = title || '';
+    if (s) s.textContent = subtitle || '';
+  };
+
+  AP.query = (params) => {
+    const usp = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') usp.set(k, v);
+    });
+    const s = usp.toString();
+    return s ? '?' + s : '';
+  };
+  AP.bindRootEvent = (root, type, key, handler) => {
+    const prop = '_wb_' + key + '_' + type;
+    if (root[prop]) root.removeEventListener(type, root[prop]);
+    root[prop] = handler;
+    root.addEventListener(type, handler);
+  };
+
+  AP.renderSource = (source, opts = {}) => {
+    if (!source) return '<span class="faint">未知来源</span>';
+    const bits = [];
+    if (source.kind === 'project') {
+      bits.push('<span class="pack-badge pack-project" title="工程文件">工程文件</span>');
+      if (source.project_revision) bits.push(`<span class="faint small">修订 ${AP.esc(source.project_revision)}</span>`);
+      if (source.layer_name) bits.push(`<span class="faint small">层：${AP.esc(source.layer_name)}</span>`);
+      const label = source.source_type_label || source.source_type;
+      if (label) bits.push(`<span class="faint small">${AP.esc(label)}</span>`);
+      if (source.source_detail) bits.push(`<span class="faint small" title="${AP.esc(source.source_detail)}">来源细节</span>`);
+      if (source.base_source) {
+        const basePack = source.base_source.pack || source.base_source.file || '?';
+        bits.push(`<span class="faint small">原来源：</span>${AP.packBadge(basePack, source.base_source.kind)}`);
+      }
+      return `<span class="source-line">${bits.join(' ')}</span>`;
+    }
+    bits.push(AP.packBadge(source.pack, source.kind));
+    if (source.file) bits.push(`<span class="file code" title="${AP.esc(source.file)}">${AP.esc(source.file)}</span>`);
+    if (source.is_datacore) bits.push('<span class="tag datacore">datacore</span>');
+    if (opts.layer) bits.push(`<span class="faint small">第 ${AP.esc(source.layer_id)} 层</span>`);
+    return `<span class="source-line">${bits.join('')}</span>`;
+  };
+  AP.rpfmClass = (state) => {
+    if (!state) return 'off';
+    if (state.running) return 'ok';
+    if (state.state === 'starting') return 'warn';
+    if (state.state === 'error') return 'err';
+    return 'off';
+  };
+  AP.rpfmLabel = (state) => {
+    if (!state) return 'RPFM：检查中';
+    if (state.running) {
+      const owner = state.ownership === 'external' ? '外部' : '工具启动';
+      return `RPFM：运行中${state.version ? ' v' + state.version : ''} · ${owner}`;
+    }
+    if (state.state === 'starting') return 'RPFM：启动中';
+    if (state.state === 'error') return 'RPFM：异常';
+    return 'RPFM：未运行';
+  };
+
+})();

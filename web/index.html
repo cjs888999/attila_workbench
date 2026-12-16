@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attila Data Workbench</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>
+        <div class="brand-title">ATTILA</div>
+        <div class="brand-sub">DATA WORKBENCH</div>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip chip-live" id="chip-snapshot">未导入</span>
+      <span class="chip chip-readonly">只读 + 工程 · v0.2</span>
+    </div>
+
+    <div class="nav-label">数据</div>
+    <nav class="nav" id="main-nav">
+      <button class="nav-item" data-view="overview"><span class="nav-dot"></span><span class="nav-name">总览</span></button>
+      <button class="nav-item" data-view="tables"><span class="nav-dot"></span><span class="nav-name">数据表</span><span class="nav-count" id="nav-tables"></span></button>
+      <button class="nav-item" data-view="business"><span class="nav-dot"></span><span class="nav-name">业务对象</span><span class="nav-count" id="nav-objects"></span></button>
+      <button class="nav-item" data-view="dictionary"><span class="nav-dot"></span><span class="nav-name">数据字典</span><span class="nav-count" id="nav-dict"></span></button>
+      <button class="nav-item" data-view="relations"><span class="nav-dot"></span><span class="nav-name">表关系</span><span class="nav-count" id="nav-relations"></span></button>
+      <button class="nav-item" data-view="loc"><span class="nav-dot"></span><span class="nav-name">本地化</span><span class="nav-count" id="nav-loc"></span></button>
+    </nav>
+
+    <div class="nav-label">数据集</div>
+    <nav class="nav">
+      <button class="nav-item" data-view="projects"><span class="nav-dot"></span><span class="nav-name">工程</span><span class="nav-count" id="nav-projects"></span></button>
+      <button class="nav-item" data-view="snapshots"><span class="nav-dot"></span><span class="nav-name">快照与图层</span><span class="nav-count" id="nav-snapshots"></span></button>
+      <button class="nav-item" data-view="settings"><span class="nav-dot"></span><span class="nav-name">设置</span></button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="legend">
+        <div class="legend-title">Pack 来源</div>
+        <div class="legend-row"><span class="pack-badge pack-official">official</span> 官方包</div>
+        <div class="legend-row"><span class="pack-badge pack-local">local</span> 本地 mod</div>
+        <div class="legend-row"><span class="pack-badge pack-workshop">workshop</span> 创意工坊 mod</div>
+      </div>
+      <div class="snapshot" id="sidebar-snapshot">尚未导入数据快照</div>
+      <button class="btn btn-primary btn-block" id="sidebar-import">导入游戏数据快照</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="title-wrap">
+        <div class="eyebrow" id="page-eyebrow"></div>
+        <h1 id="page-title">数据工作台</h1>
+        <div class="subtitle" id="page-subtitle"></div>
+      </div>
+      <div class="top-actions">
+        <button class="status-pill" id="rpfm-pill" title="打开设置">RPFM：检查中</button>
+        <span class="status-pill" id="snapshot-pill">无快照</span>
+      </div>
+    </header>
+    <div class="view" id="view"></div>
+  </main>
+
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+  <div id="job-dock"></div>
+
+  <script src="/core.js"></script>
+  <script src="/views-data.js"></script>
+  <script src="/views-dictionary.js"></script>
+  <script src="/views-admin.js"></script>
+  <script src="/views-business.js"></script>
+  <script src="/views-projects.js"></script>
+  <script src="/boot.js"></script>
+</body>
+</html>

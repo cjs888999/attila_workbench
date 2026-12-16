@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "description": "业务级校验规则。required_sections 针对新增业务对象主行检查必需关联区；recommended_any_of 为建议至少出现其一的关联区；cumulative_chains 检查建筑解锁是否覆盖升级目标的关联行（从 from 升级到 to 时不能丢兵）。区 id 对应 business_objects.json。",
+  "objects": {
+    "units": {
+      "required_sections": ["variants"],
+      "recommended_any_of": [["military_groups", "buildings_allowed"]],
+      "cumulative_chains": [
+        {
+          "section": "buildings_allowed",
+          "building_column": "building",
+          "level_table": "building_levels",
+          "level_key_column": "level_name",
+          "chain_column": "chain",
+          "group_columns": ["faction"],
+          "upgrade_table": "building_upgrades_junction",
+          "upgrade_from_column": "from",
+          "upgrade_to_column": "to"
+        }
+      ]
+    },
+    "buildings": {
+      "required_sections": ["culture_variants"]
+    },
+    "building_chains": {
+      "required_sections": ["levels"]
+    },
+    "general_skills": {
+      "required_sections": ["nodes"]
+    },
+    "agent_skills": {
+      "required_sections": ["nodes"]
+    },
+    "army_traditions": {
+      "required_sections": ["nodes"]
+    }
+  }
+}

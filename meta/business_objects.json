@@ -1,0 +1,319 @@
+{
+  "version": 1,
+  "objects": [
+    {
+      "id": "units",
+      "name_zh": "兵种",
+      "name_en": "Units",
+      "description": "以 main_units 为主表的可招募兵种；陆地单位属性沿 main_units.land_unit → land_units.key 读取。",
+      "primary_table": "main_units",
+      "primary_key": "unit",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc", "candidates": [{"template": "land_units_onscreen_name_{land_unit}"}, {"template": "land_units_onscreen_name_{unit}"}]}},
+        {"id": "unit", "name_zh": "兵种 key", "name_en": "Unit key", "binding": {"kind": "column", "column": "unit"}},
+        {"id": "land_unit", "name_zh": "陆地单位 key", "name_en": "Land unit key", "binding": {"kind": "column", "column": "land_unit"}},
+        {"id": "caste", "name_zh": "兵种类别", "name_en": "Caste", "binding": {"kind": "column", "column": "caste"}},
+        {"id": "weight", "name_zh": "重量等级", "name_en": "Weight", "binding": {"kind": "column", "column": "weight"}},
+        {"id": "tier", "name_zh": "等级", "name_en": "Tier", "binding": {"kind": "column", "column": "tier"}},
+        {"id": "recruitment_cost", "name_zh": "招募费用", "name_en": "Recruitment cost", "binding": {"kind": "column", "column": "recruitment_cost"}},
+        {"id": "upkeep_cost", "name_zh": "维护费用", "name_en": "Upkeep cost", "binding": {"kind": "column", "column": "upkeep_cost"}},
+        {"id": "campaign_cap", "name_zh": "战役数量上限", "name_en": "Campaign cap", "binding": {"kind": "column", "column": "campaign_cap"}},
+        {"id": "num_men", "name_zh": "人数", "name_en": "Number of men", "binding": {"kind": "column", "column": "num_men"}},
+        {"id": "is_naval", "name_zh": "是否海军兵种", "name_en": "Is naval", "binding": {"kind": "column", "column": "is_naval"}},
+        {"id": "armour", "name_zh": "护甲", "name_en": "Armour", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "armour"}},
+        {"id": "class", "name_zh": "兵种分类", "name_en": "Class", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "class"}},
+        {"id": "category", "name_zh": "兵种类型", "name_en": "Category", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "category"}},
+        {"id": "shield", "name_zh": "盾牌", "name_en": "Shield", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "shield"}},
+        {"id": "morale", "name_zh": "士气", "name_en": "Morale", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "morale"}},
+        {"id": "melee_attack", "name_zh": "近战攻击", "name_en": "Melee attack", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "melee_attack"}},
+        {"id": "melee_defence", "name_zh": "近战防御", "name_en": "Melee defence", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "melee_defence"}},
+        {"id": "charge_bonus", "name_zh": "冲锋加成", "name_en": "Charge bonus", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "charge_bonus"}},
+        {"id": "primary_melee_weapon", "name_zh": "主近战武器", "name_en": "Primary melee weapon", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "primary_melee_weapon"}},
+        {"id": "primary_missile_weapon", "name_zh": "主远程武器", "name_en": "Primary missile weapon", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "primary_missile_weapon"}},
+        {"id": "recruitment_cost_per_man", "name_zh": "人均招募费用", "name_en": "Recruitment cost per man", "binding": {"kind": "computed", "op": "divide", "args": [{"label": "招募费用", "binding": {"kind": "column", "column": "recruitment_cost"}}, {"label": "人数", "binding": {"kind": "column", "column": "num_men"}}], "round": 1}},
+        {"id": "ability_count", "name_zh": "技能数量", "name_en": "Ability count", "binding": {"kind": "aggregate", "op": "count", "table": "land_units_to_unit_abilites_junctions", "match": {"column": "land_unit", "source": {"kind": "column", "column": "land_unit"}}, "display": {"kind": "column", "column": "ability"}, "limit": 50}}
+      ],
+      "sections": [
+        {"id": "abilities", "name_zh": "兵种技能", "name_en": "Unit abilities", "relation": "land_units_to_unit_abilites_junctions.land_unit->land_units.key", "table": "land_units_to_unit_abilites_junctions", "match": {"column": "land_unit", "source": {"kind": "column", "column": "land_unit"}}, "columns": ["ability"], "display": {"kind": "loc", "candidates": [{"template": "unit_abilities_tooltip_text_{ability}"}], "part": {"separator": "||", "index": 0}}},
+        {"id": "variants", "name_zh": "兵种变体", "name_en": "Unit variants", "relation": "unit_variants.unit->land_units.key", "table": "unit_variants", "match": {"column": "unit", "source": {"kind": "column", "column": "land_unit"}}, "columns": ["faction", "unit_card", "variant"], "display": {"kind": "column", "column": "variant"}},
+        {"id": "buildings_allowed", "name_zh": "招募建筑", "name_en": "Recruitment buildings", "relation": "building_units_allowed.unit->main_units.unit", "table": "building_units_allowed", "match": {"column": "unit", "source": {"kind": "column", "column": "unit"}}, "columns": ["building", "faction", "enabled"], "display": {"kind": "column", "column": "building"}},
+        {"id": "military_groups", "name_zh": "军事组许可", "name_en": "Military group permissions", "relation": "units_to_groupings_military_permissions.unit->main_units.unit", "table": "units_to_groupings_military_permissions", "match": {"column": "unit", "source": {"kind": "column", "column": "unit"}}, "columns": ["military_group"], "display": {"kind": "column", "column": "military_group"}}
+      ]
+    },
+    {
+      "id": "buildings",
+      "name_zh": "建筑等级",
+      "name_en": "Building levels",
+      "description": "以 building_levels 为主表的建筑等级；名称按 culture/subculture 变体取 loc。",
+      "primary_table": "building_levels",
+      "primary_key": "level_name",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc_related", "table": "building_culture_variants", "match": {"column": "building", "source_column": "level_name"}, "templates": ["building_culture_variants_name_{building}{culture}{subculture}{faction}", "building_culture_variants_name_{building}{culture}{subculture}"], "prefer": [{"culture": "att_cult_roman", "subculture": "att_sub_cult_roman_east"}, {"culture": "att_cult_roman"}, {"culture": "att_cult_eastern"}, {"culture": "att_cult_barbarian"}, {"culture": "att_cult_nomadic"}], "fallback": {"kind": "column", "column": "level_name"}}},
+        {"id": "level_name", "name_zh": "建筑等级 key", "name_en": "Level name", "binding": {"kind": "column", "column": "level_name"}},
+        {"id": "chain", "name_zh": "建筑链 key", "name_en": "Chain", "binding": {"kind": "column", "column": "chain"}},
+        {"id": "superchain", "name_zh": "超级建筑链", "name_en": "Superchain", "binding": {"kind": "follow", "relation": "building_levels.chain->building_chains.key", "column": "building_superchain"}},
+        {"id": "level", "name_zh": "等级", "name_en": "Level", "binding": {"kind": "column", "column": "level"}},
+        {"id": "create_cost", "name_zh": "建造费用", "name_en": "Create cost", "binding": {"kind": "column", "column": "create_cost"}},
+        {"id": "upkeep_cost", "name_zh": "维护费用", "name_en": "Upkeep cost", "binding": {"kind": "column", "column": "upkeep_cost"}},
+        {"id": "commodity", "name_zh": "商品", "name_en": "Commodity", "binding": {"kind": "column", "column": "commodity"}},
+        {"id": "faction_unique", "name_zh": "派系专属", "name_en": "Faction unique", "binding": {"kind": "column", "column": "faction_unique"}},
+        {"id": "only_in_capital", "name_zh": "仅首都可建", "name_en": "Only in capital", "binding": {"kind": "column", "column": "only_in_capital"}},
+        {"id": "religion_requirement", "name_zh": "宗教要求", "name_en": "Religion requirement", "binding": {"kind": "column", "column": "religion_requirement"}},
+        {"id": "resource_requirement", "name_zh": "资源要求", "name_en": "Resource requirement", "binding": {"kind": "column", "column": "resource_requirement"}},
+        {"id": "first_in_world_bundle", "name_zh": "首次建造效果包", "name_en": "First in world bundle", "binding": {"kind": "column", "column": "first_in_world_bundle"}},
+        {"id": "military_prestige", "name_zh": "军事声望", "name_en": "Military prestige", "binding": {"kind": "column", "column": "military_prestige"}},
+        {"id": "naval_prestige", "name_zh": "海军声望", "name_en": "Naval prestige", "binding": {"kind": "column", "column": "naval_prestige"}},
+        {"id": "economic_prestige", "name_zh": "经济声望", "name_en": "Economic prestige", "binding": {"kind": "column", "column": "economic_prestige"}},
+        {"id": "enlightenment_prestige", "name_zh": "启蒙声望", "name_en": "Enlightenment prestige", "binding": {"kind": "column", "column": "enlightenment_prestige"}}
+      ],
+      "sections": [
+        {"id": "culture_variants", "name_zh": "文化/派系变体", "name_en": "Culture variants", "relation": "building_culture_variants.building->building_levels.level_name", "table": "building_culture_variants", "match": {"column": "building", "source": {"kind": "column", "column": "level_name"}}, "columns": ["building", "culture", "subculture", "faction"], "display": {"kind": "loc", "candidates": [{"template": "building_culture_variants_name_{building}{culture}{subculture}{faction}"}, {"template": "building_culture_variants_name_{building}{culture}{subculture}"}]}},
+        {"id": "effects", "name_zh": "建筑效果", "name_en": "Building effects", "relation": "building_effects_junction.building->building_levels.level_name", "table": "building_effects_junction", "match": {"column": "building", "source": {"kind": "column", "column": "level_name"}}, "columns": ["effect", "value", "effect_scope"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}},
+        {"id": "units_allowed", "name_zh": "可招募兵种", "name_en": "Units allowed", "relation": "building_units_allowed.building->building_levels.level_name", "table": "building_units_allowed", "match": {"column": "building", "source": {"kind": "column", "column": "level_name"}}, "columns": ["unit", "faction", "enabled", "XP"], "display": {"kind": "loc", "candidates": [{"template": "land_units_onscreen_name_{unit}"}]}},
+        {"id": "required_technology", "name_zh": "所需科技", "name_en": "Required technology", "relation": "building_level_required_technology_junctions.building_level_key->building_levels.level_name", "table": "building_level_required_technology_junctions", "match": {"column": "building_level_key", "source": {"kind": "column", "column": "level_name"}}, "columns": ["technology_key"], "display": {"kind": "loc", "candidates": [{"template": "technologies_onscreen_name_{technology_key}"}]}},
+        {"id": "upgrades_to", "name_zh": "可升级到", "name_en": "Upgrades to", "relation": "building_upgrades_junction.from->building_levels.level_name", "table": "building_upgrades_junction", "match": {"column": "from", "source": {"kind": "column", "column": "level_name"}}, "columns": ["from", "to"], "display": {"kind": "column", "column": "to"}},
+        {"id": "upgrades_from", "name_zh": "由哪些等级升级而来", "name_en": "Upgrades from", "relation": "building_upgrades_junction.to->building_levels.level_name", "table": "building_upgrades_junction", "match": {"column": "to", "source": {"kind": "column", "column": "level_name"}}, "columns": ["from", "to"], "display": {"kind": "column", "column": "from"}}
+      ]
+    },
+    {
+      "id": "building_chains",
+      "name_zh": "建筑链",
+      "name_en": "Building chains",
+      "description": "以 building_chains 为主表；展开后列出该链下的建筑等级。",
+      "primary_table": "building_chains",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc", "candidates": [{"template": "building_chains_encyclopedia_name_{key}"}, {"template": "building_chains_chain_tooltip_{key}"}]}},
+        {"id": "key", "name_zh": "建筑链 key", "name_en": "Chain key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "chain_category", "name_zh": "建筑链类别", "name_en": "Chain category", "binding": {"kind": "column", "column": "chain_category"}},
+        {"id": "building_superchain", "name_zh": "超级建筑链", "name_en": "Superchain", "binding": {"kind": "column", "column": "building_superchain"}},
+        {"id": "tech_category_tab", "name_zh": "科技分类页签", "name_en": "Tech category tab", "binding": {"kind": "column", "column": "tech_category_tab"}},
+        {"id": "in_encyclopedia", "name_zh": "是否进百科", "name_en": "In encyclopedia", "binding": {"kind": "column", "column": "in_encyclopedia"}}
+      ],
+      "sections": [
+        {"id": "levels", "name_zh": "建筑等级", "name_en": "Building levels", "relation": "building_levels.chain->building_chains.key", "table": "building_levels", "match": {"column": "chain", "source": {"kind": "column", "column": "key"}}, "columns": ["level_name", "level"], "display": {"kind": "column", "column": "level_name"}}
+      ]
+    },
+    {
+      "id": "factions",
+      "name_zh": "派系",
+      "name_en": "Factions",
+      "description": "以 factions 为主表；显示派系名称、子文化、军事组与组/党派关联。",
+      "primary_table": "factions",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc", "candidates": [{"template": "factions_screen_name_{key}"}]}},
+        {"id": "key", "name_zh": "派系 key", "name_en": "Faction key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "subculture", "name_zh": "子文化", "name_en": "Subculture", "binding": {"kind": "column", "column": "subculture"}},
+        {"id": "culture", "name_zh": "文化", "name_en": "Culture", "binding": {"kind": "follow", "relation": "factions.subculture->cultures_subcultures.subculture", "column": "culture"}},
+        {"id": "category", "name_zh": "派系类别", "name_en": "Category", "binding": {"kind": "column", "column": "category"}},
+        {"id": "military_group", "name_zh": "军事组", "name_en": "Military group", "binding": {"kind": "column", "column": "military_group"}},
+        {"id": "is_rebel", "name_zh": "是否叛军", "name_en": "Is rebel", "binding": {"kind": "column", "column": "is_rebel"}},
+        {"id": "can_be_horde", "name_zh": "是否可游牧", "name_en": "Can be horde", "binding": {"kind": "column", "column": "can_be_horde"}},
+        {"id": "uses_legion_names", "name_zh": "使用军团名称", "name_en": "Uses legion names", "binding": {"kind": "column", "column": "uses_legion_names"}},
+        {"id": "can_be_regionless", "name_zh": "可无地域", "name_en": "Can be regionless", "binding": {"kind": "column", "column": "can_be_regionless"}},
+        {"id": "screen_name", "name_zh": "英文屏幕名", "name_en": "Screen name", "binding": {"kind": "column", "column": "screen_name"}},
+        {"id": "screen_adjective", "name_zh": "英文形容词", "name_en": "Screen adjective", "binding": {"kind": "column", "column": "screen_adjective"}}
+      ],
+      "sections": [
+        {"id": "faction_groups", "name_zh": "派系组", "name_en": "Faction groups", "relation": "faction_to_faction_groups_junctions.faction_key->factions.key", "table": "faction_to_faction_groups_junctions", "match": {"column": "faction_key", "source": {"kind": "column", "column": "key"}}, "columns": ["faction_group_key"], "display": {"kind": "loc", "candidates": [{"template": "faction_groups_name_localised_{faction_group_key}"}]}},
+        {"id": "political_parties", "name_zh": "政治党派", "name_en": "Political parties", "relation": "faction_political_parties_junctions.faction_key->factions.key", "table": "faction_political_parties_junctions", "match": {"column": "faction_key", "source": {"kind": "column", "column": "key"}}, "columns": ["political_party_key"], "display": {"kind": "loc", "candidates": [{"template": "political_parties_name_localised_{political_party_key}"}]}}
+      ]
+    },
+    {
+      "id": "cultures",
+      "name_zh": "文化",
+      "name_en": "Cultures",
+      "description": "以 cultures 为主表；展示文化及其子文化。",
+      "primary_table": "cultures",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc", "candidates": [{"template": "cultures_name_{key}"}]}},
+        {"id": "key", "name_zh": "文化 key", "name_en": "Culture key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "index", "name_zh": "索引", "name_en": "Index", "binding": {"kind": "column", "column": "index"}},
+        {"id": "fallback_ui_culture", "name_zh": "UI 回退文化", "name_en": "Fallback UI culture", "binding": {"kind": "column", "column": "fallback_ui_culture"}}
+      ],
+      "sections": [
+        {"id": "subcultures", "name_zh": "子文化", "name_en": "Subcultures", "relation": "cultures_subcultures.culture->cultures.key", "table": "cultures_subcultures", "match": {"column": "culture", "source": {"kind": "column", "column": "key"}}, "columns": ["subculture"], "display": {"kind": "loc", "candidates": [{"template": "cultures_subcultures_name_{subculture}"}]}}
+      ]
+    },
+    {
+      "id": "subcultures",
+      "name_zh": "子文化",
+      "name_en": "Subcultures",
+      "description": "以 cultures_subcultures 为主表；展示所属文化和派系。",
+      "primary_table": "cultures_subcultures",
+      "primary_key": "subculture",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc", "candidates": [{"template": "cultures_subcultures_name_{subculture}"}]}},
+        {"id": "subculture", "name_zh": "子文化 key", "name_en": "Subculture", "binding": {"kind": "column", "column": "subculture"}},
+        {"id": "culture", "name_zh": "文化 key", "name_en": "Culture", "binding": {"kind": "column", "column": "culture"}},
+        {"id": "index", "name_zh": "索引", "name_en": "Index", "binding": {"kind": "column", "column": "index"}},
+        {"id": "farm", "name_zh": "farm 字段", "name_en": "Farm", "binding": {"kind": "column", "column": "farm"}}
+      ],
+      "sections": [
+        {"id": "factions", "name_zh": "派系", "name_en": "Factions", "relation": "factions.subculture->cultures_subcultures.subculture", "table": "factions", "match": {"column": "subculture", "source": {"kind": "column", "column": "subculture"}}, "columns": ["key", "category", "military_group"], "display": {"kind": "loc", "candidates": [{"template": "factions_screen_name_{key}"}]}}
+      ]
+    },
+    {
+      "id": "unit_abilities",
+      "name_zh": "兵种技能",
+      "name_en": "Unit abilities",
+      "description": "以 unit_abilities 为主表；tooltip loc 文本以 || 分隔名称和说明。",
+      "primary_table": "unit_abilities",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "名称", "name_en": "Name", "binding": {"kind": "loc", "candidates": [{"template": "unit_abilities_tooltip_text_{key}"}], "part": {"separator": "||", "index": 0}}},
+        {"id": "description", "name_zh": "说明", "name_en": "Description", "binding": {"kind": "loc", "candidates": [{"template": "unit_abilities_tooltip_text_{key}"}], "part": {"separator": "||", "index": 1}}},
+        {"id": "key", "name_zh": "技能 key", "name_en": "Ability key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "stationary_for_turn", "name_zh": "静止一回合", "name_en": "Stationary for turn", "binding": {"kind": "column", "column": "stationary_for_turn"}},
+        {"id": "supersedes_ability", "name_zh": "替代技能", "name_en": "Supersedes ability", "binding": {"kind": "column", "column": "supersedes_ability"}},
+        {"id": "requires_effect_enabling", "name_zh": "需要效果启用", "name_en": "Requires effect enabling", "binding": {"kind": "column", "column": "requires_effect_enabling"}}
+      ],
+      "sections": [
+        {"id": "units", "name_zh": "拥有此技能的陆地单位", "name_en": "Land units with this ability", "relation": "land_units_to_unit_abilites_junctions.ability->unit_abilities.key", "table": "land_units_to_unit_abilites_junctions", "match": {"column": "ability", "source": {"kind": "column", "column": "key"}}, "columns": ["land_unit"], "display": {"kind": "loc", "candidates": [{"template": "land_units_onscreen_name_{land_unit}"}]}},
+        {"id": "special_abilities", "name_zh": "特殊技能定义", "name_en": "Special ability definitions", "relation": "unit_special_abilities.key->unit_abilities.key", "table": "unit_special_abilities", "match": {"column": "key", "source": {"kind": "column", "column": "key"}}, "columns": ["key", "active_time", "recharge_time", "num_uses"], "display": {"kind": "column", "column": "key"}}
+      ]
+    },
+    {
+      "id": "general_skills",
+      "name_zh": "将领技能",
+      "name_en": "General skills",
+      "description": "character_skill_node_sets 中 agent_key=general 的技能树；节点里的技能名来自 character_skills loc。",
+      "primary_table": "character_skill_node_sets",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "filters": [{"column": "agent_key", "op": "equals", "value": "general"}],
+      "fields": [
+        {"id": "display_name", "name_zh": "技能树名称", "name_en": "Skill tree name", "binding": {"kind": "loc", "candidates": [{"template": "character_skill_node_sets_enc_title_{key}"}]}},
+        {"id": "key", "name_zh": "技能树 key", "name_en": "Skill tree key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "agent_key", "name_zh": "适用于", "name_en": "Agent key", "binding": {"kind": "column", "column": "agent_key"}},
+        {"id": "campaign_key", "name_zh": "战役", "name_en": "Campaign", "binding": {"kind": "column", "column": "campaign_key"}},
+        {"id": "faction_key", "name_zh": "派系", "name_en": "Faction", "binding": {"kind": "column", "column": "faction_key"}},
+        {"id": "subculture", "name_zh": "子文化", "name_en": "Subculture", "binding": {"kind": "column", "column": "subculture"}}
+      ],
+      "sections": [
+        {"id": "nodes", "name_zh": "技能节点", "name_en": "Skill nodes", "relation": "character_skill_nodes.character_skill_node_set_key->character_skill_node_sets.key", "table": "character_skill_nodes", "match": {"column": "character_skill_node_set_key", "source": {"kind": "column", "column": "key"}}, "columns": ["character_skill_key", "key", "tier", "indent", "points_on_creation"], "display": {"kind": "loc", "candidates": [{"template": "character_skills_localised_name_{character_skill_key}"}]}}
+      ]
+    },
+    {
+      "id": "agent_skills",
+      "name_zh": "事务官技能",
+      "name_en": "Agent skills",
+      "description": "character_skill_node_sets 中 agent_key 为 champion / dignitary / spy 的技能树（勇士、祭司/高官、间谍等事务官）。",
+      "primary_table": "character_skill_node_sets",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "filters": [{"column": "agent_key", "op": "in", "values": ["champion", "dignitary", "spy"]}],
+      "fields": [
+        {"id": "display_name", "name_zh": "技能树名称", "name_en": "Skill tree name", "binding": {"kind": "loc", "candidates": [{"template": "character_skill_node_sets_enc_title_{key}"}]}},
+        {"id": "key", "name_zh": "技能树 key", "name_en": "Skill tree key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "agent_key", "name_zh": "事务官类型", "name_en": "Agent key", "binding": {"kind": "column", "column": "agent_key"}},
+        {"id": "campaign_key", "name_zh": "战役", "name_en": "Campaign", "binding": {"kind": "column", "column": "campaign_key"}},
+        {"id": "faction_key", "name_zh": "派系", "name_en": "Faction", "binding": {"kind": "column", "column": "faction_key"}},
+        {"id": "subculture", "name_zh": "子文化", "name_en": "Subculture", "binding": {"kind": "column", "column": "subculture"}}
+      ],
+      "sections": [
+        {"id": "nodes", "name_zh": "技能节点", "name_en": "Skill nodes", "relation": "character_skill_nodes.character_skill_node_set_key->character_skill_node_sets.key", "table": "character_skill_nodes", "match": {"column": "character_skill_node_set_key", "source": {"kind": "column", "column": "key"}}, "columns": ["character_skill_key", "key", "tier", "indent", "points_on_creation"], "display": {"kind": "loc", "candidates": [{"template": "character_skills_localised_name_{character_skill_key}"}]}}
+      ]
+    },
+    {
+      "id": "army_traditions",
+      "name_zh": "军团传统",
+      "name_en": "Army and navy traditions",
+      "description": "character_skill_node_sets 中 for_army 或 for_navy 为真的技能树，即陆军/海军传统。",
+      "primary_table": "character_skill_node_sets",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "filters_any": [{"column": "for_army", "op": "truthy"}, {"column": "for_navy", "op": "truthy"}],
+      "fields": [
+        {"id": "display_name", "name_zh": "传统名称", "name_en": "Tradition name", "binding": {"kind": "loc", "candidates": [{"template": "character_skill_node_sets_enc_title_{key}"}]}},
+        {"id": "key", "name_zh": "技能树 key", "name_en": "Skill tree key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "for_army", "name_zh": "陆军传统", "name_en": "For army", "binding": {"kind": "column", "column": "for_army"}},
+        {"id": "for_navy", "name_zh": "海军传统", "name_en": "For navy", "binding": {"kind": "column", "column": "for_navy"}},
+        {"id": "campaign_key", "name_zh": "战役", "name_en": "Campaign", "binding": {"kind": "column", "column": "campaign_key"}},
+        {"id": "faction_key", "name_zh": "派系", "name_en": "Faction", "binding": {"kind": "column", "column": "faction_key"}},
+        {"id": "subculture", "name_zh": "子文化", "name_en": "Subculture", "binding": {"kind": "column", "column": "subculture"}}
+      ],
+      "sections": [
+        {"id": "nodes", "name_zh": "传统节点", "name_en": "Tradition nodes", "relation": "character_skill_nodes.character_skill_node_set_key->character_skill_node_sets.key", "table": "character_skill_nodes", "match": {"column": "character_skill_node_set_key", "source": {"kind": "column", "column": "key"}}, "columns": ["character_skill_key", "key", "tier", "indent", "points_on_creation"], "display": {"kind": "loc", "candidates": [{"template": "character_skills_localised_name_{character_skill_key}"}]}}
+      ]
+    },
+    {
+      "id": "effects",
+      "name_zh": "效果",
+      "name_en": "Effects",
+      "description": "以 effects 为主表；关系展示建筑、效果包和科技对效果的引用。",
+      "primary_table": "effects",
+      "primary_key": "effect",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}},
+        {"id": "effect", "name_zh": "效果 key", "name_en": "Effect key", "binding": {"kind": "column", "column": "effect"}},
+        {"id": "icon", "name_zh": "图标", "name_en": "Icon", "binding": {"kind": "column", "column": "icon"}},
+        {"id": "priority", "name_zh": "优先级", "name_en": "Priority", "binding": {"kind": "column", "column": "priority"}},
+        {"id": "icon_negative", "name_zh": "负面图标", "name_en": "Negative icon", "binding": {"kind": "column", "column": "icon_negative"}}
+      ],
+      "sections": [
+        {"id": "buildings", "name_zh": "提供此效果的建筑", "name_en": "Building levels", "relation": "building_effects_junction.effect->effects.effect", "table": "building_effects_junction", "match": {"column": "effect", "source": {"kind": "column", "column": "effect"}}, "columns": ["building", "value", "effect_scope"], "display": {"kind": "column", "column": "building"}},
+        {"id": "effect_bundles", "name_zh": "引用此效果的效果包", "name_en": "Effect bundles", "relation": "effect_bundles_to_effects_junctions.effect_key->effects.effect", "table": "effect_bundles_to_effects_junctions", "match": {"column": "effect_key", "source": {"kind": "column", "column": "effect"}}, "columns": ["effect_bundle_key", "value"], "display": {"kind": "loc", "candidates": [{"template": "effect_bundles_localised_title_{effect_bundle_key}"}]}},
+        {"id": "technologies", "name_zh": "引用此效果的科技", "name_en": "Technologies", "relation": "technology_effects_junction.effect->effects.effect", "table": "technology_effects_junction", "match": {"column": "effect", "source": {"kind": "column", "column": "effect"}}, "columns": ["technology", "value", "effect_scope"], "display": {"kind": "loc", "candidates": [{"template": "technologies_onscreen_name_{technology}"}]}}
+      ]
+    },
+    {
+      "id": "effect_bundles",
+      "name_zh": "效果包",
+      "name_en": "Effect bundles",
+      "description": "以 effect_bundles 为主表；展开后列出包内效果。",
+      "primary_table": "effect_bundles",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "标题", "name_en": "Title", "binding": {"kind": "loc", "candidates": [{"template": "effect_bundles_localised_title_{key}"}]}},
+        {"id": "description", "name_zh": "说明", "name_en": "Description", "binding": {"kind": "loc", "candidates": [{"template": "effect_bundles_localised_description_{key}"}]}},
+        {"id": "key", "name_zh": "效果包 key", "name_en": "Key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "bundle_target", "name_zh": "目标类型", "name_en": "Bundle target", "binding": {"kind": "column", "column": "bundle_target"}},
+        {"id": "ui_icon", "name_zh": "UI 图标", "name_en": "UI icon", "binding": {"kind": "column", "column": "ui_icon"}}
+      ],
+      "sections": [
+        {"id": "effects", "name_zh": "包内效果", "name_en": "Effects", "relation": "effect_bundles_to_effects_junctions.effect_bundle_key->effect_bundles.key", "table": "effect_bundles_to_effects_junctions", "match": {"column": "effect_bundle_key", "source": {"kind": "column", "column": "key"}}, "columns": ["effect_key", "effect_scope", "value"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect_key}"}]}}
+      ]
+    },
+    {
+      "id": "technologies",
+      "name_zh": "科技",
+      "name_en": "Technologies",
+      "description": "以 technologies 为主表；展开后列出科技节点和效果。",
+      "primary_table": "technologies",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc", "candidates": [{"template": "technologies_onscreen_name_{key}"}]}},
+        {"id": "key", "name_zh": "科技 key", "name_en": "Technology key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "building_level", "name_zh": "关联建筑等级", "name_en": "Building level", "binding": {"kind": "column", "column": "building_level"}},
+        {"id": "is_civil", "name_zh": "民政科技", "name_en": "Is civil", "binding": {"kind": "column", "column": "is_civil"}},
+        {"id": "is_engineering", "name_zh": "工程科技", "name_en": "Is engineering", "binding": {"kind": "column", "column": "is_engineering"}},
+        {"id": "is_military", "name_zh": "军事科技", "name_en": "Is military", "binding": {"kind": "column", "column": "is_military"}},
+        {"id": "research_points_required", "name_zh": "所需研究点数", "name_en": "Research points required", "binding": {"kind": "column", "column": "research_points_required"}},
+        {"id": "cost_per_round", "name_zh": "每回合花费", "name_en": "Cost per round", "binding": {"kind": "column", "column": "cost_per_round"}},
+        {"id": "military_prestige", "name_zh": "军事声望", "name_en": "Military prestige", "binding": {"kind": "column", "column": "military_prestige"}},
+        {"id": "naval_prestige", "name_zh": "海军声望", "name_en": "Naval prestige", "binding": {"kind": "column", "column": "naval_prestige"}},
+        {"id": "economic_prestige", "name_zh": "经济声望", "name_en": "Economic prestige", "binding": {"kind": "column", "column": "economic_prestige"}},
+        {"id": "enlightenment_prestige", "name_zh": "启蒙声望", "name_en": "Enlightenment prestige", "binding": {"kind": "column", "column": "enlightenment_prestige"}},
+        {"id": "mp_available_early", "name_zh": "多人可用（早）", "name_en": "MP available early", "binding": {"kind": "column", "column": "mp_available_early"}},
+        {"id": "mp_available_late", "name_zh": "多人可用（晚）", "name_en": "MP available late", "binding": {"kind": "column", "column": "mp_available_late"}}
+      ],
+      "sections": [
+        {"id": "nodes", "name_zh": "科技节点", "name_en": "Technology nodes", "relation": "technology_nodes.technology_key->technologies.key", "table": "technology_nodes", "match": {"column": "technology_key", "source": {"kind": "column", "column": "key"}}, "columns": ["key", "tier", "technology_node_set", "research_points_required", "cost_per_round"], "display": {"kind": "column", "column": "key"}},
+        {"id": "effects", "name_zh": "科技效果", "name_en": "Technology effects", "relation": "technology_effects_junction.technology->technologies.key", "table": "technology_effects_junction", "match": {"column": "technology", "source": {"kind": "column", "column": "key"}}, "columns": ["effect", "value", "effect_scope"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}}
+      ]
+    }
+  ]
+}

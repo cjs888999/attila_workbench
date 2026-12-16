@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from .util import atomic_write_json
+
+WORKBENCH_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = WORKBENCH_DIR.parent
+WEB_DIR = WORKBENCH_DIR / "web"
+META_DIR = WORKBENCH_DIR / "meta"
+DATA_DIR = WORKBENCH_DIR / "data"
+SNAPSHOT_DIR = DATA_DIR / "snapshots"
+CACHE_DIR = DATA_DIR / "cache"
+LOG_DIR = DATA_DIR / "logs"
+JOB_LOG_DIR = LOG_DIR / "jobs"
+PROJECT_DIR = WORKBENCH_DIR / "projects"
+CACHE_DB = CACHE_DIR / "cache.sqlite"
+CONFIG_PATH = WORKBENCH_DIR / "config.local.json"
+ACTIVE_PATH = DATA_DIR / "active.json"
+OFFICIAL_PACKS_PATH = META_DIR / "official_packs.json"
+DICTIONARY_DIR = META_DIR / "dictionary"
+RELATIONS_PATH = META_DIR / "relations.json"
+
+APP_VERSION = "0.2.0"
+
+_DEFAULT_GAME_ROOT = os.environ.get(
+    "ATTILA_ROOT",
+    r"D:\SteamLibrary\steamapps\common\Total War Attila",
+)
+_DEFAULT_RPFM = os.environ.get(
+    "RPFM_SERVER_EXE",
+    r"D:\tools\rpfm-v5.3.4-x86_64-pc-windows-msvc\rpfm_server.exe",
+)
+
+DEFAULT_CONFIG = {
+    "game_root": _DEFAULT_GAME_ROOT,
+    "rpfm_server_exe": _DEFAULT_RPFM,
+    "rpfm_port": 45127,
+    "auto_start_rpfm": True,
+    "mod_load_list": [],
+}
+
+
+def ensure_dirs() -> None:
+    for d in (DATA_DIR, SNAPSHOT_DIR, CACHE_DIR, LOG_DIR, JOB_LOG_DIR, PROJECT_DIR, META_DIR, DICTIONARY_DIR, WEB_DIR):
+        d.mkdir(parents=True, exist_ok=True)
+
+
+def load_config() -> dict:
+    cfg = dict(DEFAULT_CONFIG)
+    saved = load_saved_config()
+    for key in DEFAULT_CONFIG:
+        if key in saved:
+            cfg[key] = saved[key]
+    if not isinstance(cfg.get("mod_load_list"), list):
+        cfg["mod_load_list"] = []
+    cfg["mod_load_list"] = [str(item) for item in cfg["mod_load_list"] if str(item)]
+    return cfg
+
+
+def load_saved_config() -> dict:
+    if not CONFIG_PATH.exists():
+        return {}
+    try:
+        saved = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return saved if isinstance(saved, dict) else {}
+
+
+def mod_load_list_configured() -> bool:
+    return "mod_load_list" in load_saved_config()
+
+
+def load_mod_list() -> list[str]:
+    return list(load_config().get("mod_load_list") or [])
+
+
+def save_mod_load_list(paths) -> list[str]:
+    if not isinstance(paths, list):
+        raise ValueError("mod_load_list 必须是路径数组")
+    clean = []
+    for item in paths:
+        value = str(item or "").strip()
+        if value and value not in clean:
+            clean.append(value)
+    cfg = load_config()
+    cfg["mod_load_list"] = clean
+    atomic_write_json(CONFIG_PATH, cfg)
+    return clean
+
+
+def validate_config(cfg: dict) -> list[str]:
+    errors: list[str] = []
+    game_root = Path(str(cfg.get("game_root", "")))
+    if not game_root.is_dir():
+        errors.append("游戏根目录不存在：%s" % game_root)
+    else:
+        if not (game_root / "data" / "data.pack").is_file():
+            errors.append("游戏根目录下找不到 data/data.pack：%s" % game_root)
+    exe = Path(str(cfg.get("rpfm_server_exe", "")))
+    if not exe.is_file():
+        errors.append("RPFM 服务程序不存在：%s" % exe)
+    try:
+        port = int(cfg.get("rpfm_port", 45127))
+        if not (1 <= port <= 65535):
+            raise ValueError
+    except (TypeError, ValueError):
+        errors.append("RPFM 端口必须是 1-65535 的整数")
+    if not isinstance(cfg.get("auto_start_rpfm"), bool):
+        errors.append("auto_start_rpfm 必须是布尔值")
+    if not isinstance(cfg.get("mod_load_list"), list):
+        errors.append("mod_load_list 必须是路径数组")
+    return errors
+
+
+def save_config(patch: dict) -> dict:
+    cfg = load_config()
+    for key in DEFAULT_CONFIG:
+        if key in patch:
+            cfg[key] = patch[key]
+    cfg["rpfm_port"] = int(cfg.get("rpfm_port", 45127))
+    cfg["auto_start_rpfm"] = bool(cfg.get("auto_start_rpfm", True))
+    errors = validate_config(cfg)
+    if errors:
+        raise ValueError("；".join(errors))
+    atomic_write_json(CONFIG_PATH, cfg)
+    return cfg
+
+
+def public_config(cfg: dict | None = None) -> dict:
+    cfg = cfg or load_config()
+    return {
+        "game_root": cfg["game_root"],
+        "rpfm_server_exe": cfg["rpfm_server_exe"],
+        "rpfm_port": cfg["rpfm_port"],
+        "auto_start_rpfm": cfg["auto_start_rpfm"],
+        "config_path": str(CONFIG_PATH),
+        "workbench_dir": str(WORKBENCH_DIR),
+    }

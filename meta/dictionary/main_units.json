@@ -1,0 +1,63 @@
+{
+  "table": "main_units",
+  "table_doc": {
+    "name_zh": {
+      "text": "兵种主表",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "兵种的招募成本、编成与关联的陆地单位；一行一个可招募兵种。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "兵种",
+  "columns": {
+    "unit": {
+      "name_zh": {
+        "text": "兵种 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "兵种在游戏内的唯一标识，其他表通过它引用兵种。",
+        "status": "ai_draft"
+      }
+    },
+    "weight": {
+      "description_zh": {
+        "text": "单位卡上显示的重量等级，影响显示前缀与部分规则。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "light",
+          "zh": {
+            "text": "轻装",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Light",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "medium",
+          "zh": {
+            "text": "中装",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Medium",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    },
+    "land_unit": {
+      "description_zh": {
+        "text": "对应的陆地单位行 key；关联 land_units.key。",
+        "status": "ai_draft"
+      }
+    }
+  },
+  "updated_at": "2026-12-16T21:04:11+08:00"
+}

@@ -1,0 +1,346 @@
+from __future__ import annotations
+
+import json
+import mimetypes
+import sys
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+from . import config as cfgmod
+from .jobs import JobBusyError
+from .rpfm import RpfmError, RpfmExternalStop
+from .service import Workbench
+
+MAX_BODY = 32 * 1024 * 1024
+
+
+class HttpError(Exception):
+    def __init__(self, status: int, message: str, code: str | None = None):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+        self.code = code
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "AttilaWorkbench/0.2"
+    protocol_version = "HTTP/1.1"
+    api = None  # 注入 Workbench
+
+    def log_message(self, fmt, *args):
+        # 安静一点；错误由 send_json 返回
+        return
+
+    def _send(self, status: int, body: bytes, ctype: str, headers: dict | None = None):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        if headers:
+            for k, v in headers.items():
+                self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def send_json(self, obj, status: int = 200, code: str | None = None):
+        payload = obj if code is None else {"error": obj, "code": code}
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._send(status, data, "application/json; charset=utf-8")
+
+    def send_error_json(self, status: int, message: str, code: str | None = None):
+        payload = {"error": message}
+        if code:
+            payload["code"] = code
+        self.send_json(payload, status)
+
+    def read_json(self):
+        try:
+            n = int(self.headers.get("Content-Length", "0") or 0)
+        except ValueError:
+            n = 0
+        if n <= 0:
+            return {}
+        if n > MAX_BODY:
+            raise HttpError(413, "请求体太大")
+        raw = self.rfile.read(n)
+        if not raw:
+            return {}
+        try:
+            obj = json.loads(raw.decode("utf-8"))
+        except Exception as e:
+            raise HttpError(400, "JSON 解析失败：%s" % e)
+        return obj
+
+    # ---------- 静态文件 ----------
+
+    def serve_static(self, path: str):
+        rel = path.lstrip("/") or "index.html"
+        if rel.endswith("/"):
+            rel += "index.html"
+        candidate = (cfgmod.WEB_DIR / rel).resolve()
+        web_root = cfgmod.WEB_DIR.resolve()
+        try:
+            candidate.relative_to(web_root)
+        except ValueError:
+            self.send_error_json(404, "文件不存在")
+            return
+        if not candidate.is_file():
+            self.send_error_json(404, "文件不存在")
+            return
+        ctype = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
+        if candidate.suffix == ".html":
+            ctype = "text/html; charset=utf-8"
+        elif candidate.suffix in (".js", ".mjs"):
+            ctype = "application/javascript; charset=utf-8"
+        elif candidate.suffix == ".css":
+            ctype = "text/css; charset=utf-8"
+        elif candidate.suffix == ".json":
+            ctype = "application/json; charset=utf-8"
+        self._send(200, candidate.read_bytes(), ctype)
+
+    # ---------- 路由 ----------
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query, keep_blank_values=True)
+
+        def q1(name, default=""):
+            return qs.get(name, [default])[0]
+
+        if not path.startswith("/api/"):
+            self.serve_static(path)
+            return
+        try:
+            wb = self.api
+            if path == "/api/health":
+                self.send_json({"ok": True, "app_version": cfgmod.APP_VERSION})
+            elif path == "/api/overview":
+                self.send_json(wb.overview())
+            elif path == "/api/tables":
+                self.send_json(wb.table_list(q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0)))
+            elif path == "/api/table":
+                self.send_json(wb.table_detail(q1("name")))
+            elif path == "/api/table/rows":
+                self.send_json(wb.table_rows(q1("name"), q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0)))
+            elif path == "/api/table/history":
+                self.send_json(wb.table_history(q1("name"), q1("row_key")))
+            elif path == "/api/table/impact":
+                self.send_json(wb.table_impact(q1("name"), q1("row_key"), int(q1("limit", "50") or 50)))
+            elif path == "/api/table/column-values":
+                self.send_json(wb.column_values(q1("name"), q1("column"), int(q1("limit", "200") or 200)))
+            elif path == "/api/object-types":
+                self.send_json(wb.object_types())
+            elif path == "/api/objects":
+                self.send_json(wb.object_list(
+                    q1("type"), q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0),
+                    q1("project_id") or None))
+            elif path == "/api/object":
+                self.send_json(wb.object_detail(q1("type"), q1("key"), q1("project_id") or None))
+            elif path == "/api/projects":
+                self.send_json(wb.projects_list())
+            elif path == "/api/project":
+                self.send_json(wb.project_detail(q1("id")))
+            elif path == "/api/loc":
+                key_exact = q1("key_exact") or None
+                self.send_json(wb.loc_list(q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0), key_exact))
+            elif path == "/api/loc/history":
+                self.send_json(wb.loc_history(q1("key")))
+            elif path == "/api/layers":
+                self.send_json(wb.layers())
+            elif path == "/api/snapshots/import-options":
+                self.send_json(wb.import_options())
+            elif path == "/api/mods":
+                self.send_json(wb.mods_list())
+            elif path == "/api/snapshots":
+                self.send_json(wb.snapshots())
+            elif path == "/api/relations":
+                self.send_json(wb.relations_list(
+                    q1("table") or None, q1("q"), q1("kind") or None,
+                    int(q1("limit", "200") or 200), int(q1("offset", "0") or 0)))
+            elif path == "/api/config":
+                self.send_json(wb.config())
+            elif path == "/api/rpfm/status":
+                self.send_json(wb.rpfm_status())
+            elif path == "/api/fs/list":
+                self.send_json(wb.list_fs(q1("path"), q1("files", "1") != "0"))
+            elif path == "/api/jobs/latest":
+                self.send_json({"job": wb.latest_job()})
+            elif path.startswith("/api/jobs/"):
+                self.send_json({"job": wb.job(unquote(path[len("/api/jobs/"):]))})
+            else:
+                self.send_error_json(404, "未知接口：%s" % path)
+        except KeyError as e:
+            self.send_error_json(404, str(e.args[0]) if e.args else "找不到对象")
+        except FileNotFoundError as e:
+            self.send_error_json(404, str(e))
+        except PermissionError as e:
+            self.send_error_json(403, str(e))
+        except ValueError as e:
+            self.send_error_json(400, str(e))
+        except RpfmExternalStop as e:
+            self.send_error_json(409, str(e), "confirm_external_stop")
+        except RpfmError as e:
+            self.send_error_json(500, str(e))
+        except Exception as e:
+            traceback.print_exc()
+            self.send_error_json(500, "服务器错误：%s" % e)
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        try:
+            wb = self.api
+            body = self.read_json()
+            if path == "/api/snapshots/import":
+                job = wb.import_start(body.get("official_packs"), body.get("mod_paths"))
+                self.send_json({"job": job.to_dict(), "id": job.id})
+            elif path == "/api/mods":
+                self.send_json(wb.mods_save(body.get("paths")))
+            elif path == "/api/snapshots/activate":
+                self.send_json(wb.activate_snapshot(str(body.get("id", ""))))
+            elif path == "/api/rpfm/start":
+                self.send_json(wb.rpfm_start())
+            elif path == "/api/rpfm/stop":
+                self.send_json(wb.rpfm_stop(bool(body.get("allow_external", False))))
+            elif path == "/api/relations/annotate":
+                self.send_json(wb.annotate_relation(str(body.get("id", "")), body))
+            elif path == "/api/relations/implicit":
+                self.send_json(wb.add_implicit_relation(body))
+            elif path == "/api/relations/implicit/delete":
+                self.send_json(wb.delete_implicit_relation(str(body.get("id", ""))))
+            elif path == "/api/projects":
+                self.send_json(wb.project_create(
+                    str(body.get("name", "")), str(body.get("output_pack_name", "")),
+                    body.get("snapshot_id") or None))
+            elif path == "/api/project/duplicate":
+                self.send_json(wb.project_duplicate(
+                    str(body.get("source_id", "")), str(body.get("name", "")),
+                    str(body.get("output_pack_name", ""))))
+            elif path == "/api/project/layers":
+                self.send_json(wb.project_add_layer(str(body.get("project_id", "")), body))
+            elif path == "/api/project/layers/toggle":
+                self.send_json(wb.project_toggle_layer(
+                    str(body.get("project_id", "")), body.get("layer_id"), bool(body.get("enabled", True))))
+            elif path == "/api/project/layers/revert":
+                self.send_json(wb.project_revert_layer(
+                    str(body.get("project_id", "")), body.get("layer_id")))
+            elif path == "/api/project/changes":
+                self.send_json(wb.project_add_changes(
+                    str(body.get("project_id", "")), body.get("layer_id"), body.get("changes")))
+            elif path == "/api/project/export":
+                self.send_json(wb.project_export(
+                    str(body.get("project_id", "")), bool(body.get("ignore_errors", False))))
+            elif path == "/api/object/change":
+                self.send_json(wb.object_field_change(
+                    str(body.get("project_id", "")), body.get("layer_id"),
+                    str(body.get("type", "")), str(body.get("key", "")),
+                    str(body.get("field_id", "")), body.get("new_value")))
+            elif path == "/api/project/business-operation":
+                self.send_json(wb.project_business_operation(
+                    str(body.get("project_id", "")), str(body.get("operation", "")),
+                    body.get("params") if isinstance(body.get("params"), dict) else {}))
+            elif path == "/api/project/rebase":
+                self.send_json(wb.project_rebase(
+                    str(body.get("project_id", "")), body.get("snapshot_id") or None))
+            elif path == "/api/project/verify-export":
+                self.send_json(wb.project_verify_export(
+                    str(body.get("project_id", "")), body.get("export_id"),
+                    bool(body.get("save_snapshot", False))))
+            elif path == "/api/dictionary/import":
+                self.send_json(wb.import_dictionary(body))
+            else:
+                self.send_error_json(404, "未知接口：%s" % path)
+        except JobBusyError as e:
+            self.send_error_json(409, str(e), "job_busy")
+        except KeyError as e:
+            self.send_error_json(404, str(e.args[0]) if e.args else "找不到对象")
+        except FileNotFoundError as e:
+            self.send_error_json(404, str(e))
+        except ValueError as e:
+            self.send_error_json(400, str(e))
+        except RpfmExternalStop as e:
+            self.send_error_json(409, str(e), "confirm_external_stop")
+        except RpfmError as e:
+            self.send_error_json(500, str(e))
+        except RuntimeError as e:
+            self.send_error_json(409, str(e))
+        except Exception as e:
+            traceback.print_exc()
+            self.send_error_json(500, "服务器错误：%s" % e)
+
+    def do_PUT(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        try:
+            wb = self.api
+            body = self.read_json()
+            if path == "/api/config":
+                self.send_json(wb.save_config(body))
+            elif path.startswith("/api/dictionary/"):
+                table = unquote(path[len("/api/dictionary/"):])
+                self.send_json(wb.save_dictionary(table, body if isinstance(body, dict) else {}))
+            else:
+                self.send_error_json(404, "未知接口：%s" % path)
+        except KeyError as e:
+            self.send_error_json(404, str(e.args[0]) if e.args else "找不到对象")
+        except FileNotFoundError as e:
+            self.send_error_json(404, str(e))
+        except ValueError as e:
+            self.send_error_json(400, str(e))
+        except Exception as e:
+            traceback.print_exc()
+            self.send_error_json(500, "服务器错误：%s" % e)
+
+    def do_DELETE(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        try:
+            wb = self.api
+            if path.startswith("/api/snapshots/"):
+                sid = unquote(path[len("/api/snapshots/"):])
+                self.send_json(wb.delete_snapshot(sid))
+            elif path.startswith("/api/projects/"):
+                pid = unquote(path[len("/api/projects/"):])
+                self.send_json(wb.project_delete(pid))
+            else:
+                self.send_error_json(404, "未知接口：%s" % path)
+        except KeyError as e:
+            self.send_error_json(404, str(e.args[0]) if e.args else "找不到对象")
+        except FileNotFoundError as e:
+            self.send_error_json(404, str(e))
+        except ValueError as e:
+            self.send_error_json(400, str(e))
+        except Exception as e:
+            traceback.print_exc()
+            self.send_error_json(500, "服务器错误：%s" % e)
+
+
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser(description="Attila 数据工作台")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--host", default="127.0.0.1")
+    args = ap.parse_args()
+    cfgmod.ensure_dirs()
+    Handler.api = Workbench()
+    httpd = Server((args.host, args.port), Handler)
+    print("Attila 数据工作台：http://%s:%d/" % (args.host, args.port), flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    main()

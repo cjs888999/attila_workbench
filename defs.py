@@ -1,0 +1,111 @@
+"""Attila SQLite 工作台原型共用的表、对象类型和 loc 白名单定义。"""
+
+TARGET_TABLES = [
+    "cultures",
+    "cultures_subcultures",
+    "factions",
+    "faction_groups",
+    "faction_to_faction_groups_junctions",
+    "faction_political_parties_junctions",
+    "political_parties",
+    "building_chains",
+    "building_levels",
+    "building_culture_variants",
+    "building_effects_junction",
+    "building_units_allowed",
+    "building_level_required_technology_junctions",
+    "building_upgrades_junction",
+    "building_downgrade_junctions",
+    "building_level_armed_citizenry_junctions",
+    "building_chain_availability_sets",
+    "building_set_to_building_junctions",
+    "campaign_settlement_display_building_ids",
+    "main_units",
+    "land_units",
+    "unit_variants",
+    "units_to_groupings_military_permissions",
+    "land_units_to_unit_abilites_junctions",
+    "unit_abilities",
+    "unit_special_abilities",
+    "special_ability_to_special_ability_phase_junctions",
+    "special_ability_phases",
+    "effects",
+    "effect_bundles",
+    "effect_bundles_to_effects_junctions",
+    "effect_bonus_value_unit_ability_junctions",
+]
+
+# Loc files worth loading from the base pack / Chinese patch.
+# Other active packs are small and their loc files are loaded automatically.
+CURATED_LOC_FILES = {
+    "factions.loc",
+    "faction_groups.loc",
+    "political_parties.loc",
+    "cultures.loc",
+    "cultures_subcultures.loc",
+    "land_units.loc",
+    "naval_units.loc",
+    "units.loc",
+    "unit_abilities.loc",
+    "abilities.loc",
+    "special_ability_groups.loc",
+    "special_ability_phases.loc",
+    "effects.loc",
+    "effect_bundles.loc",
+    "building_culture_variants.loc",
+    "building_chains.loc",
+    "building_description_texts.loc",
+    "building_short_description_texts.loc",
+    "building_flavour_texts.loc",
+    "building_sets.loc",
+    "unit_class.loc",
+    "unit_category.loc",
+    "unit_castes.loc",
+}
+
+OBJECT_TYPES = [
+    {
+        "id": "factions",
+        "label": "派系",
+        "table": "factions",
+        "key_column": "key",
+    },
+    {
+        "id": "units",
+        "label": "兵种",
+        "table": "main_units",
+        "key_column": "unit",
+    },
+    {
+        "id": "buildings",
+        "label": "建筑",
+        "table": "building_levels",
+        "key_column": "level_name",
+    },
+    {
+        "id": "abilities",
+        "label": "技能",
+        "table": "unit_abilities",
+        "key_column": "key",
+    },
+    {
+        "id": "effects",
+        "label": "效果",
+        "table": "effects",
+        "key_column": "effect",
+    },
+    {
+        "id": "cultures",
+        "label": "文化",
+        "table": "cultures",
+        "key_column": "key",
+    },
+    {
+        "id": "subcultures",
+        "label": "子文化",
+        "table": "cultures_subcultures",
+        "key_column": "subculture",
+    },
+]
+
+OBJECT_TYPE_BY_ID = {x["id"]: x for x in OBJECT_TYPES}

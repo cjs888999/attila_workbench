@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "annotations": {
+    "main_units.land_unit->land_units.key": {
+      "role_zh": "兵种主表行对应的陆地单位数据行",
+      "role_en": "Land unit data row for this roster unit",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "building_units_allowed.building->building_levels.level_name": {
+      "role_zh": "允许招募该兵种的建筑等级",
+      "role_en": "Building level that allows recruiting this unit",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "building_units_allowed.unit->main_units.unit": {
+      "role_zh": "该建筑等级允许招募的兵种主表行",
+      "role_en": "Roster unit recruitable from this building level",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "building_units_allowed.faction->factions.key": {
+      "role_zh": "该招募许可限定的派系（空值表示通用）",
+      "role_en": "Faction restriction for this recruitment entry (empty means common)",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "unit_variants.unit->land_units.key": {
+      "role_zh": "兵种变体所属的陆地单位",
+      "role_en": "Land unit this variant belongs to",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "units_to_groupings_military_permissions.unit->main_units.unit": {
+      "role_zh": "兵种军事组许可对应的兵种",
+      "role_en": "Roster unit this military-group permission applies to",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "land_units_to_unit_abilites_junctions.land_unit->land_units.key": {
+      "role_zh": "拥有该兵种技能的陆地单位",
+      "role_en": "Land unit that owns this ability",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "land_units_to_unit_abilites_junctions.ability->unit_abilities.key": {
+      "role_zh": "陆地单位拥有的兵种技能",
+      "role_en": "Unit ability owned by this land unit",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "unit_special_abilities.key->unit_abilities.key": {
+      "role_zh": "特殊技能对应的基础技能记录",
+      "role_en": "Base ability record for this special ability",
+      "cardinality": "1:1",
+      "status": "ai_draft"
+    },
+    "character_skill_nodes.character_skill_key->character_skills.key": {
+      "role_zh": "技能树节点对应的技能",
+      "role_en": "Skill referenced by this skill-tree node",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "character_skill_nodes.character_skill_node_set_key->character_skill_node_sets.key": {
+      "role_zh": "技能节点所属的技能树",
+      "role_en": "Skill tree this node belongs to",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "building_culture_variants.building->building_levels.level_name": {
+      "role_zh": "建筑等级的文化/派系变体",
+      "role_en": "Culture or faction variant of this building level",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "technology_nodes.technology_key->technologies.key": {
+      "role_zh": "科技树节点对应的科技",
+      "role_en": "Technology referenced by this technology-tree node",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "technology_nodes.technology_node_set->technology_node_sets.key": {
+      "role_zh": "科技节点所属的科技树",
+      "role_en": "Technology tree this node belongs to",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "main_units.caste->unit_castes.caste": {
+      "role_zh": "兵种类别；注意它不等同于单位卡上的轻/中/重装重量",
+      "role_en": "Unit caste; not the light/medium/heavy weight shown on the unit card",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "factions.subculture->cultures_subcultures.subculture": {
+      "role_zh": "派系所属子文化",
+      "role_en": "Subculture this faction belongs to",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "cultures_subcultures.culture->cultures.key": {
+      "role_zh": "子文化所属文化",
+      "role_en": "Culture this subculture belongs to",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "building_levels.chain->building_chains.key": {
+      "role_zh": "建筑等级所属建筑链",
+      "role_en": "Building chain this level belongs to",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "building_levels.religion_requirement->religions.religion_key": {
+      "role_zh": "建筑等级的宗教要求",
+      "role_en": "Religion requirement for this building level",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "building_effects_junction.building->building_levels.level_name": {
+      "role_zh": "提供该效果的建筑等级",
+      "role_en": "Building level that provides this effect",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "building_effects_junction.effect->effects.effect": {
+      "role_zh": "建筑等级提供的效果",
+      "role_en": "Effect provided by this building level",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "effect_bundles_to_effects_junctions.effect_key->effects.effect": {
+      "role_zh": "效果包中的一个效果",
+      "role_en": "Effect contained in this effect bundle",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    },
+    "technology_effects_junction.effect->effects.effect": {
+      "role_zh": "科技解锁或修改的效果",
+      "role_en": "Effect unlocked or modified by this technology",
+      "cardinality": "N:1",
+      "status": "ai_draft"
+    }
+  },
+  "implicit": [],
+  "loc_patterns": [
+    {
+      "id": "loc:main_units:display_name",
+      "from_table": "main_units",
+      "from_columns": ["land_unit", "unit"],
+      "keys": ["land_units_onscreen_name_{land_unit}", "land_units_onscreen_name_{unit}"],
+      "require_all": true,
+      "cardinality": "N:1",
+      "role_zh": "兵种显示名（loc key 命名约定）",
+      "role_en": "Unit display name (loc key convention)",
+      "status": "ai_draft",
+      "notes": "候选顺序来自旧工作台实现；游戏实际解析顺序仍需核对。校验提示要求两个 key 都存在。"
+    },
+    {
+      "id": "loc:factions:display_name",
+      "from_table": "factions",
+      "from_columns": ["key"],
+      "keys": ["factions_screen_name_{key}"],
+      "cardinality": "N:1",
+      "role_zh": "派系显示名",
+      "role_en": "Faction display name",
+      "status": "ai_draft"
+    },
+    {
+      "id": "loc:unit_abilities:tooltip",
+      "from_table": "unit_abilities",
+      "from_columns": ["key"],
+      "keys": ["unit_abilities_tooltip_text_{key}"],
+      "cardinality": "N:1",
+      "role_zh": "兵种技能名称与提示文本",
+      "role_en": "Unit ability name and tooltip text",
+      "status": "ai_draft",
+      "notes": "文本可能由名称和说明以 || 分隔；patch_cn 中部分汉字间有空格，显示前需确认是否清理。"
+    },
+    {
+      "id": "loc:character_skills:name",
+      "from_table": "character_skills",
+      "from_columns": ["key"],
+      "keys": ["character_skills_localised_name_{key}"],
+      "cardinality": "N:1",
+      "role_zh": "人物技能显示名（将领、事务官、军团传统共用）",
+      "role_en": "Character skill display name (generals, agents and army traditions share this table)",
+      "status": "ai_draft"
+    },
+    {
+      "id": "loc:character_skills:description",
+      "from_table": "character_skills",
+      "from_columns": ["key"],
+      "keys": ["character_skills_localised_description_{key}"],
+      "cardinality": "N:1",
+      "role_zh": "人物技能说明文本",
+      "role_en": "Character skill description text",
+      "status": "ai_draft"
+    },
+    {
+      "id": "loc:character_skill_node_sets:title",
+      "from_table": "character_skill_node_sets",
+      "from_columns": ["key"],
+      "keys": ["character_skill_node_sets_enc_title_{key}"],
+      "cardinality": "N:1",
+      "role_zh": "技能树/军团传统的标题",
+      "role_en": "Skill tree or army tradition title",
+      "status": "ai_draft"
+    },
+    {
+      "id": "loc:effects:description",
+      "from_table": "effects",
+      "from_columns": ["effect"],
+      "keys": ["effects_description_{effect}"],
+      "cardinality": "N:1",
+      "role_zh": "效果说明文本",
+      "role_en": "Effect description text",
+      "status": "ai_draft"
+    },
+    {
+      "id": "loc:technologies:display_name",
+      "from_table": "technologies",
+      "from_columns": ["key"],
+      "keys": ["technologies_onscreen_name_{key}"],
+      "cardinality": "N:1",
+      "role_zh": "科技显示名",
+      "role_en": "Technology display name",
+      "status": "ai_draft"
+    },
+    {
+      "id": "loc:building_levels:culture_variant_name",
+      "from_table": "building_levels",
+      "from_columns": ["level_name"],
+      "keys": ["building_culture_variants_name_{level_name}{culture}{subculture}"],
+      "cardinality": "N:1",
+      "role_zh": "建筑等级的文化/派系变体显示名",
+      "role_en": "Building level display name for a culture/faction variant",
+      "status": "ai_draft",
+      "notes": "由 building_culture_variants 的 building + culture + subculture 拼接；空字段如何拼接、优先取哪个文化变体仍需核对。"
+    }
+  ],
+  "updated_at": "2026-12-16T21:20:00+08:00"
+}
