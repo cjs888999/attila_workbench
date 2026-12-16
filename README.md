@@ -34,6 +34,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 - 快照：不可变；可切换当前快照，删除非当前且未被工程基线引用的快照。导入前可勾选官方包和工作区 Mod 清单中本次要加载的 Mod；`data.pack` 必需，未勾选的 pack 不进入本次快照，官方包顺序固定，Mod 顺序遵循工作区清单，不修改游戏目录或 `used_mods.txt`。
 - 工程：单个 `.atilaproj` SQLite 文件，改动即改即写；工程列表和详情支持另存/复制（复制基线、全部变更层和改动，不复制导出记录和历史修订）。基线引用、变更层、原子改动、原值来源、修订历史、开关/撤回层、冲突预览、导出前清单、导出记录。支持在工程中新增/修改/删除数据表行和修改/新增本地化文本，也支持从业务对象字段写入改动。基线漂移时显示受影响改动的行/loc 差异，并可显式重新对齐到当前生效快照；业务对象由工程会话自动跟随快照/工程模式。
 - 导入已有 pack：工程详情提供「导入 pack」，选择 `.pack` 后读取 DB 表和 loc，与导入时工程生效数据比较并新建 `import_pack` 变更层；普通 fragment 按行覆盖，datacore 按整表替换，loc 只处理 pack 中出现的 key；原 pack 不修改。只接受只包含 DB 表和 `text/db/*.loc` 的 pack，`*.rpfm_reserved` 元数据忽略，发现 startpos、模型、UI、脚本等其他资源时拒绝导入；没有差异时不创建空层。
+- Pack 合并：独立「Pack 合并」页，可从任意路径添加多个 `.pack`，上移/下移调整顺序；列表靠后的 pack 优先级更高。DB 表按行主键行级合并（同一行整行覆盖、不同行保留），loc 按 key 行级合并，其他资源（startpos、模型、variantmesh、UI、脚本等）按内部文件路径文件级合并；fragment/datacore 语义按游戏加载规则处理，缺 RPFM schema 的 DB 表回退为文件级并警告，`*.rpfm_reserved` 元数据不参与。输出 PFH4 Mod pack 到 `workbench/data/exports/merged/`，同名自动追加序号，不修改源 pack。
 - 工程会话与直接编辑：工程页提供互斥打开开关和当前编辑层选择，打开状态与当前编辑层刷新/重启后保留；打开没有任何变更层的工程时会自动创建并选中默认编辑层。打开工程后，总览、数据表、本地化、业务对象、行/本地化历史都按「快照 + 当前工程」增量叠加显示；页头显示工程名、修订和当前编辑层。字段编辑按类型生成布尔/引用下拉、数字和文本/loc 控件，引用下拉优先显示数据字典中文名、保留原始 key 并支持输入中文名或 key 过滤，只保存变化的列/字段；通用列表关联区（兵种技能、建筑效果等）支持目标搜索新增、行级编辑和删除，建筑效果支持新增/编辑/删除。弹框只能通过关闭、取消、保存或确认按钮关闭，点击遮罩和按 Esc 不会误关。一次保存或业务动作在工程中形成一个操作，操作内同一行多个字段合并为一个行改动；工程页按操作卡片展开到行和字段。后续修改同一行不同字段不会覆盖已经修改的其他字段，预览和导出按字段级合并。
 - 业务操作：工程页「批量解锁」输入兵种和建筑等级/建筑链，按当前工程数据展开并校验后自动新建 `business_operation` 层，生成 `building_units_allowed` 插入行；按建筑/兵种/派系跳过已有组合，自动生成不跨层复用的 key，一次最多 5000 行。「克隆兵种」从工程当前有效数据复制源兵种的核心表行（main_units、land_units、unit_variants、技能连接、军事组、BUA、自定义战斗、将军权限、专属派系、所需科技）和显示名 loc，自动分配 unique_index/BUA key，不复制科技升级链、叛军和 AI 生成器权重等其他关联；一次最多 5000 条改动。「兵种技能」按 `main_units.unit` 解析 land_unit，批量添加/移除 `unit_abilities.key` 与陆地单位的连接；共享同一陆地单位的兵种会去重并共享连接，移除共享连接会影响共用该单位的兵种。
 - 校验：工程详情分级显示错误/警告/提示（悬空引用、目标类型不匹配、删除行后仍被引用的反向引用、缺 loc、BUA 重复组合、BUA 升级目标缺失、新增/更新业务对象必需/建议关联区缺失、业务对象显示名无法解析、缺失 schema、层冲突、datacore 提示等）；错误默认阻止导出，可在确认后忽略并在导出 manifest 中记录。业务级规则由 `meta/business_validation.json` 引用 `business_objects.json` 的区定义；更新行只在改动命中关联区匹配来源列时检查关联完整性，新增主行总是检查显示名，更新行在显示名绑定触发字段变化时检查显示名。
@@ -59,6 +60,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
     project.py         工程文件结构、变更层、原子改动、预览与基线漂移
     exporter.py        工程到 pack 的导出、RPFM 回读校验
     pack_import.py     已有 pack 导入：严格 DB/loc 校验、当前生效数据差异与 import_pack 层
+    pack_merge.py      Pack 合并：DB/loc 行级合并、其他资源文件级合并
     excel_export.py    业务对象列表/详情 Excel 导出
     service.py         查询/业务 API 实现
     http_server.py     HTTP 服务与路由
@@ -96,3 +98,4 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 
 - 业务对象 Excel 导出的列表模式不含关联区；详情模式可勾选关联区 sheet，关联区列头覆盖当前常见列、未知列回退列名；不导出字段来源。
 - 工程导入 pack 只支持 DB 表和 loc（忽略 `*.rpfm_reserved` 元数据），非 DB/loc 资源会被拒绝；导入差异基于导入时工程生效数据，之后关闭更早层可能与单独导入 pack 的叠加结果不同；导入为同步操作，大 pack 可能需要较长等待。
+- Pack 合并是同步操作，选择 `data.pack` 等大包会耗时很长并生成很大的输出；缺 RPFM schema 的表只能按文件级合并，输出仅做文件清单校验、不逐行回读全部 DB 行，仍需按项目流程做游戏内验证。

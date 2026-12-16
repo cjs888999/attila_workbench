@@ -19,6 +19,7 @@ from .metadata import (
 from .impact import incoming_references
 from .excel_export import build_object_workbook
 from .pack_import import import_pack
+from .pack_merge import inspect_pack, merge_packs
 from .rpfm import RpfmError, RpfmExternalStop, get_manager
 from .snapshot import SnapshotRegistry, meta_dict
 from .util import key_text
@@ -668,6 +669,22 @@ class Workbench:
                 pass
             result["project"] = self.projects.project_detail(project_id)
             return result
+        finally:
+            self._export_lock.release()
+
+    def pack_inspect(self, path: str) -> dict:
+        return inspect_pack(path)
+
+    def pack_merge(self, paths, output_name: str = "") -> dict:
+        if self.jobs.busy():
+            raise ValueError("有导入任务正在运行，请等待任务结束再合并 pack")
+        if not self._export_lock.acquire(blocking=False):
+            raise ValueError("已有导出、验证、导入或 pack 合并正在进行，请稍候")
+        try:
+            return merge_packs(
+                paths if isinstance(paths, list) else [], output_name,
+                self.rpfm, self.registry,
+            )
         finally:
             self._export_lock.release()
 

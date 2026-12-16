@@ -263,6 +263,11 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/project/import-pack":
                 self.send_json(wb.project_import_pack(
                     str(body.get("project_id", "")), str(body.get("path", ""))))
+            elif path == "/api/pack/inspect":
+                self.send_json(wb.pack_inspect(str(body.get("path", ""))))
+            elif path == "/api/pack/merge":
+                self.send_json(wb.pack_merge(
+                    body.get("paths"), str(body.get("output_name", ""))))
             elif path == "/api/object/change":
                 self.send_json(wb.object_field_change(
                     body.get("project_id") or None, body.get("layer_id"),
