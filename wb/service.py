@@ -1206,13 +1206,23 @@ class Workbench:
                 ):
                     counts[r["v"]] = r["n"]
             ordered = sorted(counts.items(), key=lambda item: (-int(item[1]), key_text(item[0])))[:limit]
+            curated = self.dictionary.load_curated(name)
+            value_labels = {}
+            for item in ((curated.get("columns") or {}).get(column) or {}).get("values") or []:
+                if not isinstance(item, dict):
+                    continue
+                zh = ((item.get("zh") or {}).get("text") or "").strip()
+                if item.get("value") is not None and zh:
+                    value_labels[str(item.get("value"))] = zh
             values = []
             for v, count in ordered:
                 if field_type == "Boolean":
                     text = "true" if v in (1, True, "true", "True") else "false"
                 else:
                     text = key_text(v)
-                values.append({"value": text, "count": count})
+                values.append({
+                    "value": text, "label": value_labels.get(text, text), "count": count,
+                })
             return {"snapshot": sid, "table": name, "column": column, "field_type": field_type, "values": values}
 
     # ---------- loc ----------

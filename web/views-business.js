@@ -533,21 +533,32 @@
         const data = await AP.get('/api/table/column-values' + AP.query({
           name: spec.table, column: spec.column, limit: 1000,
         }));
-        values = (data.values || []).map((item) => String(item.value));
+        values = (data.values || []).map((item) => ({
+          value: String(item.value),
+          label: item.label != null && String(item.label).trim() ? String(item.label) : String(item.value),
+        }));
       } catch (_) {
         values = [];
       }
       if (!values.length) {
         return `<input id="${esc(id)}" class="input" value="${esc(AP.fmtVal(current))}" autocomplete="off">`;
       }
-      const options = new Set(values);
-      if (current !== '' && current !== null && current !== undefined) options.add(String(current));
-      const sorted = Array.from(options).sort((a, b) => a.localeCompare(b));
       const currentStr = String(current);
+      const optionMap = new Map();
+      values.forEach((item) => optionMap.set(item.value, item.label));
+      if (current !== '' && current !== null && current !== undefined && !optionMap.has(currentStr)) {
+        optionMap.set(currentStr, currentStr);
+      }
+      const sorted = Array.from(optionMap.entries()).sort((a, b) => (
+        a[1].localeCompare(b[1], 'zh-Hans-CN') || a[0].localeCompare(b[0])
+      ));
       const allowEmpty = spec.optional || currentStr === '';
       return `<select id="${esc(id)}" class="input">
         ${allowEmpty ? '<option value="">（空）</option>' : ''}
-        ${sorted.map((value) => `<option value="${esc(value)}" ${value === currentStr ? 'selected' : ''}>${esc(value)}</option>`).join('')}
+        ${sorted.map(([value, label]) => {
+          const text = label && label !== value ? `${label} · ${value}` : value;
+          return `<option value="${esc(value)}" ${value === currentStr ? 'selected' : ''}>${esc(text)}</option>`;
+        }).join('')}
       </select>`;
     }
     if (spec.kind === 'number') {

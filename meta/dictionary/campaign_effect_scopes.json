@@ -1,0 +1,1657 @@
+{
+  "table": "campaign_effect_scopes",
+  "table_doc": {
+    "name_zh": {
+      "text": "效果范围",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "效果作用范围定义；有官方 loc 的值域使用官方文本，缺官方 loc 的常见范围由 AI 初稿补充，均可在数据字典页核对。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "效果",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "范围 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "效果范围主键；下拉显示由该值域的中文名提供。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "agent_to_agent_action_assist_army",
+          "zh": {
+            "text": "\\\\n可对己方军队使用此项技能",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_agent_action_assist_province",
+          "zh": {
+            "text": "\\\\n于本方行省部署时便会生效",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_agent_action_hinder_agent",
+          "zh": {
+            "text": "\\\\n可对外国事务官使用此技能",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_agent_action_hinder_army",
+          "zh": {
+            "text": "\\\\n可对外国军队使用此项技能",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_agent_action_hinder_character",
+          "zh": {
+            "text": "\\\\n可对外国人物使用此项技能",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_agent_action_hinder_province",
+          "zh": {
+            "text": "\\\\n于外国行省部署时便会生效",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_agent_action_hinder_settlement",
+          "zh": {
+            "text": "\\\\n可对外国城镇使用此项技能",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_agent_action_own",
+          "zh": {
+            "text": "（己方事务官行动）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_agent_action_passive",
+          "zh": {
+            "text": "\\\\n部署时便会在当地持续生效",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_parent_army_general_own",
+          "zh": {
+            "text": "（伴随将领）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_parent_army_own",
+          "zh": {
+            "text": "（所在军队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "agent_to_parent_army_own_horde",
+          "zh": {
+            "text": "（所在游牧群）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "army_to_army_own",
+          "zh": {
+            "text": "（己方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "building_to_building_own",
+          "zh": {
+            "text": "（己方建筑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "building_to_enemy_characters_in_province",
+          "zh": {
+            "text": "（所在行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "building_to_forces_factionwide",
+          "zh": {
+            "text": "（派系范围）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "building_to_forces_on_province_own",
+          "zh": {
+            "text": "（行省内军队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "building_to_forces_on_region_own",
+          "zh": {
+            "text": "（己方地区内军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "building_to_province_own",
+          "zh": {
+            "text": "（己方行省）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "building_to_region_own",
+          "zh": {
+            "text": "（己方地区）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "building_to_sea_region_own",
+          "zh": {
+            "text": "（己方海域）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "building_to_sea_region_own_provincewide",
+          "zh": {
+            "text": "（己方行省内海域）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_character_own",
+          "zh": {
+            "text": "（己方人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_character_own_category_region",
+          "zh": {
+            "text": "（己方地区内同类别人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_character_own_character_when_spouse",
+          "zh": {
+            "text": "（配偶）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_character_own_faction_leader",
+          "zh": {
+            "text": "（己方派系领袖）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_character_own_factionwide",
+          "zh": {
+            "text": "（所有己方人物）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_character_own_wife",
+          "zh": {
+            "text": "（己方配偶）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_faction",
+          "zh": {
+            "text": "（派系范围）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_faction_own_character_when_spouse_governing",
+          "zh": {
+            "text": "（配偶）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_faction_unseen",
+          "zh": {
+            "text": "（未发现派系人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_force_own_character_when_spouse_commanding",
+          "zh": {
+            "text": "（配偶为将领）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_force_own_factionwide_horde",
+          "zh": {
+            "text": "（所有游牧群）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_force_regionwide",
+          "zh": {
+            "text": "（当地军力）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_province_edict_own",
+          "zh": {
+            "text": "（本地行省法令）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_province_enemy",
+          "zh": {
+            "text": "（所在敌方行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_province_own",
+          "zh": {
+            "text": "（所在行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_province_own_character_when_spouse_governing",
+          "zh": {
+            "text": "（配偶为总督）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_province_own_factionwide",
+          "zh": {
+            "text": "（所有行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_region_own",
+          "zh": {
+            "text": "（所在地区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_region_own_character_when_spouse_governing",
+          "zh": {
+            "text": "（配偶为总督）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_region_own_factionwide",
+          "zh": {
+            "text": "（所有行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_region_own_provincewide",
+          "zh": {
+            "text": "（所在行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_region_own_provincewide_enemy",
+          "zh": {
+            "text": "（所在敌方行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "character_to_region_own_pseudo_provincewide",
+          "zh": {
+            "text": "（所在行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_agent_factionwide",
+          "zh": {
+            "text": "（派系范围事务官）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_army_own",
+          "zh": {
+            "text": "（所有部队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_army_own_enemy_territory",
+          "zh": {
+            "text": "（敌方领土内己方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_army_own_neutral_territory",
+          "zh": {
+            "text": "（中立领土内己方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_army_own_unseen",
+          "zh": {
+            "text": "（未发现己方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_character_own",
+          "zh": {
+            "text": "（所有人物）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_character_own_unseen",
+          "zh": {
+            "text": "（未发现己方人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_faction_own",
+          "zh": {
+            "text": "（派系范围）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_faction_own_unseen",
+          "zh": {
+            "text": "（未发现己方派系）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_force_enemy",
+          "zh": {
+            "text": "（敌方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_force_own",
+          "zh": {
+            "text": "（所有军力）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_force_own_unseen",
+          "zh": {
+            "text": "（未发现己方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_general_factionwide",
+          "zh": {
+            "text": "（派系范围将领）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_general_own",
+          "zh": {
+            "text": "（己方将领）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_navy_own",
+          "zh": {
+            "text": "（所有海军）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_navy_own_unseen",
+          "zh": {
+            "text": "（未发现己方舰队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_province_own",
+          "zh": {
+            "text": "（所有行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_province_own_unseen",
+          "zh": {
+            "text": "（未发现己方行省）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_region_own",
+          "zh": {
+            "text": "（所有区域）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_region_own_unseen",
+          "zh": {
+            "text": "（未发现己方地区）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "faction_to_sea_region_own",
+          "zh": {
+            "text": "（己方海域）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_building_to_character_own",
+          "zh": {
+            "text": "（军队建筑 → 己方人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_building_to_faction_own",
+          "zh": {
+            "text": "（军队建筑 → 己方派系）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_building_to_force_own",
+          "zh": {
+            "text": "（军队建筑 → 己方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_enemy_force_regionwide",
+          "zh": {
+            "text": "（所在地区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_faction_own_factionwide",
+          "zh": {
+            "text": "（所有游牧群）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_faction_own_factionwide_expedition",
+          "zh": {
+            "text": "（所有远征军）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_force_building",
+          "zh": {
+            "text": "（军队 → 军队建筑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_force_enemy_provincewide",
+          "zh": {
+            "text": "（所在行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_force_own",
+          "zh": {
+            "text": "（军队 → 己方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_force_own_factionwide",
+          "zh": {
+            "text": "（所有军力）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_force_own_factionwide_expedition",
+          "zh": {
+            "text": "（所有远征军）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_force_own_factionwide_horde",
+          "zh": {
+            "text": "（所有游牧群）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_force_own_horde",
+          "zh": {
+            "text": "（位于游牧群）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_force_own_horde_unseen",
+          "zh": {
+            "text": "（军队 → 未发现己方游牧群）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_general_own",
+          "zh": {
+            "text": "（军队 → 己方将领）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_general_own_forcewide",
+          "zh": {
+            "text": "（军队 → 己方全军将领）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_province_any",
+          "zh": {
+            "text": "（军队 → 任意行省）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_province_enemy",
+          "zh": {
+            "text": "（敌方行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_province_enemy_factionwide",
+          "zh": {
+            "text": "（军队 → 敌方派系范围行省）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_province_own",
+          "zh": {
+            "text": "（所在行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_region_any",
+          "zh": {
+            "text": "（所在地区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_region_any_provincewide",
+          "zh": {
+            "text": "（所在行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_region_enemy",
+          "zh": {
+            "text": "（敌方城镇）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_region_enemy_factionwide",
+          "zh": {
+            "text": "（军队 → 敌方派系范围地区）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "force_to_sea_region_own",
+          "zh": {
+            "text": "（所在海区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_army_own",
+          "zh": {
+            "text": "（麾下军队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_character_own",
+          "zh": {
+            "text": "（将领 → 己方人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_character_when_commanding_army_own",
+          "zh": {
+            "text": "（担任将领）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_character_when_commanding_navy_own",
+          "zh": {
+            "text": "（担任提督）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_character_when_commanding_own",
+          "zh": {
+            "text": "（担任将领）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_character_when_governing_own",
+          "zh": {
+            "text": "（担任总督）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_force_enemy_regionwide",
+          "zh": {
+            "text": "（所在地区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_force_own",
+          "zh": {
+            "text": "（麾下军队与舰队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_force_own_horde",
+          "zh": {
+            "text": "（麾下游牧群）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_force_own_unseen",
+          "zh": {
+            "text": "（将领 → 未发现己方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_force_when_governing",
+          "zh": {
+            "text": "（所在行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_navy_own",
+          "zh": {
+            "text": "（麾下舰队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_province_own_when_governor",
+          "zh": {
+            "text": "（当值行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_region_own_provincewide_when_governor",
+          "zh": {
+            "text": "（当值行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_sea_region_own",
+          "zh": {
+            "text": "（所在海区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "general_to_sea_region_own_provincewide_when_governor",
+          "zh": {
+            "text": "（当值行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "navy_to_navy_own",
+          "zh": {
+            "text": "（己方海军）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "navy_to_sea_region_own",
+          "zh": {
+            "text": "（所在海区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_army_factionwide",
+          "zh": {
+            "text": "（所有部队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_army_own",
+          "zh": {
+            "text": "（行省 → 己方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_character_own",
+          "zh": {
+            "text": "（行省 → 己方人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_character_when_commanding_army_own_factionwide",
+          "zh": {
+            "text": "（所有部队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_character_when_commanding_navy_own_factionwide",
+          "zh": {
+            "text": "（所有舰船）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_character_when_commanding_own_factionwide",
+          "zh": {
+            "text": "（所有部队与舰船）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_enemy_army",
+          "zh": {
+            "text": "（行省 → 敌方军队）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_faction",
+          "zh": {
+            "text": "（派系范围）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_faction_unseen",
+          "zh": {
+            "text": "（行省 → 未发现派系）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_force_any",
+          "zh": {
+            "text": "（所在军队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_force_enemy",
+          "zh": {
+            "text": "（当地敌军）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_force_factionwide",
+          "zh": {
+            "text": "（所有部队与舰船）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_force_own_in_adjacent_province",
+          "zh": {
+            "text": "（所有毗邻行省军队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_force_own_in_adjacent_regions",
+          "zh": {
+            "text": "（所有毗邻地区军队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_navy_factionwide",
+          "zh": {
+            "text": "（所有舰船）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_province_own",
+          "zh": {
+            "text": "（行省 → 己方行省）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_province_own_adjacent",
+          "zh": {
+            "text": "（行省 → 相邻己方行省）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_province_own_adjacent_food",
+          "zh": {
+            "text": "（所有毗邻行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_province_own_factionwide",
+          "zh": {
+            "text": "（派系范围）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_region_own",
+          "zh": {
+            "text": "（行省内所有地区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_region_own_factionwide",
+          "zh": {
+            "text": "（派系范围）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_regions_own_in_adjacent_province",
+          "zh": {
+            "text": "（所有毗邻行省地区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_sea_region_own",
+          "zh": {
+            "text": "（行省 → 己方海域）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "province_to_sea_region_own_factionwide",
+          "zh": {
+            "text": "（派系范围）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_character_any",
+          "zh": {
+            "text": "（地区 → 任意人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_character_enemy",
+          "zh": {
+            "text": "（地区 → 敌方人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_character_own",
+          "zh": {
+            "text": "（地区 → 己方人物）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_force_any",
+          "zh": {
+            "text": "（所在军队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_force_own",
+          "zh": {
+            "text": "（所在军队）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_province_own",
+          "zh": {
+            "text": "（地区 → 己方行省）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_province_own_edict",
+          "zh": {
+            "text": "（本地行省法令）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_province_own_factionwide",
+          "zh": {
+            "text": "（所有行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_region_neighbouring",
+          "zh": {
+            "text": "（毗邻地区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_region_neighbouring_province_own",
+          "zh": {
+            "text": "（毗邻行省的所有地区）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_region_own",
+          "zh": {
+            "text": "（地区 → 己方地区）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_region_own_factionwide",
+          "zh": {
+            "text": "（所有区域）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_region_own_provincewide",
+          "zh": {
+            "text": "（所在行省）",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "region_to_sea_region_own",
+          "zh": {
+            "text": "（地区 → 己方海域）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "this_building",
+          "zh": {
+            "text": "（本建筑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T02:59:53+08:00"
+}
