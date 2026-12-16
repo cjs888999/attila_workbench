@@ -543,7 +543,7 @@ class ProjectManager:
         self.rpfm = rpfm_manager
         cfgmod.ensure_dirs()
         self.projects_dir = cfgmod.PROJECT_DIR
-        self.exports_dir = cfgmod.DATA_DIR / "exports"
+        self.exports_dir = cfgmod.EXPORT_DIR
         self.exports_dir.mkdir(parents=True, exist_ok=True)
         for path in self.projects_dir.glob("*.atilaproj"):
             try:

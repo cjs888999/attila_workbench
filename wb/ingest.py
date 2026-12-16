@@ -103,7 +103,7 @@ def _mod_source(path: Path, game_root: Path) -> tuple[str, str]:
         return "workshop", "创意工坊"
     if _is_under(path, cfgmod.ROOT_DIR / "mod" / "pack"):
         return "workspace_mod", "工作区 mod/pack"
-    if _is_under(path, cfgmod.DATA_DIR / "exports"):
+    if _is_under(path, cfgmod.EXPORT_DIR):
         return "workspace_export", "工作区导出"
     return "custom", "自定义路径"
 
@@ -143,7 +143,7 @@ def discover_mod_packs(game_root: Path) -> list[dict]:
     data_dir = game_root / "data"
     workshop_root = _workshop_content_root(game_root)
     workspace_dir = cfgmod.ROOT_DIR / "mod" / "pack"
-    exports_dir = cfgmod.DATA_DIR / "exports"
+    exports_dir = cfgmod.EXPORT_DIR
     found: list[dict] = []
     seen: set[str] = set()
 

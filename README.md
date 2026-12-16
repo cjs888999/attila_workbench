@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 - 业务操作：工程页「批量解锁」输入兵种和建筑等级/建筑链，按当前工程数据展开并校验后自动新建 `business_operation` 层，生成 `building_units_allowed` 插入行；按建筑/兵种/派系跳过已有组合，自动生成不跨层复用的 key，一次最多 5000 行。「克隆兵种」从工程当前有效数据复制源兵种的核心表行（main_units、land_units、unit_variants、技能连接、军事组、BUA、自定义战斗、将军权限、专属派系、所需科技）和显示名 loc，自动分配 unique_index/BUA key，不复制科技升级链、叛军和 AI 生成器权重等其他关联；一次最多 5000 条改动。「兵种技能」按 `main_units.unit` 解析 land_unit，批量添加/移除 `unit_abilities.key` 与陆地单位的连接；共享同一陆地单位的兵种会去重并共享连接，移除共享连接会影响共用该单位的兵种。
 - 校验：工程详情分级显示错误/警告/提示（悬空引用、目标类型不匹配、删除行后仍被引用的反向引用、缺 loc、BUA 重复组合、BUA 升级目标缺失、新增/更新业务对象必需/建议关联区缺失、业务对象显示名无法解析、缺失 schema、层冲突、datacore 提示等）；错误默认阻止导出，可在确认后忽略并在导出 manifest 中记录。业务级规则由 `meta/business_validation.json` 引用 `business_objects.json` 的区定义；更新行只在改动命中关联区匹配来源列时检查关联完整性，新增主行总是检查显示名，更新行在显示名绑定触发字段变化时检查显示名。
 - 导出：只写工作区 `data/exports/<工程 ID>/`，输出 PFH4 type=3 Mod pack；有删行的表走 datacore 整表文件，其余走 fragment；loc 只写变更 key；导出后通过 RPFM 回读校验并登记哈希。导出记录支持「作为加载层验证」：用导入代码路径临时读回 pack、叠加到工程基线后与当前工程预览逐表和逐 loc 比对，并显示来源层就是导出 pack 本身；验证通过后可显式保存为验证快照（复制基线并追加导出 pack 层，不自动切换当前快照）。
-- 设置：RPFM 路径、游戏根目录、自动启动、服务状态、手动启动/停止、目录/文件选择器。
+- 设置：RPFM 路径、游戏根目录、自动启动、服务状态、手动启动/停止、目录/文件选择器；显示导出文件夹路径并提供「打开文件夹」按钮。
 
 ## 目录
 

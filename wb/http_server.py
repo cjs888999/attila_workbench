@@ -203,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/snapshots/import":
                 job = wb.import_start(body.get("official_packs"), body.get("mod_paths"))
                 self.send_json({"job": job.to_dict(), "id": job.id})
+            elif path == "/api/export-dir/open":
+                self.send_json(wb.open_export_dir())
             elif path == "/api/mods":
                 self.send_json(wb.mods_save(body.get("paths")))
             elif path == "/api/snapshots/activate":

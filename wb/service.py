@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import subprocess
+import sys
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -1637,6 +1640,20 @@ class Workbench:
 
     def config(self) -> dict:
         return cfgmod.public_config()
+
+    def open_export_dir(self) -> dict:
+        path = cfgmod.EXPORT_DIR
+        path.mkdir(parents=True, exist_ok=True)
+        try:
+            if os.name == "nt":
+                os.startfile(str(path))
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(path)])
+            else:
+                subprocess.Popen(["xdg-open", str(path)])
+        except Exception as exc:
+            raise RuntimeError("无法打开导出目录：%s" % exc)
+        return {"opened": True, "path": str(path)}
 
     def save_config(self, patch: dict) -> dict:
         cfgmod.save_config(patch if isinstance(patch, dict) else {})

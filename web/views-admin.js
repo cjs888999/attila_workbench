@@ -356,7 +356,7 @@
       <div class="two-col">
         <div class="card panel">
           <div class="section-head">
-            <div><h3 class="section-title">路径设置</h3><div class="section-sub">这些路径保存在本机工作区的 config.local.json，不写游戏目录。</div></div>
+            <div><h3 class="section-title">路径设置</h3><div class="section-sub">游戏目录和 RPFM 路径保存在本机工作区 config.local.json；导出文件固定写入工作区 data/exports。</div></div>
           </div>
           <div class="form-grid">
             <div class="field" style="grid-column:1/-1">
@@ -376,6 +376,14 @@
               <div class="field-hint">当前配置：${esc(cfg.config_path || '')}</div>
             </div>
             <div class="field" style="grid-column:1/-1">
+              <label class="field-label">导出文件夹</label>
+              <div class="form-row">
+                <input id="cfg-export-dir" class="input mono" value="${esc(cfg.export_dir || '')}" readonly>
+                <button class="btn" data-settings-action="open-export-dir">打开文件夹</button>
+              </div>
+              <div class="field-hint">每次导出写入该目录下的 &lt;工程 ID&gt;/；具体 pack 路径可在工程详情的导出记录查看。</div>
+            </div>
+            <div class="field" style="grid-column:1/-1">
               <label class="checkbox-row"><input type="checkbox" id="cfg-auto-start" ${cfg.auto_start_rpfm ? 'checked' : ''}> 导入/导出需要 RPFM 时自动启动服务</label>
             </div>
           </div>
@@ -389,7 +397,7 @@
   }
 
   V.settings = async (root) => {
-    AP.setHeader('设置', '设置', '配置游戏目录、RPFM 服务程序，并手动启停 RPFM 服务。');
+    AP.setHeader('设置', '设置', '配置游戏目录、RPFM 服务程序，查看导出目录，并手动启停 RPFM 服务。');
     root.innerHTML = '<div class="empty-state">加载设置…</div>';
     try {
       const [cfg, st] = await Promise.all([AP.get('/api/config'), AP.get('/api/rpfm/status')]);
@@ -417,6 +425,15 @@
               updateRpfmCard();
               if (AP.updateShell) AP.updateShell();
             } catch (_) {}
+          } catch (e) {
+            AP.toast(e.message, 'error');
+          }
+          return;
+        }
+        if (action === 'open-export-dir') {
+          try {
+            const result = await AP.post('/api/export-dir/open', {});
+            AP.toast('已打开导出目录：' + (result.path || ''), 'success', { ms: 5000 });
           } catch (e) {
             AP.toast(e.message, 'error');
           }

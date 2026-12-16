@@ -15,6 +15,7 @@ SNAPSHOT_DIR = DATA_DIR / "snapshots"
 CACHE_DIR = DATA_DIR / "cache"
 LOG_DIR = DATA_DIR / "logs"
 JOB_LOG_DIR = LOG_DIR / "jobs"
+EXPORT_DIR = DATA_DIR / "exports"
 PROJECT_DIR = WORKBENCH_DIR / "projects"
 CACHE_DB = CACHE_DIR / "cache.sqlite"
 CONFIG_PATH = WORKBENCH_DIR / "config.local.json"
@@ -46,7 +47,7 @@ DEFAULT_CONFIG = {
 
 
 def ensure_dirs() -> None:
-    for d in (DATA_DIR, SNAPSHOT_DIR, CACHE_DIR, LOG_DIR, JOB_LOG_DIR, PROJECT_DIR, META_DIR, DICTIONARY_DIR, WEB_DIR):
+    for d in (DATA_DIR, SNAPSHOT_DIR, CACHE_DIR, LOG_DIR, JOB_LOG_DIR, EXPORT_DIR, PROJECT_DIR, META_DIR, DICTIONARY_DIR, WEB_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
 
@@ -164,6 +165,7 @@ def public_config(cfg: dict | None = None) -> dict:
         "auto_start_rpfm": cfg["auto_start_rpfm"],
         "config_path": str(CONFIG_PATH),
         "workbench_dir": str(WORKBENCH_DIR),
+        "export_dir": str(EXPORT_DIR),
         "open_project_id": cfg.get("open_project_id", ""),
         "project_edit_layers": dict(cfg.get("project_edit_layers") or {}),
     }
