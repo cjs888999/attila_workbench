@@ -7,6 +7,7 @@
     overview: null,
     config: null,
     rpfm: null,
+    session: null,
     job: null,
     view: 'overview',
     tableName: null,

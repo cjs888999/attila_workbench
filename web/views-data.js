@@ -29,12 +29,18 @@
 
   V.overview = async (root) => {
     AP.setHeader('总览', '数据工作台', '只读查看游戏数据、来源、数据字典与关系。');
+    try {
+      await AP.refreshOverview();
+    } catch (_) { /* keep last known overview */ }
     const ov = S.overview;
     if (!ov || !ov.snapshot) {
       root.innerHTML = noSnapshotHtml();
       return;
     }
     const snap = ov.snapshot;
+    const effective = ov.effective && !ov.effective.error ? ov.effective : null;
+    const effectiveRows = effective ? effective.rows : snap.rows;
+    const effectiveLoc = effective ? effective.loc_keys : snap.loc_keys;
     const cov = ov.coverage || {};
     const layerInfo = ov.layers || {};
     const warns = snap.warnings || [];
@@ -44,8 +50,8 @@
     root.innerHTML = `
       <div class="grid-cards">
         <div class="card stat"><div class="stat-label">数据表</div><div class="stat-value">${AP.fmtCount(snap.tables)}</div><div class="stat-hint">其中 ${AP.fmtCount(ov.schema_missing || 0)} 张缺 schema</div></div>
-        <div class="card stat"><div class="stat-label">生效行</div><div class="stat-value">${AP.fmtCount(snap.rows)}</div><div class="stat-hint">后加载的层覆盖先加载的层</div></div>
-        <div class="card stat"><div class="stat-label">本地化 key</div><div class="stat-value">${AP.fmtCount(snap.loc_keys)}</div><div class="stat-hint">官方 + 启用 mod</div></div>
+        <div class="card stat"><div class="stat-label">生效行</div><div class="stat-value">${AP.fmtCount(effectiveRows)}</div><div class="stat-hint">${effective ? '快照 + 当前打开工程' : '后加载的层覆盖先加载的层'}</div></div>
+        <div class="card stat"><div class="stat-label">本地化 key</div><div class="stat-value">${AP.fmtCount(effectiveLoc)}</div><div class="stat-hint">${effective ? '快照 + 当前打开工程' : '官方 + 启用 mod'}</div></div>
         <div class="card stat"><div class="stat-label">加载层</div><div class="stat-value">${AP.fmtCount(snap.layers)}</div><div class="stat-hint">官方数据 ${layerInfo.official || 0} · mod 数据 ${layerInfo.mod || 0} · 纯资源 ${layerInfo.resource_only || 0}</div></div>
         <div class="card stat"><div class="stat-label">快照文件</div><div class="stat-value">${esc(AP.fmtBytes(snap.size_bytes))}</div><div class="stat-hint">${esc(snap.id || '')}</div></div>
       </div>
@@ -359,7 +365,7 @@
       html: `<div class="section-head" style="margin-bottom:8px"><div><div class="muted small">来源</div><div class="source-line">${AP.renderSource(row.source, { layer: true })}</div></div></div>
         <div class="card panel"><div class="kv-grid">${AP.kvHtml(row.data)}</div></div>
         <div style="margin-top:14px"><h3 class="panel-title">影响范围（引用此行的行）</h3><div id="row-impact">正在读取…</div></div>
-        <div style="margin-top:14px"><h3 class="panel-title">行历史（按加载顺序）</h3><div id="row-history">正在读取…</div></div>`,
+        <div style="margin-top:14px"><h3 class="panel-title">行历史（快照层 + 工程当前）</h3><div id="row-history">正在读取…</div></div>`,
     });
     try {
       const impact = await AP.get('/api/table/impact' + AP.query({ name: tableName, row_key: row.row_key, limit: 50 }));
@@ -374,15 +380,17 @@
       const box = modal.body.querySelector('#row-history');
       if (!box) return;
       const versions = data.versions || [];
-      if (!versions.length) {
+      const projectCurrent = data.project_current || null;
+      if (!versions.length && !projectCurrent) {
         box.innerHTML = '<div class="notice warn">没有找到这个行键的历史版本。</div>';
         return;
       }
+      const hasProjectCurrent = Boolean(projectCurrent);
       const html = versions.map((v, i) => {
         const prev = i > 0 ? versions[i - 1].data : null;
         const changes = i === 0 ? [] : changeSummary(prev, v.data);
         const isLast = i === versions.length - 1;
-        const effective = isLast && data.current;
+        const effective = isLast && data.current && !hasProjectCurrent;
         return `<div class="card relation-card" style="margin-bottom:8px">
           <div class="relation-head">
             <div class="source-line">${AP.packBadge(v.pack, v.kind)}<span class="file code">${esc(v.file || '')}</span>${v.is_datacore ? '<span class="tag datacore">datacore</span>' : ''}<span class="faint small">第 ${esc(v.layer_id)} 层</span></div>
@@ -392,7 +400,15 @@
           <details><summary class="small muted" style="cursor:pointer">查看完整字段</summary><pre class="code-block" style="margin-top:7px">${esc(JSON.stringify(v.data, null, 2))}</pre></details>
         </div>`;
       }).join('');
-      box.innerHTML = (data.current ? '' : '<div class="notice warn" style="margin-bottom:8px">当前生效数据中不存在这一行（可能被后面的 datacore 表整体替换）。</div>') + html;
+      const projectCard = projectCurrent ? `<div class="card relation-card" style="margin-bottom:8px">
+        <div class="relation-head">
+          <div class="source-line">${projectCurrent.source ? AP.renderSource(projectCurrent.source, { layer: true }) : '<span class="pack-badge pack-project">工程文件</span> <span class="faint small">工程修改</span>'}</div>
+          <div><span class="tag schema">工程当前</span></div>
+        </div>
+        <div class="small muted">${projectCurrent.present ? '工程叠加后的当前生效数据' : '工程内已删除这一行'}</div>
+        ${projectCurrent.present ? `<details><summary class="small muted" style="cursor:pointer">查看完整字段</summary><pre class="code-block" style="margin-top:7px">${esc(JSON.stringify(projectCurrent.data, null, 2))}</pre></details>` : ''}
+      </div>` : '';
+      box.innerHTML = (data.current ? '' : '<div class="notice warn" style="margin-bottom:8px">当前生效数据中不存在这一行（可能被后面的 datacore 表整体替换）。</div>') + projectCard + html;
     } catch (e) {
       const box = modal.body.querySelector('#row-history');
       if (box) box.innerHTML = `<div class="notice error">${esc(e.message)}</div>`;
@@ -445,11 +461,16 @@
     const sources = detail.sources || [];
     const files = detail.files || [];
     const errors = detail.errors || [];
+    const overlay = detail.project_overlay || null;
+    const overlayName = overlay
+      ? ((S.session && S.session.project && S.session.project.name) || overlay.project_id)
+      : '';
     body.innerHTML = `
       <div class="section-head">
         <div><h3 class="section-title">来源与文件</h3><div class="section-sub">逐层展示这张表由哪些包贡献，以及每个表文件的解析状态。</div></div>
         <button class="btn" data-nav="snapshots">查看全部图层</button>
       </div>
+      ${overlay ? `<div class="notice" style="margin-bottom:10px">当前工程叠加：${esc(overlayName)} · ${AP.fmtCount(overlay.rows)} 行改动 · 生效 ${AP.fmtCount(overlay.total_rows)} 行。</div>` : ''}
       ${errors.length ? `<div class="notice warn" style="margin-bottom:10px">${errors.length} 个表文件解析失败或被跳过。</div>` : ''}
       <div class="table-wrap" style="margin-bottom:14px"><table class="sys-table">
         <thead><tr><th>层</th><th>Pack</th><th>类别</th><th class="num">文件</th><th class="num">贡献行</th><th class="num">当前生效行</th><th class="num">datacore</th><th class="num">错误</th></tr></thead>
@@ -548,19 +569,31 @@
     try {
       const data = await AP.get('/api/loc/history?key=' + AP.enc(key));
       const versions = data.versions || [];
+      const projectCurrent = data.project_current || null;
+      const hasProjectCurrent = Boolean(projectCurrent);
+      const currentText = data.current && data.current.text != null ? data.current.text : '';
+      const projectCard = projectCurrent ? `<div class="card relation-card" style="margin-bottom:8px">
+        <div class="relation-head">
+          <div class="source-line">${projectCurrent.source ? AP.renderSource(projectCurrent.source, { layer: true }) : '<span class="pack-badge pack-project">工程文件</span> <span class="faint small">工程修改</span>'}</div>
+          <div><span class="tag schema">工程当前</span></div>
+        </div>
+        <div class="small muted">${projectCurrent.present ? '工程叠加后的当前生效文本' : '工程内已删除这个 key'}</div>
+        ${projectCurrent.present ? `<div style="white-space:pre-wrap;margin-top:6px">${esc(projectCurrent.text || '')}</div>` : ''}
+      </div>` : '';
       modal.body.innerHTML = `
         <div class="card panel" style="margin-bottom:12px">
           <div class="kv"><div class="kv-key">key</div><div class="kv-val mono">${esc(key)}</div></div>
-          <div class="kv"><div class="kv-key">生效文本</div><div class="kv-val" style="white-space:pre-wrap">${esc((versions[versions.length - 1] || {}).text || '')}</div></div>
+          <div class="kv"><div class="kv-key">生效文本</div><div class="kv-val" style="white-space:pre-wrap">${esc(currentText)}</div></div>
         </div>
         <div class="section-title" style="margin-bottom:8px">所有版本</div>
+        ${projectCard}
         ${versions.map((v, i) => `<div class="card relation-card" style="margin-bottom:8px">
           <div class="relation-head">
             <div class="source-line">${AP.packBadge(v.pack_name, v.pack_kind)}<span class="file code">${esc(v.file_path || '')}</span><span class="faint small">第 ${esc(v.layer_id)} 层</span></div>
-            ${i === versions.length - 1 ? '<span class="tag schema">当前生效</span>' : '<span class="tag">被覆盖</span>'}
+            ${i === versions.length - 1 && !hasProjectCurrent ? '<span class="tag schema">当前生效</span>' : '<span class="tag">被覆盖</span>'}
           </div>
           <div style="white-space:pre-wrap">${esc(v.text || '')}</div>
-        </div>`).join('') || '<div class="notice">没有历史版本。</div>'}`;
+        </div>`).join('') || (projectCurrent ? '' : '<div class="notice">没有历史版本。</div>')}`;
     } catch (e) {
       modal.body.innerHTML = `<div class="notice error">${esc(e.message)}</div>`;
     }

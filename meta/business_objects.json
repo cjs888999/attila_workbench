@@ -21,21 +21,22 @@
         {"id": "campaign_cap", "name_zh": "战役数量上限", "name_en": "Campaign cap", "binding": {"kind": "column", "column": "campaign_cap"}},
         {"id": "num_men", "name_zh": "人数", "name_en": "Number of men", "binding": {"kind": "column", "column": "num_men"}},
         {"id": "is_naval", "name_zh": "是否海军兵种", "name_en": "Is naval", "binding": {"kind": "column", "column": "is_naval"}},
-        {"id": "armour", "name_zh": "护甲", "name_en": "Armour", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "armour"}},
+        {"id": "armour", "name_zh": "护甲", "name_en": "Armour", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "armour"}, "link_object": "unit_armour_types"},
         {"id": "class", "name_zh": "兵种分类", "name_en": "Class", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "class"}},
         {"id": "category", "name_zh": "兵种类型", "name_en": "Category", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "category"}},
-        {"id": "shield", "name_zh": "盾牌", "name_en": "Shield", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "shield"}},
+        {"id": "shield", "name_zh": "盾牌", "name_en": "Shield", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "shield"}, "link_object": "unit_shield_types"},
         {"id": "morale", "name_zh": "士气", "name_en": "Morale", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "morale"}},
         {"id": "melee_attack", "name_zh": "近战攻击", "name_en": "Melee attack", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "melee_attack"}},
         {"id": "melee_defence", "name_zh": "近战防御", "name_en": "Melee defence", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "melee_defence"}},
         {"id": "charge_bonus", "name_zh": "冲锋加成", "name_en": "Charge bonus", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "charge_bonus"}},
-        {"id": "primary_melee_weapon", "name_zh": "主近战武器", "name_en": "Primary melee weapon", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "primary_melee_weapon"}},
-        {"id": "primary_missile_weapon", "name_zh": "主远程武器", "name_en": "Primary missile weapon", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "primary_missile_weapon"}},
+        {"id": "primary_melee_weapon", "name_zh": "主近战武器", "name_en": "Primary melee weapon", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "primary_melee_weapon"}, "link_object": "melee_weapons"},
+        {"id": "primary_missile_weapon", "name_zh": "主远程武器", "name_en": "Primary missile weapon", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "primary_missile_weapon"}, "link_object": "missile_weapons"},
+        {"id": "mount", "name_zh": "坐骑", "name_en": "Mount", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "mount"}, "link_object": "mounts"},
         {"id": "recruitment_cost_per_man", "name_zh": "人均招募费用", "name_en": "Recruitment cost per man", "binding": {"kind": "computed", "op": "divide", "args": [{"label": "招募费用", "binding": {"kind": "column", "column": "recruitment_cost"}}, {"label": "人数", "binding": {"kind": "column", "column": "num_men"}}], "round": 1}},
         {"id": "ability_count", "name_zh": "技能数量", "name_en": "Ability count", "binding": {"kind": "aggregate", "op": "count", "table": "land_units_to_unit_abilites_junctions", "match": {"column": "land_unit", "source": {"kind": "column", "column": "land_unit"}}, "display": {"kind": "column", "column": "ability"}, "limit": 50}}
       ],
       "sections": [
-        {"id": "abilities", "name_zh": "兵种技能", "name_en": "Unit abilities", "relation": "land_units_to_unit_abilites_junctions.land_unit->land_units.key", "table": "land_units_to_unit_abilites_junctions", "match": {"column": "land_unit", "source": {"kind": "column", "column": "land_unit"}}, "columns": ["ability"], "display": {"kind": "loc", "candidates": [{"template": "unit_abilities_tooltip_text_{ability}"}], "part": {"separator": "||", "index": 0}}},
+        {"id": "abilities", "name_zh": "兵种技能", "name_en": "Unit abilities", "relation": "land_units_to_unit_abilites_junctions.land_unit->land_units.key", "table": "land_units_to_unit_abilites_junctions", "match": {"column": "land_unit", "source": {"kind": "column", "column": "land_unit"}}, "columns": ["ability"], "display": {"kind": "loc", "candidates": [{"template": "unit_abilities_tooltip_text_{ability}"}], "part": {"separator": "||", "index": 0}}, "edit": {"add": {"target_object": "unit_abilities", "key_column": "ability", "fields": []}, "delete": true}},
         {"id": "variants", "name_zh": "兵种变体", "name_en": "Unit variants", "relation": "unit_variants.unit->land_units.key", "table": "unit_variants", "match": {"column": "unit", "source": {"kind": "column", "column": "land_unit"}}, "columns": ["faction", "unit_card", "variant"], "display": {"kind": "column", "column": "variant"}},
         {"id": "buildings_allowed", "name_zh": "招募建筑", "name_en": "Recruitment buildings", "relation": "building_units_allowed.unit->main_units.unit", "table": "building_units_allowed", "match": {"column": "unit", "source": {"kind": "column", "column": "unit"}}, "columns": ["building", "faction", "enabled"], "display": {"kind": "column", "column": "building"}},
         {"id": "military_groups", "name_zh": "军事组许可", "name_en": "Military group permissions", "relation": "units_to_groupings_military_permissions.unit->main_units.unit", "table": "units_to_groupings_military_permissions", "match": {"column": "unit", "source": {"kind": "column", "column": "unit"}}, "columns": ["military_group"], "display": {"kind": "column", "column": "military_group"}}
@@ -70,9 +71,9 @@
       ],
       "sections": [
         {"id": "culture_variants", "name_zh": "文化/派系变体", "name_en": "Culture variants", "relation": "building_culture_variants.building->building_levels.level_name", "table": "building_culture_variants", "match": {"column": "building", "source": {"kind": "column", "column": "level_name"}}, "columns": ["building", "culture", "subculture", "faction"], "display": {"kind": "loc", "candidates": [{"template": "building_culture_variants_name_{building}{culture}{subculture}{faction}"}, {"template": "building_culture_variants_name_{building}{culture}{subculture}"}]}},
-        {"id": "effects", "name_zh": "建筑效果", "name_en": "Building effects", "relation": "building_effects_junction.building->building_levels.level_name", "table": "building_effects_junction", "match": {"column": "building", "source": {"kind": "column", "column": "level_name"}}, "columns": ["effect", "value", "effect_scope"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}},
+        {"id": "effects", "name_zh": "建筑效果", "name_en": "Building effects", "relation": "building_effects_junction.building->building_levels.level_name", "table": "building_effects_junction", "match": {"column": "building", "source": {"kind": "column", "column": "level_name"}}, "columns": ["effect", "value", "effect_scope"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}, "edit": {"add": {"target_object": "effects", "key_column": "effect", "fields": [{"column": "effect_scope", "label": "效果范围"}, {"column": "value", "label": "数值"}, {"column": "value_damaged", "label": "受损数值"}, {"column": "value_ruined", "label": "被毁数值"}]}, "update": [{"column": "effect_scope", "label": "效果范围"}, {"column": "value", "label": "数值"}, {"column": "value_damaged", "label": "受损数值"}, {"column": "value_ruined", "label": "被毁数值"}], "delete": true}},
         {"id": "units_allowed", "name_zh": "可招募兵种", "name_en": "Units allowed", "relation": "building_units_allowed.building->building_levels.level_name", "table": "building_units_allowed", "match": {"column": "building", "source": {"kind": "column", "column": "level_name"}}, "columns": ["unit", "faction", "enabled", "XP"], "display": {"kind": "loc", "candidates": [{"template": "land_units_onscreen_name_{unit}"}]}},
-        {"id": "required_technology", "name_zh": "所需科技", "name_en": "Required technology", "relation": "building_level_required_technology_junctions.building_level_key->building_levels.level_name", "table": "building_level_required_technology_junctions", "match": {"column": "building_level_key", "source": {"kind": "column", "column": "level_name"}}, "columns": ["technology_key"], "display": {"kind": "loc", "candidates": [{"template": "technologies_onscreen_name_{technology_key}"}]}},
+        {"id": "required_technology", "name_zh": "所需科技", "name_en": "Required technology", "relation": "building_level_required_technology_junctions.building_level_key->building_levels.level_name", "table": "building_level_required_technology_junctions", "match": {"column": "building_level_key", "source": {"kind": "column", "column": "level_name"}}, "columns": ["technology_key"], "display": {"kind": "loc", "candidates": [{"template": "technologies_onscreen_name_{technology_key}"}]}, "edit": {"add": {"target_object": "technologies", "key_column": "technology_key", "fields": []}, "delete": true}},
         {"id": "upgrades_to", "name_zh": "可升级到", "name_en": "Upgrades to", "relation": "building_upgrades_junction.from->building_levels.level_name", "table": "building_upgrades_junction", "match": {"column": "from", "source": {"kind": "column", "column": "level_name"}}, "columns": ["from", "to"], "display": {"kind": "column", "column": "to"}},
         {"id": "upgrades_from", "name_zh": "由哪些等级升级而来", "name_en": "Upgrades from", "relation": "building_upgrades_junction.to->building_levels.level_name", "table": "building_upgrades_junction", "match": {"column": "to", "source": {"kind": "column", "column": "level_name"}}, "columns": ["from", "to"], "display": {"kind": "column", "column": "from"}}
       ],
@@ -323,6 +324,275 @@
       "sections": [
         {"id": "nodes", "name_zh": "科技节点", "name_en": "Technology nodes", "relation": "technology_nodes.technology_key->technologies.key", "table": "technology_nodes", "match": {"column": "technology_key", "source": {"kind": "column", "column": "key"}}, "columns": ["key", "tier", "technology_node_set", "research_points_required", "cost_per_round"], "display": {"kind": "column", "column": "key"}},
         {"id": "effects", "name_zh": "科技效果", "name_en": "Technology effects", "relation": "technology_effects_junction.technology->technologies.key", "table": "technology_effects_junction", "match": {"column": "technology", "source": {"kind": "column", "column": "key"}}, "columns": ["effect", "value", "effect_scope"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}}
+      ]
+    },
+    {
+      "id": "melee_weapons",
+      "name_zh": "近战武器",
+      "name_en": "Melee weapons",
+      "description": "以 melee_weapons 为主表；按 land_units.primary_melee_weapon 反查使用它的兵种。",
+      "primary_table": "melee_weapons",
+      "primary_key": "key",
+      "display_field": "key",
+      "fields": [
+        {"id": "armour_penetrating", "name_zh": "破甲", "name_en": "armour_penetrating", "binding": {"kind": "column", "column": "armour_penetrating"}},
+        {"id": "armour_piercing", "name_zh": "穿刺", "name_en": "armour_piercing", "binding": {"kind": "column", "column": "armour_piercing"}},
+        {"id": "bonus_v_cavalry", "name_zh": "对骑兵加成", "name_en": "bonus_v_cavalry", "binding": {"kind": "column", "column": "bonus_v_cavalry"}},
+        {"id": "bonus_v_elephants", "name_zh": "对象兵加成", "name_en": "bonus_v_elephants", "binding": {"kind": "column", "column": "bonus_v_elephants"}},
+        {"id": "bonus_v_infantry", "name_zh": "对步兵加成", "name_en": "bonus_v_infantry", "binding": {"kind": "column", "column": "bonus_v_infantry"}},
+        {"id": "key", "name_zh": "key", "name_en": "key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "damage", "name_zh": "伤害", "name_en": "damage", "binding": {"kind": "column", "column": "damage"}},
+        {"id": "ap_damage", "name_zh": "穿甲伤害", "name_en": "ap_damage", "binding": {"kind": "column", "column": "ap_damage"}},
+        {"id": "first_strike", "name_zh": "先攻", "name_en": "first_strike", "binding": {"kind": "column", "column": "first_strike"}},
+        {"id": "shield_piercing", "name_zh": "破盾", "name_en": "shield_piercing", "binding": {"kind": "column", "column": "shield_piercing"}},
+        {"id": "weapon_length", "name_zh": "武器长度", "name_en": "weapon_length", "binding": {"kind": "column", "column": "weapon_length"}},
+        {"id": "melee_weapon_type", "name_zh": "近战武器类型", "name_en": "melee_weapon_type", "binding": {"kind": "column", "column": "melee_weapon_type"}},
+        {"id": "audio_material", "name_zh": "音频材质", "name_en": "audio_material", "binding": {"kind": "column", "column": "audio_material"}},
+        {"id": "building_damage", "name_zh": "建筑伤害", "name_en": "building_damage", "binding": {"kind": "column", "column": "building_damage"}}
+      ],
+      "derived_sections": [
+        {"id": "units", "name_zh": "使用它的兵种", "name_en": "Units using this weapon", "resolver": "equipment_units", "column": "primary_melee_weapon", "target_object": "units", "columns": ["unit", "land_unit", "class", "category"]}
+      ]
+    },
+    {
+      "id": "missile_weapons",
+      "name_zh": "远程武器",
+      "name_en": "Missile weapons",
+      "description": "以 missile_weapons 为主表；显示默认弹道、可用弹药和使用的兵种。",
+      "primary_table": "missile_weapons",
+      "primary_key": "key",
+      "display_field": "key",
+      "fields": [
+        {"id": "key", "name_zh": "key", "name_en": "key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "precursor", "name_zh": "前驱武器", "name_en": "precursor", "binding": {"kind": "column", "column": "precursor"}},
+        {"id": "default_projectile", "name_zh": "默认弹药", "name_en": "default_projectile", "binding": {"kind": "column", "column": "default_projectile"}, "link_object": "projectiles"},
+        {"id": "can_fire_at_buildings", "name_zh": "可射击建筑", "name_en": "can_fire_at_buildings", "binding": {"kind": "column", "column": "can_fire_at_buildings"}}
+      ],
+      "derived_sections": [
+        {"id": "units", "name_zh": "使用它的兵种", "name_en": "Units using this weapon", "resolver": "equipment_units", "column": "primary_missile_weapon", "target_object": "units", "columns": ["unit", "land_unit", "class", "category"]}
+      ],
+      "sections": [
+        {"id": "default_projectile", "name_zh": "默认弹药", "name_en": "Default projectile", "relation": "missile_weapons.default_projectile->projectiles.key", "table": "projectiles", "match": {"column": "key", "source": {"kind": "column", "column": "default_projectile"}}, "columns": ["key", "category", "damage", "ap_damage"], "display": {"kind": "column", "column": "key"}},
+        {"id": "available_projectiles", "name_zh": "可用弹药", "name_en": "Available projectiles", "relation": "missile_weapons_to_projectiles.missile_weapon->missile_weapons.key", "table": "missile_weapons_to_projectiles", "match": {"column": "missile_weapon", "source": {"kind": "column", "column": "key"}}, "columns": ["projectile"], "display": {"kind": "column", "column": "projectile"}, "target_object": "projectiles", "target_key_column": "projectile"}
+      ]
+    },
+    {
+      "id": "projectiles",
+      "name_zh": "弹药 / 投射物",
+      "name_en": "Projectiles",
+      "description": "以 projectiles 为主表；包含陆战远程武器、海军武器和其他弹药引用。",
+      "primary_table": "projectiles",
+      "primary_key": "key",
+      "display_field": "key",
+      "fields": [
+        {"id": "key", "name_zh": "key", "name_en": "key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "category", "name_zh": "类别", "name_en": "category", "binding": {"kind": "column", "column": "category"}},
+        {"id": "shot_type", "name_zh": "射击类型", "name_en": "shot_type", "binding": {"kind": "column", "column": "shot_type"}},
+        {"id": "explosion_type", "name_zh": "爆炸类型", "name_en": "explosion_type", "binding": {"kind": "column", "column": "explosion_type"}},
+        {"id": "spin_type", "name_zh": "旋转类型", "name_en": "spin_type", "binding": {"kind": "column", "column": "spin_type"}},
+        {"id": "projectile_number", "name_zh": "弹丸数量", "name_en": "projectile_number", "binding": {"kind": "column", "column": "projectile_number"}},
+        {"id": "trajectory_sight", "name_zh": "弹道瞄准", "name_en": "trajectory_sight", "binding": {"kind": "column", "column": "trajectory_sight"}},
+        {"id": "effective_range", "name_zh": "有效射程", "name_en": "effective_range", "binding": {"kind": "column", "column": "effective_range"}},
+        {"id": "minimum_range", "name_zh": "最小射程", "name_en": "minimum_range", "binding": {"kind": "column", "column": "minimum_range"}},
+        {"id": "max_elevation", "name_zh": "最大仰角", "name_en": "max_elevation", "binding": {"kind": "column", "column": "max_elevation"}},
+        {"id": "muzzle_velocity", "name_zh": "初速", "name_en": "muzzle_velocity", "binding": {"kind": "column", "column": "muzzle_velocity"}},
+        {"id": "marksmanship_bonus", "name_zh": "射击技巧加成", "name_en": "marksmanship_bonus", "binding": {"kind": "column", "column": "marksmanship_bonus"}},
+        {"id": "spread", "name_zh": "散布", "name_en": "spread", "binding": {"kind": "column", "column": "spread"}},
+        {"id": "damage", "name_zh": "伤害", "name_en": "damage", "binding": {"kind": "column", "column": "damage"}},
+        {"id": "ap_damage", "name_zh": "穿甲伤害", "name_en": "ap_damage", "binding": {"kind": "column", "column": "ap_damage"}},
+        {"id": "penetration", "name_zh": "穿透", "name_en": "penetration", "binding": {"kind": "column", "column": "penetration"}},
+        {"id": "incendiary", "name_zh": "燃烧", "name_en": "incendiary", "binding": {"kind": "column", "column": "incendiary"}},
+        {"id": "can_bounce", "name_zh": "可反弹", "name_en": "can_bounce", "binding": {"kind": "column", "column": "can_bounce"}},
+        {"id": "high_air_resistance", "name_zh": "高空气阻", "name_en": "high_air_resistance", "binding": {"kind": "column", "column": "high_air_resistance"}},
+        {"id": "collision_radius", "name_zh": "碰撞半径", "name_en": "collision_radius", "binding": {"kind": "column", "column": "collision_radius"}},
+        {"id": "base_reload_time", "name_zh": "基础装填时间", "name_en": "base_reload_time", "binding": {"kind": "column", "column": "base_reload_time"}},
+        {"id": "below_waterline_damage_modifer", "name_zh": "水线下伤害修正", "name_en": "below_waterline_damage_modifer", "binding": {"kind": "column", "column": "below_waterline_damage_modifer"}},
+        {"id": "calibration_distance", "name_zh": "校准距离", "name_en": "calibration_distance", "binding": {"kind": "column", "column": "calibration_distance"}},
+        {"id": "calibration_area", "name_zh": "校准区域", "name_en": "calibration_area", "binding": {"kind": "column", "column": "calibration_area"}},
+        {"id": "bonus_v_infantry", "name_zh": "对步兵加成", "name_en": "bonus_v_infantry", "binding": {"kind": "column", "column": "bonus_v_infantry"}},
+        {"id": "bonus_v_cavalry", "name_zh": "对骑兵加成", "name_en": "bonus_v_cavalry", "binding": {"kind": "column", "column": "bonus_v_cavalry"}},
+        {"id": "bonus_v_elephant", "name_zh": "bonus_v_elephant", "name_en": "bonus_v_elephant", "binding": {"kind": "column", "column": "bonus_v_elephant"}},
+        {"id": "projectile_display", "name_zh": "弹药显示", "name_en": "projectile_display", "binding": {"kind": "column", "column": "projectile_display"}},
+        {"id": "overhead_stat_effect", "name_zh": "头顶状态效果", "name_en": "overhead_stat_effect", "binding": {"kind": "column", "column": "overhead_stat_effect"}},
+        {"id": "projectile_audio", "name_zh": "弹药音效", "name_en": "projectile_audio", "binding": {"kind": "column", "column": "projectile_audio"}},
+        {"id": "shockwave_radius", "name_zh": "冲击波半径", "name_en": "shockwave_radius", "binding": {"kind": "column", "column": "shockwave_radius"}},
+        {"id": "can_damage_buildings", "name_zh": "可破坏建筑", "name_en": "can_damage_buildings", "binding": {"kind": "column", "column": "can_damage_buildings"}},
+        {"id": "contact_stat_effect", "name_zh": "接触状态效果", "name_en": "contact_stat_effect", "binding": {"kind": "column", "column": "contact_stat_effect"}},
+        {"id": "is_grapple", "name_zh": "是否钩爪", "name_en": "is_grapple", "binding": {"kind": "column", "column": "is_grapple"}},
+        {"id": "burst_size", "name_zh": "连发数量", "name_en": "burst_size", "binding": {"kind": "column", "column": "burst_size"}},
+        {"id": "burst_shot_delay", "name_zh": "连发间隔", "name_en": "burst_shot_delay", "binding": {"kind": "column", "column": "burst_shot_delay"}},
+        {"id": "explosion_spread", "name_zh": "爆炸散布", "name_en": "explosion_spread", "binding": {"kind": "column", "column": "explosion_spread"}},
+        {"id": "fire_damage", "name_zh": "火焰伤害", "name_en": "fire_damage", "binding": {"kind": "column", "column": "fire_damage"}}
+      ],
+      "derived_sections": [
+        {"id": "missile_weapons", "name_zh": "陆战远程武器", "name_en": "Missile weapons", "resolver": "projectile_missile_weapons", "target_object": "missile_weapons", "columns": ["default_projectile", "precursor"]},
+        {"id": "naval_weapons", "name_zh": "海军武器", "name_en": "Naval weapons", "resolver": "projectile_naval_weapons", "target_object": "naval_weapons", "columns": ["type"]}
+      ],
+      "sections": [
+        {"id": "special_abilities", "name_zh": "特殊技能引用", "name_en": "Special abilities", "relation": "unit_special_abilities.activated_projectile->projectiles.key", "table": "unit_special_abilities", "match": {"column": "activated_projectile", "source": {"kind": "column", "column": "key"}}, "columns": ["key", "activated_projectile"], "display": {"kind": "loc", "candidates": [{"template": "unit_abilities_tooltip_text_{key}"}], "part": {"separator": "||", "index": 0}}}
+      ]
+    },
+    {
+      "id": "unit_armour_types",
+      "name_zh": "盔甲类型",
+      "name_en": "Armour types",
+      "description": "以 unit_armour_types 为主表；按 land_units.armour 反查使用它的兵种。",
+      "primary_table": "unit_armour_types",
+      "primary_key": "key",
+      "display_field": "key",
+      "fields": [
+        {"id": "armour_value", "name_zh": "盔甲值", "name_en": "armour_value", "binding": {"kind": "column", "column": "armour_value"}},
+        {"id": "bonus_v_missiles", "name_zh": "对投射物加成", "name_en": "bonus_v_missiles", "binding": {"kind": "column", "column": "bonus_v_missiles"}},
+        {"id": "key", "name_zh": "key", "name_en": "key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "weak_v_missiles", "name_zh": "对投射物弱点", "name_en": "weak_v_missiles", "binding": {"kind": "column", "column": "weak_v_missiles"}},
+        {"id": "audio_material", "name_zh": "音频材质", "name_en": "audio_material", "binding": {"kind": "column", "column": "audio_material"}}
+      ],
+      "derived_sections": [
+        {"id": "units", "name_zh": "使用它的兵种", "name_en": "Units using this armour", "resolver": "equipment_units", "column": "armour", "target_object": "units", "columns": ["unit", "land_unit", "class", "category"]}
+      ]
+    },
+    {
+      "id": "unit_shield_types",
+      "name_zh": "盾牌类型",
+      "name_en": "Shield types",
+      "description": "以 unit_shield_types 为主表；按 land_units.shield 反查使用它的兵种。",
+      "primary_table": "unit_shield_types",
+      "primary_key": "key",
+      "display_field": "key",
+      "fields": [
+        {"id": "key", "name_zh": "key", "name_en": "key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "shield_defence_value", "name_zh": "盾牌防御值", "name_en": "shield_defence_value", "binding": {"kind": "column", "column": "shield_defence_value"}},
+        {"id": "shield_armour_value", "name_zh": "盾牌护甲值", "name_en": "shield_armour_value", "binding": {"kind": "column", "column": "shield_armour_value"}},
+        {"id": "audio_material", "name_zh": "音频材质", "name_en": "audio_material", "binding": {"kind": "column", "column": "audio_material"}},
+        {"id": "missile_block_chance", "name_zh": "远程格挡率", "name_en": "missile_block_chance", "binding": {"kind": "column", "column": "missile_block_chance"}}
+      ],
+      "derived_sections": [
+        {"id": "units", "name_zh": "使用它的兵种", "name_en": "Units using this shield", "resolver": "equipment_units", "column": "shield", "target_object": "units", "columns": ["unit", "land_unit", "class", "category"]}
+      ]
+    },
+    {
+      "id": "mounts",
+      "name_zh": "坐骑",
+      "name_en": "Mounts",
+      "description": "以 mounts 为主表；包含坐骑变体和按 land_units.mount 反查的兵种。",
+      "primary_table": "mounts",
+      "primary_key": "key",
+      "display_field": "key",
+      "fields": [
+        {"id": "key", "name_zh": "key", "name_en": "key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "animation", "name_zh": "动画", "name_en": "animation", "binding": {"kind": "column", "column": "animation"}},
+        {"id": "entity", "name_zh": "实体", "name_en": "entity", "binding": {"kind": "column", "column": "entity"}},
+        {"id": "mount_armour", "name_zh": "坐骑护甲", "name_en": "mount_armour", "binding": {"kind": "column", "column": "mount_armour"}},
+        {"id": "variant", "name_zh": "变体", "name_en": "variant", "binding": {"kind": "column", "column": "variant"}},
+        {"id": "audio_armour_type", "name_zh": "音频护甲类型", "name_en": "audio_armour_type", "binding": {"kind": "column", "column": "audio_armour_type"}}
+      ],
+      "sections": [
+        {"id": "variants", "name_zh": "坐骑变体", "name_en": "Mount variants", "relation": "mount_variants.mount_key->mounts.key", "table": "mount_variants", "match": {"column": "mount_key", "source": {"kind": "column", "column": "key"}}, "columns": ["display_key", "weight"], "display": {"kind": "column", "column": "display_key"}}
+      ],
+      "derived_sections": [
+        {"id": "units", "name_zh": "使用它的兵种", "name_en": "Units using this mount", "resolver": "equipment_units", "column": "mount", "target_object": "units", "columns": ["unit", "land_unit", "class", "category"]}
+      ]
+    },
+    {
+      "id": "naval_weapons",
+      "name_zh": "海军武器",
+      "name_en": "Naval weapons",
+      "description": "以 naval_weapons 为主表；按 naval_units 的海军武器字段反查海军单位。",
+      "primary_table": "naval_weapons",
+      "primary_key": "key",
+      "display_field": "key",
+      "fields": [
+        {"id": "autonomous_engine", "name_zh": "自主引擎", "name_en": "autonomous_engine", "binding": {"kind": "column", "column": "autonomous_engine"}},
+        {"id": "key", "name_zh": "key", "name_en": "key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "models_entity_weaponry", "name_zh": "武器模型", "name_en": "models_entity_weaponry", "binding": {"kind": "column", "column": "models_entity_weaponry"}, "link_object": "models_entity_weapons"},
+        {"id": "type", "name_zh": "类型", "name_en": "type", "binding": {"kind": "column", "column": "type"}},
+        {"id": "projectile", "name_zh": "弹药", "name_en": "projectile", "binding": {"kind": "column", "column": "projectile"}, "link_object": "projectiles"},
+        {"id": "is_primary_unit_attack", "name_zh": "是否主要攻击", "name_en": "is_primary_unit_attack", "binding": {"kind": "column", "column": "is_primary_unit_attack"}}
+      ],
+      "sections": [
+        {"id": "projectile", "name_zh": "弹药", "name_en": "Projectile", "relation": "naval_weapons.projectile->projectiles.key", "table": "projectiles", "match": {"column": "key", "source": {"kind": "column", "column": "projectile"}}, "columns": ["key", "category", "damage", "ap_damage"], "display": {"kind": "column", "column": "key"}},
+        {"id": "naval_units_primary", "name_zh": "使用它的海军单位（主武器）", "name_en": "Naval units (primary)", "relation": "naval_units.primary_naval_weapon->naval_weapons.key", "table": "naval_units", "match": {"column": "primary_naval_weapon", "source": {"kind": "column", "column": "key"}}, "columns": ["key", "ship", "class"], "display": {"kind": "loc", "candidates": [{"template": "naval_units_onscreen_name_{key}"}]}},
+        {"id": "naval_units_secondary", "name_zh": "使用它的海军单位（副武器）", "name_en": "Naval units (secondary)", "relation": "naval_units.secondary_naval_weapon->naval_weapons.key", "table": "naval_units", "match": {"column": "secondary_naval_weapon", "source": {"kind": "column", "column": "key"}}, "columns": ["key", "ship", "class"], "display": {"kind": "loc", "candidates": [{"template": "naval_units_onscreen_name_{key}"}]}}
+      ]
+    },
+    {
+      "id": "naval_units",
+      "name_zh": "海军单位",
+      "name_en": "Naval units",
+      "description": "以 naval_units 为主表；连接海军武器和弹药引用。",
+      "primary_table": "naval_units",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc", "candidates": [{"template": "naval_units_onscreen_name_{key}"}]}},
+        {"id": "campaign_action_points", "name_zh": "战役行动点", "name_en": "campaign_action_points", "binding": {"kind": "column", "column": "campaign_action_points"}},
+        {"id": "category", "name_zh": "类别", "name_en": "category", "binding": {"kind": "column", "column": "category"}},
+        {"id": "class", "name_zh": "分类", "name_en": "class", "binding": {"kind": "column", "column": "class"}},
+        {"id": "historical_description_text", "name_zh": "历史描述", "name_en": "historical_description_text", "binding": {"kind": "column", "column": "historical_description_text"}},
+        {"id": "key", "name_zh": "key", "name_en": "key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "ship", "name_zh": "舰船", "name_en": "ship", "binding": {"kind": "column", "column": "ship"}},
+        {"id": "short_description_text", "name_zh": "短描述", "name_en": "short_description_text", "binding": {"kind": "column", "column": "short_description_text"}},
+        {"id": "strengths_weaknesses_text", "name_zh": "优劣势描述", "name_en": "strengths_weaknesses_text", "binding": {"kind": "column", "column": "strengths_weaknesses_text"}},
+        {"id": "supports_first_person", "name_zh": "支持第一人称", "name_en": "supports_first_person", "binding": {"kind": "column", "column": "supports_first_person"}},
+        {"id": "unit_type_icon", "name_zh": "单位图标", "name_en": "unit_type_icon", "binding": {"kind": "column", "column": "unit_type_icon"}},
+        {"id": "primary_naval_weapon", "name_zh": "primary_naval_weapon", "name_en": "primary_naval_weapon", "binding": {"kind": "column", "column": "primary_naval_weapon"}, "link_object": "naval_weapons"},
+        {"id": "secondary_naval_weapon", "name_zh": "secondary_naval_weapon", "name_en": "secondary_naval_weapon", "binding": {"kind": "column", "column": "secondary_naval_weapon"}, "link_object": "naval_weapons"},
+        {"id": "rank_depth", "name_zh": "队列深度", "name_en": "rank_depth", "binding": {"kind": "column", "column": "rank_depth"}},
+        {"id": "attribute_groups", "name_zh": "属性组", "name_en": "attribute_groups", "binding": {"kind": "column", "column": "attribute_groups"}},
+        {"id": "can_board", "name_zh": "可接舷", "name_en": "can_board", "binding": {"kind": "column", "column": "can_board"}},
+        {"id": "is_composite", "name_zh": "是否复合", "name_en": "is_composite", "binding": {"kind": "column", "column": "is_composite"}},
+        {"id": "ignition_threshold", "name_zh": "点燃阈值", "name_en": "ignition_threshold", "binding": {"kind": "column", "column": "ignition_threshold"}},
+        {"id": "can_ram", "name_zh": "可撞击", "name_en": "can_ram", "binding": {"kind": "column", "column": "can_ram"}},
+        {"id": "weight", "name_zh": "权重", "name_en": "weight", "binding": {"kind": "column", "column": "weight"}}
+      ],
+      "sections": [
+        {"id": "primary_weapon", "name_zh": "主海军武器", "name_en": "Primary naval weapon", "relation": "naval_units.primary_naval_weapon->naval_weapons.key", "table": "naval_weapons", "match": {"column": "key", "source": {"kind": "column", "column": "primary_naval_weapon"}}, "columns": ["key", "type", "projectile"], "display": {"kind": "column", "column": "key"}},
+        {"id": "secondary_weapon", "name_zh": "副海军武器", "name_en": "Secondary naval weapon", "relation": "naval_units.secondary_naval_weapon->naval_weapons.key", "table": "naval_weapons", "match": {"column": "key", "source": {"kind": "column", "column": "secondary_naval_weapon"}}, "columns": ["key", "type", "projectile"], "display": {"kind": "column", "column": "key"}}
+      ]
+    },
+    {
+      "id": "warscape_equipment_items",
+      "name_zh": "装备外观项",
+      "name_en": "Equipment items",
+      "description": "以 warscape_equipment_items 为主表。",
+      "primary_table": "warscape_equipment_items",
+      "primary_key": "equipment_key",
+      "display_field": "equipment_key",
+      "fields": [
+        {"id": "equipment_item", "name_zh": "装备项", "name_en": "equipment_item", "binding": {"kind": "column", "column": "equipment_item"}},
+        {"id": "equipment_key", "name_zh": "装备外观 key", "name_en": "equipment_key", "binding": {"kind": "column", "column": "equipment_key"}}
+      ]
+    },
+    {
+      "id": "warscape_equipment_themes",
+      "name_zh": "装备外观主题",
+      "name_en": "Equipment themes",
+      "description": "以 warscape_equipment_themes 为主表。",
+      "primary_table": "warscape_equipment_themes",
+      "primary_key": "theme",
+      "display_field": "theme",
+      "fields": [
+        {"id": "theme", "name_zh": "主题", "name_en": "theme", "binding": {"kind": "column", "column": "theme"}},
+        {"id": "primary_weapon", "name_zh": "主武器", "name_en": "primary_weapon", "binding": {"kind": "column", "column": "primary_weapon"}},
+        {"id": "secondary_weapon", "name_zh": "副武器", "name_en": "secondary_weapon", "binding": {"kind": "column", "column": "secondary_weapon"}},
+        {"id": "defensive", "name_zh": "防御", "name_en": "defensive", "binding": {"kind": "column", "column": "defensive"}},
+        {"id": "ambient", "name_zh": "环境", "name_en": "ambient", "binding": {"kind": "column", "column": "ambient"}},
+        {"id": "personal", "name_zh": "个人", "name_en": "personal", "binding": {"kind": "column", "column": "personal"}},
+        {"id": "banners", "name_zh": "旗帜", "name_en": "banners", "binding": {"kind": "column", "column": "banners"}}
+      ]
+    },
+    {
+      "id": "models_entity_weapons",
+      "name_zh": "武器模型",
+      "name_en": "Weapon models",
+      "description": "以 models_entity_weapons 为主表。",
+      "primary_table": "models_entity_weapons",
+      "primary_key": "key",
+      "display_field": "key",
+      "fields": [
+        {"id": "key", "name_zh": "key", "name_en": "key", "binding": {"kind": "column", "column": "key"}},
+        {"id": "logic_file", "name_zh": "逻辑文件", "name_en": "logic_file", "binding": {"kind": "column", "column": "logic_file"}},
+        {"id": "model_file", "name_zh": "模型文件", "name_en": "model_file", "binding": {"kind": "column", "column": "model_file"}}
       ]
     }
   ]

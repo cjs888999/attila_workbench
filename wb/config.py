@@ -23,7 +23,7 @@ OFFICIAL_PACKS_PATH = META_DIR / "official_packs.json"
 DICTIONARY_DIR = META_DIR / "dictionary"
 RELATIONS_PATH = META_DIR / "relations.json"
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 
 _DEFAULT_GAME_ROOT = os.environ.get(
     "ATTILA_ROOT",
@@ -40,6 +40,8 @@ DEFAULT_CONFIG = {
     "rpfm_port": 45127,
     "auto_start_rpfm": True,
     "mod_load_list": [],
+    "open_project_id": "",
+    "project_edit_layers": {},
 }
 
 
@@ -57,6 +59,17 @@ def load_config() -> dict:
     if not isinstance(cfg.get("mod_load_list"), list):
         cfg["mod_load_list"] = []
     cfg["mod_load_list"] = [str(item) for item in cfg["mod_load_list"] if str(item)]
+    cfg["open_project_id"] = str(cfg.get("open_project_id") or "")
+    layers = cfg.get("project_edit_layers")
+    if not isinstance(layers, dict):
+        layers = {}
+    clean_layers = {}
+    for project_id, layer_id in layers.items():
+        try:
+            clean_layers[str(project_id)] = int(layer_id)
+        except (TypeError, ValueError):
+            continue
+    cfg["project_edit_layers"] = clean_layers
     return cfg
 
 
@@ -113,6 +126,10 @@ def validate_config(cfg: dict) -> list[str]:
         errors.append("auto_start_rpfm 必须是布尔值")
     if not isinstance(cfg.get("mod_load_list"), list):
         errors.append("mod_load_list 必须是路径数组")
+    if not isinstance(cfg.get("open_project_id", ""), str):
+        errors.append("open_project_id 必须是字符串")
+    if not isinstance(cfg.get("project_edit_layers", {}), dict):
+        errors.append("project_edit_layers 必须是对象")
     return errors
 
 
@@ -123,6 +140,14 @@ def save_config(patch: dict) -> dict:
             cfg[key] = patch[key]
     cfg["rpfm_port"] = int(cfg.get("rpfm_port", 45127))
     cfg["auto_start_rpfm"] = bool(cfg.get("auto_start_rpfm", True))
+    cfg["open_project_id"] = str(cfg.get("open_project_id") or "")
+    clean_layers = {}
+    for project_id, layer_id in (cfg.get("project_edit_layers") or {}).items():
+        try:
+            clean_layers[str(project_id)] = int(layer_id)
+        except (TypeError, ValueError):
+            continue
+    cfg["project_edit_layers"] = clean_layers
     errors = validate_config(cfg)
     if errors:
         raise ValueError("；".join(errors))
@@ -139,4 +164,27 @@ def public_config(cfg: dict | None = None) -> dict:
         "auto_start_rpfm": cfg["auto_start_rpfm"],
         "config_path": str(CONFIG_PATH),
         "workbench_dir": str(WORKBENCH_DIR),
+        "open_project_id": cfg.get("open_project_id", ""),
+        "project_edit_layers": dict(cfg.get("project_edit_layers") or {}),
     }
+
+
+def save_open_project(project_id: str | None) -> str:
+    """Persist the single open project id in the local workspace config."""
+    cfg = load_config()
+    cfg["open_project_id"] = str(project_id or "")
+    atomic_write_json(CONFIG_PATH, cfg)
+    return cfg["open_project_id"]
+
+
+def save_project_edit_layer(project_id: str, layer_id: int | None) -> dict:
+    """Persist the current edit layer per project (only the open project is used)."""
+    cfg = load_config()
+    layers = dict(cfg.get("project_edit_layers") or {})
+    if layer_id is None:
+        layers.pop(str(project_id), None)
+    else:
+        layers[str(project_id)] = int(layer_id)
+    cfg["project_edit_layers"] = layers
+    atomic_write_json(CONFIG_PATH, cfg)
+    return layers

@@ -105,6 +105,7 @@ class BusinessResolver:
         self._subcultures_cache = None
         self._faction_avail_cache = {}
         self._object_table_cache = None
+        self._column_def_cache = {}
 
     # ---------- 基础读取 ----------
 
@@ -297,6 +298,58 @@ class BusinessResolver:
             if obj.get("id") == object_id:
                 return obj
         return None
+
+    def _table_columns(self, table: str) -> dict:
+        if table in self._column_def_cache:
+            return self._column_def_cache[table]
+        row = self.conn.execute(
+            "SELECT definition_json FROM tables WHERE name=?", (table,)
+        ).fetchone()
+        columns = {}
+        if row and row["definition_json"]:
+            try:
+                definition = json.loads(row["definition_json"])
+                for col in definition.get("columns") or []:
+                    if col.get("name"):
+                        columns[col["name"]] = col
+            except Exception:
+                columns = {}
+        self._column_def_cache[table] = columns
+        return columns
+
+    def _input_spec(self, table: str, column: str) -> dict:
+        col = self._table_columns(table).get(column)
+        if not col:
+            return {"kind": "text", "field_type": "", "optional": True, "is_key": False}
+        ftype = str(col.get("field_type") or "")
+        base = {
+            "field_type": ftype,
+            "optional": bool(ftype.startswith("Optional")),
+            "is_key": bool(col.get("is_key")),
+        }
+        if "Boolean" in ftype:
+            return {"kind": "boolean", **base}
+        ref = col.get("is_reference")
+        if isinstance(ref, list) and len(ref) >= 2:
+            target_table, target_column = str(ref[0]), str(ref[1])
+            target_obj = None
+            for obj in self.objects:
+                if obj.get("primary_table") == target_table and obj.get("primary_key") == target_column:
+                    target_obj = obj
+                    break
+            spec = {
+                "kind": "reference", "table": target_table, "column": target_column,
+                **base,
+            }
+            if target_obj:
+                spec["object_type"] = target_obj.get("id")
+                spec["object_name_zh"] = target_obj.get("name_zh") or target_obj.get("id")
+            return spec
+        if re.search(r"(^|Optional)(I8|I16|I32|I64|U8|U16|U32|U64)$", ftype):
+            return {"kind": "number", "integer": True, **base}
+        if ftype in ("F32", "F64") or ftype.endswith("F32") or ftype.endswith("F64"):
+            return {"kind": "number", "integer": False, **base}
+        return {"kind": "text", **base}
 
     def _object_by_table(self) -> dict:
         if self._object_table_cache is None:
@@ -559,6 +612,53 @@ class BusinessResolver:
             "target_object": "building_chains",
         }], f"当前建筑所属链：{chain_key}。"
 
+    def _target_item(self, object_id: str, row: dict) -> dict:
+        obj = self._object_by_id(object_id)
+        display = self._display_for(obj, row) if obj else row["row_key"]
+        return {
+            "key": row["row_key"], "display": display,
+            "data": row["data"], "source": row["source"],
+            "target_object": object_id, "target_key": row["row_key"],
+        }
+
+    def _equipment_unit_items(self, column: str, equipment_key: str) -> tuple[list[dict], str]:
+        land_keys = {
+            row["row_key"] for row in self._rows("land_units")
+            if (row["data"] or {}).get(column) == equipment_key
+        }
+        items = []
+        if land_keys:
+            for row in self._rows("main_units"):
+                if (row["data"] or {}).get("land_unit") in land_keys:
+                    items.append(self._target_item("units", row))
+        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
+        return items, f"按 land_units.{column} → main_units.land_unit 推导；同一 land_unit 可能对应多个兵种。"
+
+    def _projectile_missile_weapon_items(self, projectile_key: str) -> tuple[list[dict], str]:
+        keys = {
+            row["row_key"] for row in self._rows("missile_weapons")
+            if (row["data"] or {}).get("default_projectile") == projectile_key
+        }
+        for row in self._rows("missile_weapons_to_projectiles"):
+            data = row["data"] or {}
+            if data.get("projectile") == projectile_key and data.get("missile_weapon"):
+                keys.add(data.get("missile_weapon"))
+        items = [
+            self._target_item("missile_weapons", row)
+            for row in self._rows("missile_weapons") if row["row_key"] in keys
+        ]
+        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
+        return items, "包含默认弹药与 missile_weapons_to_projectiles 的陆战远程武器引用。"
+
+    def _projectile_naval_weapon_items(self, projectile_key: str) -> tuple[list[dict], str]:
+        items = [
+            self._target_item("naval_weapons", row)
+            for row in self._rows("naval_weapons")
+            if (row["data"] or {}).get("projectile") == projectile_key
+        ]
+        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
+        return items, "按 naval_weapons.projectile 反查海军武器。"
+
     def _derived_sections(self, obj: dict, row: dict, campaign: str) -> list[dict]:
         out = []
         for spec in obj.get("derived_sections") or []:
@@ -585,6 +685,14 @@ class BusinessResolver:
                 elif resolver == "building_chain_factions":
                     chain_key = (row["data"] or {}).get("chain") or ""
                     items, note = self._chain_available_faction_items(chain_key, campaign)
+                elif resolver == "equipment_units":
+                    column = spec.get("column") or ""
+                    equipment_key = (row["data"] or {}).get("key") or row["row_key"]
+                    items, note = self._equipment_unit_items(column, equipment_key)
+                elif resolver == "projectile_missile_weapons":
+                    items, note = self._projectile_missile_weapon_items(row["row_key"])
+                elif resolver == "projectile_naval_weapons":
+                    items, note = self._projectile_naval_weapon_items(row["row_key"])
                 else:
                     raise ValueError("未知派生关系：%s" % resolver)
                 sec["items"] = items
@@ -1114,6 +1222,53 @@ class BusinessResolver:
             "items": items,
         }
 
+    def _section_edit_spec(self, section: dict) -> dict | None:
+        edit = section.get("edit")
+        if not isinstance(edit, dict):
+            return None
+        table = section.get("table", "")
+
+        def field_specs(entries):
+            out = []
+            for entry in entries or []:
+                if isinstance(entry, str):
+                    column, override = entry, {}
+                elif isinstance(entry, dict):
+                    column = entry.get("column") or entry.get("name")
+                    override = entry
+                else:
+                    continue
+                if not column:
+                    continue
+                input_spec = self._input_spec(table, column)
+                if isinstance(override.get("input"), dict):
+                    input_spec.update(override["input"])
+                out.append({
+                    "column": column,
+                    "label": override.get("label") or column,
+                    "input": input_spec,
+                    "required": bool(override.get("required")),
+                })
+            return out
+
+        result = {}
+        add = edit.get("add")
+        if isinstance(add, dict):
+            target_id = str(add.get("target_object") or "")
+            target_obj = self._object_by_id(target_id) if target_id else None
+            result["add"] = {
+                "target_object": target_id,
+                "target_name_zh": target_obj.get("name_zh") if target_obj else "",
+                "target_primary_key": target_obj.get("primary_key") if target_obj else "",
+                "key_column": add.get("key_column") or "",
+                "fields": field_specs(add.get("fields") or []),
+                "auto_key": add.get("auto_key") or {},
+            }
+        if edit.get("update"):
+            result["update"] = field_specs(edit.get("update") or [])
+        result["delete"] = bool(edit.get("delete"))
+        return result if result else None
+
     def _sections(self, obj: dict, row: dict) -> list[dict]:
         out = []
         for section in obj.get("sections") or []:
@@ -1123,6 +1278,9 @@ class BusinessResolver:
                 "columns": section.get("columns") or [], "items": [], "total": 0, "truncated": False,
                 "relation": section.get("relation", ""), "error": None,
             }
+            edit_spec = self._section_edit_spec(section)
+            if edit_spec:
+                sec["edit"] = edit_spec
             try:
                 rel = self._relations_map().get(section.get("relation"))
                 if rel and (rel.get("from_table") != section.get("table") or rel.get("from_column") != (section.get("match") or {}).get("column")):
@@ -1151,7 +1309,12 @@ class BusinessResolver:
                     sec["total"] = count_row[0] if count_row else 0
                 sec_limit = min(int(section.get("limit", 200) or 200), 1000)
                 display_binding = section.get("display")
-                target_obj = self._object_by_table().get(section.get("table"))
+                explicit_target = section.get("target_object")
+                target_obj = (
+                    self._object_by_id(explicit_target) if explicit_target
+                    else self._object_by_table().get(section.get("table"))
+                )
+                target_key_column = section.get("target_key_column") or ""
                 for child in self._rows(section.get("table"), match.get("column"), match_value, sec_limit):
                     display = child["row_key"]
                     if isinstance(display_binding, dict):
@@ -1166,6 +1329,9 @@ class BusinessResolver:
                         "key": child["row_key"], "display": display,
                         "data": child["data"], "source": child["source"],
                         "target_object": target_obj.get("id") if target_obj else "",
+                        "target_key": (
+                            child["data"].get(target_key_column) if target_key_column else child["row_key"]
+                        ),
                     })
                 sec["truncated"] = sec["total"] > len(sec["items"])
             except Exception as e:
@@ -1204,6 +1370,7 @@ class BusinessResolver:
                 "total": result.get("total"),
                 "truncated": bool(result.get("truncated")),
                 "edit": self._edit_spec(obj, key, field, result),
+                "link_object": field.get("link_object") or "",
                 "error": result.get("error"),
             })
         display = next((f.get("value") for f in fields if f.get("id") == obj.get("display_field")), None)
@@ -1230,7 +1397,11 @@ class BusinessResolver:
             table = obj.get("primary_table", "")
             column = binding.get("column")
             keys = self._table_keys(table)
-            spec = {"kind": "db", "table": table, "row_key": key, "column": column, "editable": column not in keys}
+            spec = {
+                "kind": "db", "table": table, "row_key": key, "column": column,
+                "editable": column not in keys,
+                "input": self._input_spec(table, column),
+            }
             if not spec["editable"]:
                 spec["reason"] = "主键列"
             return spec
@@ -1243,6 +1414,7 @@ class BusinessResolver:
                     "kind": "db", "table": rel["to_table"], "row_key": result["target_key"],
                     "column": column, "relation": binding.get("relation"),
                     "editable": column not in keys,
+                    "input": self._input_spec(rel["to_table"], column),
                 }
                 if not spec["editable"]:
                     spec["reason"] = "目标列是主键"
@@ -1256,6 +1428,7 @@ class BusinessResolver:
             spec = {
                 "kind": "loc", "loc_key": result.get("loc_key"),
                 "editable": bool(result.get("loc_key")),
+                "input": {"kind": "text"},
             }
             if not spec["editable"]:
                 spec["reason"] = "没有命中的 loc key"

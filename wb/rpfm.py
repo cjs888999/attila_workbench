@@ -68,7 +68,7 @@ class McpSession:
             "params": {
                 "protocolVersion": self.PROTO,
                 "capabilities": {},
-                "clientInfo": {"name": "attila-workbench", "version": "0.2"},
+                "clientInfo": {"name": "attila-workbench", "version": "0.3"},
             },
         }, timeout=30)
         self.sid = sid

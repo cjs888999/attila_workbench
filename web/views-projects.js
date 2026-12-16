@@ -27,6 +27,18 @@
     return S.projects;
   }
 
+  async function refreshAfterSessionChange() {
+    await AP.refreshProjectSession();
+    try { await AP.refreshOverview(); } catch (_) { /* overview refreshes on next view */ }
+    if (S.business) {
+      S.business.types = null;
+      S.business.detail = null;
+      S.business.items = [];
+      S.business.total = 0;
+      S.business.offset = 0;
+    }
+  }
+
   AP.openProject = async (projectId) => {
     const s = state();
     s.currentId = projectId;
@@ -87,6 +99,8 @@
     try {
       const data = await AP.get('/api/projects');
       s.items = data.items || [];
+      if (data.session) S.session = data.session;
+      AP.updateShell();
       updateNavCount();
       const cards = s.items.map((p) => {
         if (p.error) {
@@ -94,9 +108,12 @@
             <div class="project-card-title">${esc(p.name || p.id)}</div>
             <div class="notice error">${esc(p.error)}</div></div>`;
         }
+        const openLayer = p.is_open && S.session && S.session.layers
+          ? (S.session.layers.find((layer) => layer.id === S.session.current_layer_id) || null)
+          : null;
         return `<div class="card panel project-card" data-project-id="${esc(p.id)}">
           <div class="object-card-kicker mono">${esc(p.id)}</div>
-          <div class="project-card-title">${esc(p.name)}</div>
+          <div class="project-card-title">${esc(p.name)} ${p.is_open ? '<span class="tag schema">当前工程</span>' : ''}</div>
           <div class="project-pack"><span class="faint">输出 pack</span><span class="code">${esc(p.output_pack_name)}</span></div>
           <div class="project-meta">
             <span>修订 <b>${esc(p.revision)}</b></span>
@@ -104,10 +121,12 @@
             <span>${AP.fmtCount(p.change_count)} 条改动</span>
           </div>
           <div class="project-meta"><span>基线快照</span><span class="mono small">${esc(p.baseline_snapshot_id || '—')}</span></div>
+          ${p.is_open ? `<div class="project-meta"><span>当前编辑层</span><span class="small">${esc(openLayer ? openLayer.name : '未选择')}</span></div>` : ''}
           <div class="project-meta"><span>更新于 ${esc(AP.fmtDate(p.updated_at))}</span><span>${AP.fmtCount(p.export_count)} 次导出</span></div>
           ${p.snapshot_id_differs ? '<div class="tag modified" style="align-self:flex-start">当前生效快照与基线 ID 不同，打开查看漂移</div>' : ''}
           <div class="project-card-actions">
-            <button class="btn btn-primary btn-sm" data-project-open="${esc(p.id)}">打开</button>
+            <button class="btn btn-primary btn-sm" data-project-open="${esc(p.id)}">进入</button>
+            <button class="btn ${p.is_open ? '' : 'btn-primary'} btn-sm" data-project-session="${esc(p.id)}" data-session-enable="${p.is_open ? '0' : '1'}">${p.is_open ? '关闭工程' : '开启当前工程'}</button>
             <button class="btn btn-sm" data-project-duplicate="${esc(p.id)}" data-project-name="${esc(p.name)}" data-project-output="${esc(p.output_pack_name)}">复制</button>
             <button class="btn btn-danger btn-sm" data-project-delete="${esc(p.id)}">删除</button>
           </div>
@@ -124,6 +143,18 @@
         s.currentId = btn.dataset.projectOpen;
         s.detail = null;
         await AP.renderView();
+      }));
+      AP.$$('[data-project-session]', root).forEach((btn) => btn.addEventListener('click', async () => {
+        const projectId = btn.dataset.projectSession;
+        const enable = btn.dataset.sessionEnable === '1';
+        try {
+          if (enable) await AP.post('/api/project/session/open', { project_id: projectId });
+          else await AP.post('/api/project/session/close', { project_id: projectId });
+          await refreshAfterSessionChange();
+          await AP.renderView();
+        } catch (e) {
+          AP.toast(e.message, 'error');
+        }
       }));
       AP.$$('[data-project-delete]', root).forEach((btn) => btn.addEventListener('click', () => {
         const item = s.items.find((x) => x.id === btn.dataset.projectDelete) || { id: btn.dataset.projectDelete, name: btn.dataset.projectDelete };
@@ -245,6 +276,7 @@
             s.detail = null;
             s.items = null;
             AP.toast('工程文件已删除', 'success');
+            await refreshAfterSessionChange();
             await AP.renderView();
           },
         },
@@ -272,6 +304,7 @@
             await AP.post('/api/project/rebase', { project_id: s.currentId, snapshot_id: target });
             close();
             AP.toast('工程基线已重新对齐', 'success');
+            await refreshAfterSessionChange();
             await AP.renderView();
           },
         },
@@ -345,6 +378,39 @@
     </details>`;
   }
 
+  function operationHtml(op, detail) {
+    const sourceLabel = (detail.source_types || {})[op.source_type] || op.source_type_label || op.source_type || '';
+    const rows = (op.rows || []).map((row) => {
+      const action = OP_LABEL[row.action] || row.action || '修改';
+      const target = row.kind === 'loc'
+        ? `<span class="mono">${esc(row.row_key || '')}</span> <span class="faint small">loc</span>`
+        : `<span class="mono">${esc(row.table || '')}</span><div class="faint small">${esc(row.row_key || '')}</div>`;
+      const changes = (row.changes || []).map((c) => {
+        const oldVal = parseJson(c.old_value_json, null);
+        const newVal = parseJson(c.new_value_json, null);
+        const column = c.column_name && c.column_name !== '*' ? c.column_name : '整行';
+        return `<div class="diff-line"><span class="mono">${esc(column)}</span>: ${esc(shortText(oldVal, 80))} → ${esc(shortText(newVal, 80))}</div>`;
+      }).join('');
+      return `<details class="relation-card" style="margin-top:6px">
+        <summary class="small" style="cursor:pointer"><span class="tag modified">${esc(action)}</span> ${target} <span class="faint">${AP.fmtCount(row.change_count || 0)} 个字段</span></summary>
+        <div class="small" style="margin-top:6px">${changes || '<span class="faint">没有字段明细</span>'}</div>
+      </details>`;
+    }).join('');
+    return `<div class="card relation-card operation-card" style="margin-bottom:8px">
+      <div class="relation-head">
+        <div><span class="tag">${esc(sourceLabel)}</span> <b>${esc(op.name || op.kind || '操作')}</b></div>
+        <div class="faint small">${AP.fmtCount(op.row_count || 0)} 行 · ${AP.fmtCount(op.change_count || 0)} 个字段 · ${esc(AP.fmtDate(op.created_at))}</div>
+      </div>
+      ${op.source_detail ? `<div class="faint small" style="margin-top:4px" title="${esc(op.source_detail)}">${esc(shortText(op.source_detail, 180))}</div>` : ''}
+      <details class="small" style="margin-top:6px"><summary class="muted" style="cursor:pointer">展开 ${AP.fmtCount(op.row_count || 0)} 条行改动</summary>${rows}</details>
+    </div>`;
+  }
+
+  function layerOperationsHtml(operations, detail) {
+    if (!operations || !operations.length) return '<div class="muted small" style="padding:10px 0">这个层还没有操作。</div>';
+    return `<div class="layer-operations">${operations.map((op) => operationHtml(op, detail)).join('')}</div>`;
+  }
+
   function layerHtml(layer, changes, detail) {
     const sourceLabel = (detail.source_types || {})[layer.source_type] || layer.source_type;
     const isReverted = !!layer.reverted_at;
@@ -358,16 +424,17 @@
       }
       buttons.push(`<button class="btn btn-sm btn-danger" data-proj-action="revert-layer" data-layer-id="${layer.id}">撤回层</button>`);
     }
+    const operations = (detail.operations || []).filter((op) => op.layer_id === layer.id);
     return `<div class="card panel layer-card" data-layer-id="${layer.id}">
       <div class="layer-head">
         <div>
           <h3 class="section-title">层 ${layer.id} · ${esc(layer.name)} ${status}</h3>
-          <div class="section-sub">${esc(sourceLabel)}${layer.source_detail ? ' · ' + esc(layer.source_detail) : ''}${layer.author ? ' · ' + esc(layer.author) : ''} · ${esc(AP.fmtDate(layer.created_at))}</div>
+          <div class="section-sub">${esc(sourceLabel)}${layer.source_detail ? ' · ' + esc(layer.source_detail) : ''}${layer.author ? ' · ' + esc(layer.author) : ''} · ${esc(AP.fmtDate(layer.created_at))} · ${AP.fmtCount(layer.operation_count || 0)} 个操作 / ${AP.fmtCount(layer.change_count || 0)} 个字段改动</div>
           ${layer.description ? `<div class="faint small" style="margin-top:4px">${esc(layer.description)}</div>` : ''}
         </div>
         <div class="layer-actions">${buttons.join('')}</div>
       </div>
-      ${layerChangesHtml(changes, detail)}
+      ${operations.length ? layerOperationsHtml(operations, detail) : layerChangesHtml(changes, detail)}
     </div>`;
   }
 
@@ -684,6 +751,11 @@
     s.detail = detail;
     AP.setHeader('工程文件', detail.name, `${detail.output_pack_name} · ${detail.id}`);
     const activeLayers = (detail.layers || []).filter((l) => l.enabled && !l.reverted_at);
+    const session = detail.session || {};
+    const currentLayerOptions = [
+      '<option value="">未选择当前编辑层</option>',
+      ...activeLayers.map((l) => `<option value="${l.id}" ${session.current_layer_id === l.id ? 'selected' : ''}>层 ${l.id} · ${esc(l.name)}</option>`),
+    ].join('');
     const changesByLayer = {};
     (detail.changes || []).forEach((c) => { (changesByLayer[c.layer_id] = changesByLayer[c.layer_id] || []).push(c); });
     const previewCount = detail.preview ? (detail.preview.db || []).length + (detail.preview.loc || []).length : 0;
@@ -692,6 +764,21 @@
     const layersHtml = (detail.layers || []).map((l) => layerHtml(l, changesByLayer[l.id] || [], detail)).join('') || '<div class="empty-state">还没有变更层。先创建一层，再添加改动。</div>';
     root.innerHTML = `
       <button class="back-link" id="proj-back">← 返回工程列表</button>
+      <div class="card panel" style="margin-bottom:14px">
+        <div class="section-head">
+          <div>
+            <h3 class="section-title">工程会话</h3>
+            <div class="section-sub">${session.is_open ? '当前工程已开启；业务对象页面会自动显示「快照 + 本工程」数据。' : '当前工程未开启；开启后，业务对象的「编辑到工程」和直接编辑按钮才可用。'}</div>
+          </div>
+          <button class="btn ${session.is_open ? '' : 'btn-primary'}" id="proj-session-toggle">${session.is_open ? '关闭当前工程' : '开启当前工程'}</button>
+        </div>
+        <div class="toolbar" style="margin-top:8px">
+          <label class="small muted" for="proj-current-layer">当前编辑层</label>
+          <select id="proj-current-layer" class="input" style="max-width:420px" ${session.is_open && activeLayers.length ? '' : 'disabled'}>${activeLayers.length ? currentLayerOptions : '<option value="">没有启用中的变更层</option>'}</select>
+          <span class="faint small">直接编辑默认写入该层；未开启工程、无可用层或基线漂移时编辑入口会禁用。</span>
+        </div>
+        ${session.is_open && (session.blocking_reasons || []).length ? `<div class="notice warn" style="margin-top:8px">${esc((session.blocking_reasons || []).join('；'))}</div>` : ''}
+      </div>
       <div class="toolbar">
         <button class="btn btn-primary" id="proj-add-layer">新增变更层</button>
         ${activeLayers.length ? '<button class="btn" id="proj-add-change-top">添加改动</button>' : '<span class="muted small">先新增变更层才能添加改动。</span>'}
@@ -706,7 +793,7 @@
       <div class="grid-cards" style="margin-bottom:14px">
         <div class="card stat"><div class="stat-label">修订</div><div class="stat-value">${esc(detail.revision)}</div><div class="stat-hint">${esc(AP.fmtDate(detail.updated_at))}</div></div>
         <div class="card stat"><div class="stat-label">变更层</div><div class="stat-value">${activeLayers.length}<span class="muted" style="font-size:13px"> / ${(detail.layers || []).length}</span></div><div class="stat-hint">启用 / 全部</div></div>
-        <div class="card stat"><div class="stat-label">改动记录</div><div class="stat-value">${AP.fmtCount((detail.changes || []).length)}</div><div class="stat-hint">原子改动</div></div>
+        <div class="card stat"><div class="stat-label">操作 / 字段改动</div><div class="stat-value">${AP.fmtCount((detail.operations || []).length)}<span class="muted" style="font-size:13px"> / ${AP.fmtCount((detail.changes || []).length)}</span></div><div class="stat-hint">按一次保存或业务动作分组</div></div>
         <div class="card stat"><div class="stat-label">有效改动</div><div class="stat-value">${AP.fmtCount(previewCount)}</div><div class="stat-hint">当前启用层对基线的净改动</div></div>
         <div class="card stat"><div class="stat-label">导出</div><div class="stat-value">${AP.fmtCount((detail.exports || []).length)}</div><div class="stat-hint">每次导出都记录哈希</div></div>
       </div>
@@ -742,6 +829,30 @@
     root.querySelector('#proj-back').addEventListener('click', async () => {
       s.currentId = null; s.detail = null; await AP.renderView();
     });
+    const sessionToggle = root.querySelector('#proj-session-toggle');
+    if (sessionToggle) sessionToggle.addEventListener('click', async () => {
+      try {
+        if (session.is_open) await AP.post('/api/project/session/close', { project_id: detail.id });
+        else await AP.post('/api/project/session/open', { project_id: detail.id });
+        await refreshAfterSessionChange();
+        s.detail = null;
+        await AP.renderView();
+      } catch (e) {
+        AP.toast(e.message, 'error');
+      }
+    });
+    const currentLayerSelect = root.querySelector('#proj-current-layer');
+    if (currentLayerSelect) currentLayerSelect.addEventListener('change', async () => {
+      if (!currentLayerSelect.value) return;
+      try {
+        await AP.post('/api/project/session/layer', { project_id: detail.id, layer_id: Number(currentLayerSelect.value) });
+        await refreshAfterSessionChange();
+        s.detail = null;
+        await AP.renderView();
+      } catch (e) {
+        AP.toast(e.message, 'error');
+      }
+    });
     root.querySelector('#proj-add-layer').addEventListener('click', () => openAddLayerModal(s));
     const topAdd = root.querySelector('#proj-add-change-top');
     if (topAdd) topAdd.addEventListener('click', () => openAddChangeModal(detail, activeLayers[0] && activeLayers[0].id, s));
@@ -767,6 +878,7 @@
         if (action === 'toggle-layer') {
           btn.disabled = true;
           await AP.post('/api/project/layers/toggle', { project_id: s.currentId, layer_id: layerId, enabled: btn.dataset.enable === '1' });
+          await refreshAfterSessionChange();
           await AP.renderView();
         } else if (action === 'open-change') {
           openAddChangeModal(detail, layerId, s);
@@ -811,6 +923,7 @@
             });
             close();
             AP.toast('变更层已创建', 'success');
+            await refreshAfterSessionChange();
             await AP.renderView();
           },
         },
@@ -975,6 +1088,7 @@
             await AP.post('/api/project/layers/revert', { project_id: s.currentId, layer_id: layerId });
             close();
             AP.toast('变更层已撤回', 'success');
+            await refreshAfterSessionChange();
             await AP.renderView();
           },
         },

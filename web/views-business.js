@@ -15,6 +15,7 @@
 
   V.business = async (root) => {
     const b = businessState();
+    try { await AP.refreshProjectSession(); } catch (_) { /* session state is optional for read-only */ }
     if (!S.overview || !S.overview.snapshot) {
       AP.setHeader('业务对象', '业务对象', '');
       root.innerHTML = AP.dataViews.noSnapshotHtml();
@@ -154,18 +155,21 @@
       return;
     }
     const type = types.find((t) => t.id === b.typeId) || { id: b.typeId, name_zh: b.typeId, description: '' };
-    await loadProjectOptions(b);
-    const project = (b.projects || []).find((p) => p.id === b.projectId);
-    const viewLabel = b.projectId
-      ? `工程视角：${project ? `${project.name}（修订 ${project.revision}）` : b.projectId}`
+    const session = S.session || {};
+    const layer = session.open_project_id && session.layers
+      ? (session.layers.find((item) => item.id === session.current_layer_id) || null) : null;
+    const viewLabel = session.open_project_id && session.project
+      ? `工程视角：${session.project.name}（修订 ${session.project.revision}）${layer ? ` · 当前层：${layer.name}` : ' · 未选择当前层'}`
       : '快照视角';
     AP.setHeader('业务对象', type.name_zh || type.id, `${type.description || ''}${type.description ? ' · ' : ''}${viewLabel}`);
     root.innerHTML = `
       <button class="back-link" id="biz-back-types">← 返回业务对象</button>
       <div class="toolbar">
-        ${projectSelectHtml(b)}
-        <span class="faint small">选择工程后显示基线与启用层叠加后的生效值和来源。</span>
+        <span class="faint small">${esc(viewLabel)}。工程由工程页统一开启；本页会自动显示「快照 + 当前工程」的生效数据。</span>
+        <span class="spacer"></span>
+        <button class="btn btn-sm" data-nav="projects">工程页</button>
       </div>
+      ${editBlockerNoticeHtml()}
       <div class="toolbar">
         <input id="biz-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
         <span class="spacer"></span>
@@ -186,11 +190,8 @@
       b.total = 0;
       b.offset = 0;
       b.detail = null;
-      b.projectId = null;
-      b.projectInfo = null;
       await AP.renderView();
     });
-    bindProjectSelect(root, b);
     const holder = root.querySelector('#biz-list');
     holder.addEventListener('click', async (ev) => {
       const row = ev.target.closest('tr[data-biz-key]');
@@ -215,11 +216,9 @@
     try {
       const data = await AP.get('/api/objects' + AP.query({
         type: b.typeId, q: b.q, limit: 100, offset: b.offset,
-        project_id: b.projectId || undefined,
       }));
       if (S.view !== 'business' || b.typeId === null || b.key) return;
       b.total = data.total;
-      b.projectInfo = data.project || null;
       b.items = b.items.concat(data.items);
       b.offset = b.items.length;
       renderBusinessItems(root, b);
@@ -251,6 +250,9 @@
     const val = f.found && f.value !== null && f.value !== undefined
       ? esc(AP.fmtVal(f.value))
       : '<span class="null">—</span>';
+    const valHtml = f.link_object && f.found && f.value !== null && f.value !== undefined && f.value !== ''
+      ? `<button class="btn btn-sm btn-ghost" data-biz-field-link-object="${esc(f.link_object)}" data-biz-field-link-key="${esc(AP.fmtVal(f.value))}" title="打开 ${esc(f.link_object)}">${val}</button>`
+      : val;
     const extras = [];
     if (f.source) extras.push(`<div class="object-field-source">${AP.renderSource(f.source)}</div>`);
     if (f.loc_key) extras.push(`<div class="faint small mono">loc key: ${esc(f.loc_key)}</div>`);
@@ -269,12 +271,13 @@
         `<div style="margin-top:4px"><span>${esc(item.display || item.key)}</span> ${AP.renderSource(item.source)}</div>`).join('')}${f.truncated ? '<div class="faint small" style="margin-top:4px">只显示前 ' + AP.fmtCount(f.items.length) + ' 条，共 ' + AP.fmtCount(f.total) + ' 条。</div>' : ''}</div></details>`);
     }
     if (f.error) extras.push(`<div class="small danger">${esc(f.error)}</div>`);
+    const sessionReady = !!(S.session && S.session.edit_ready);
     const editBtn = f.edit && f.edit.editable
-      ? `<div class="object-field-edit"><button class="btn btn-sm" data-biz-edit-field="${esc(f.id)}" title="写入所选工程的启用变更层；需要先在工程页创建工程并启用变更层">编辑到工程</button></div>`
+      ? `<div class="object-field-edit"><button class="btn btn-sm" data-biz-edit-field="${esc(f.id)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '写入当前工程的当前编辑层' : '请先在工程页开启工程并选择当前编辑层'}">编辑到工程</button></div>`
       : '';
     return `<div class="object-field">
       <div class="object-field-label"><span>${esc(f.name_zh || f.id)}</span>${f.name_en ? `<span class="faint small">${esc(f.name_en)}</span>` : ''}</div>
-      <div class="object-field-value">${val}</div>
+      <div class="object-field-value">${valHtml}</div>
       ${extras.join('')}
       ${editBtn}
     </div>`;
@@ -283,10 +286,16 @@
   function sectionHtml(s) {
     const cols = s.columns || [];
     const sources = uniqueSources(s.items || []);
+    const sessionReady = !!(S.session && S.session.edit_ready);
+    const edit = s.edit || null;
+    const canUpdate = !!(edit && edit.update && edit.update.length);
+    const canDelete = !!(edit && edit.delete);
+    const canAdd = !!(edit && edit.add);
+    const hasRowActions = canUpdate || canDelete;
     const rows = s.items.map((item) => {
       const rawBtn = `<button class="btn btn-sm btn-ghost" data-biz-row="${esc(s.id)}" data-biz-row-key="${esc(item.key)}" title="查看原始表行">${item.target_object ? '原始' : esc(item.display || item.key)}</button>`;
       const openBtn = item.target_object
-        ? `<button class="btn btn-sm btn-ghost" data-biz-target-object="${esc(item.target_object)}" data-biz-target-key="${esc(item.key)}" title="打开业务对象">${esc(item.display || item.key)}</button>`
+        ? `<button class="btn btn-sm btn-ghost" data-biz-target-object="${esc(item.target_object)}" data-biz-target-key="${esc(item.target_key || item.key)}" title="打开业务对象">${esc(item.display || item.key)}</button>`
         : '';
       return `<tr>
       <td><span style="display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center">${openBtn}${rawBtn}</span></td>
@@ -296,18 +305,23 @@
         return `<td class="cell" title="${esc(t)}"><span>${v === null || v === undefined ? '' : esc(t)}</span></td>`;
       }).join('')}
       <td>${AP.renderSource(item.source)}</td>
+      ${hasRowActions ? `<td><span style="display:inline-flex;gap:4px;flex-wrap:wrap">
+        ${canUpdate ? `<button class="btn btn-sm" data-biz-section-update="${esc(s.id)}" data-biz-section-row="${esc(item.key)}" ${sessionReady ? '' : 'disabled'}>编辑</button>` : ''}
+        ${canDelete ? `<button class="btn btn-sm btn-danger" data-biz-section-delete="${esc(s.id)}" data-biz-section-row="${esc(item.key)}" ${sessionReady ? '' : 'disabled'}>删除</button>` : ''}
+      </span></td>` : ''}
     </tr>`;
     }).join('');
     return `<div class="card panel section-card">
       <div class="section-head">
-        <div><h3 class="section-title">${esc(s.name_zh || s.id)} <span class="muted small">${AP.fmtCount(s.total)} 条</span>${s.derived ? ' <span class="tag mono">推导</span>' : ''}</h3>
+        <div><h3 class="section-title">${esc(s.name_zh || s.id)} <span class="muted small">${AP.fmtCount(s.total)} 条</span>${s.derived ? ' <span class="tag mono">推导</span>' : ''}${edit ? ' <span class="tag schema">可编辑</span>' : ''}</h3>
           <div class="section-sub">${esc(s.name_en || '')}${s.relation ? ' · relation: ' + esc(s.relation) : ''}</div></div>
+        ${canAdd ? `<button class="btn btn-sm" data-biz-section-add="${esc(s.id)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '选择目标并新增到当前工程' : '请先在工程页开启工程并选择当前编辑层'}">新增</button>` : ''}
       </div>
       ${sourceSummaryHtml(sources, '来源汇总')}
       ${s.note ? `<div class="faint small" style="margin:0 0 8px 0">${esc(s.note)}</div>` : ''}
       ${s.error ? `<div class="notice error" style="margin-bottom:8px">${esc(s.error)}</div>` : ''}
       ${s.items.length ? `<div class="table-wrap"><table class="sys-table">
-        <thead><tr><th>显示</th>${cols.map((c) => `<th class="mono">${esc(c)}</th>`).join('')}<th>来源</th></tr></thead>
+        <thead><tr><th>显示</th>${cols.map((c) => `<th class="mono">${esc(c)}</th>`).join('')}<th>来源</th>${hasRowActions ? '<th>操作</th>' : ''}</tr></thead>
         <tbody>${rows}</tbody>
       </table></div>` : '<div class="muted small">没有关联行。</div>'}
       ${s.truncated ? `<div class="faint small" style="margin-top:8px">只显示前 ${AP.fmtCount(s.items.length)} 条，共 ${AP.fmtCount(s.total)} 条。</div>` : ''}
@@ -349,43 +363,44 @@
 
   async function renderDetail(root, b) {
     root.innerHTML = '<div class="empty-state">加载业务对象…</div>';
-    await loadProjectOptions(b);
     let detail;
     try {
       detail = await AP.get('/api/object' + AP.query({
-        type: b.typeId, key: b.key, project_id: b.projectId || undefined,
+        type: b.typeId, key: b.key,
         campaign: b.campaign || undefined,
       }));
     } catch (e) {
       root.innerHTML = `<button class="back-link" id="biz-detail-back">← 返回列表</button>
-        <div class="toolbar">${projectSelectHtml(b)}<span class="faint small">选择工程后显示基线与启用层叠加后的生效值和来源。</span></div>
+        <div class="toolbar"><span class="faint small">工程由工程页统一开启；本页显示当前打开工程的叠加结果。</span><span class="spacer"></span><button class="btn btn-sm" data-nav="projects">工程页</button></div>
         <div class="notice error">${esc(e.message)}</div>`;
-      bindProjectSelect(root, b);
       const back = root.querySelector('#biz-detail-back');
       if (back) back.addEventListener('click', async () => { b.key = null; await AP.renderView(); });
       return;
     }
     if (S.view !== 'business' || b.typeId === null || !b.key) return;
     b.detail = detail;
-    b.projectInfo = detail.project || null;
     if (detail.campaign) {
       b.campaign = detail.campaign;
       b.campaigns = detail.campaigns || b.campaigns;
     }
     const type = detail.type || {};
     const fieldSources = uniqueSources(detail.fields || []);
-    const project = b.projectInfo || (b.projects || []).find((p) => p.id === b.projectId);
-    const viewLabel = b.projectId
-      ? `工程视角：${project ? `${project.name}（修订 ${project.revision}）` : b.projectId}`
+    const session = S.session || {};
+    const layer = session.open_project_id && session.layers
+      ? (session.layers.find((item) => item.id === session.current_layer_id) || null) : null;
+    const viewLabel = session.open_project_id && session.project
+      ? `工程视角：${session.project.name}（修订 ${session.project.revision}）${layer ? ` · 当前层：${layer.name}` : ' · 未选择当前层'}`
       : '快照视角';
     AP.setHeader('业务对象', detail.display || detail.key, `${type.name_zh || b.typeId} · ${detail.key} · ${viewLabel}`);
     root.innerHTML = `
       <button class="back-link" id="biz-detail-back">← 返回${esc(type.name_zh || '列表')}</button>
       <div class="toolbar">
-        ${projectSelectHtml(b)}
         ${campaignSelectHtml(detail)}
-        <span class="faint small">${b.projectId ? '显示工程基线与启用层叠加后的值和来源；未改动字段仍显示原 pack。' : '当前显示游戏生效快照；选择工程可查看工程改动后的值和来源。'}</span>
+        <span class="faint small">${session.open_project_id ? '显示当前打开工程的叠加结果和来源；未改动字段仍显示原 pack。' : '当前未打开工程，显示快照数据；开启工程后可在此直接编辑。'}</span>
+        <span class="spacer"></span>
+        <button class="btn btn-sm" data-nav="projects">工程页</button>
       </div>
+      ${editBlockerNoticeHtml()}
       <div class="detail-head">
         <div class="detail-keyline">
           <span class="code">${esc(b.typeId)}</span>
@@ -417,7 +432,6 @@
       b.detail = null;
       await AP.renderView();
     });
-    bindProjectSelect(root, b);
     bindCampaignSelect(root, b);
     AP.$$('[data-biz-edit-field]', root).forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -438,6 +452,31 @@
     AP.$$('[data-biz-target-object]', root).forEach((btn) => {
       btn.addEventListener('click', () => {
         openBusinessObject(btn.dataset.bizTargetObject, btn.dataset.bizTargetKey);
+      });
+    });
+    AP.$$('[data-biz-field-link-object]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openBusinessObject(btn.dataset.bizFieldLinkObject, btn.dataset.bizFieldLinkKey);
+      });
+    });
+    AP.$$('[data-biz-section-add]', root).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const section = findSection(detail, btn.dataset.bizSectionAdd);
+        if (section) await openSectionAddModal(detail, section);
+      });
+    });
+    AP.$$('[data-biz-section-update]', root).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const section = findSection(detail, btn.dataset.bizSectionUpdate);
+        const item = section && (section.items || []).find((row) => row.key === btn.dataset.bizSectionRow);
+        if (section && item) await openSectionEditModal(detail, section, item);
+      });
+    });
+    AP.$$('[data-biz-section-delete]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const section = findSection(detail, btn.dataset.bizSectionDelete);
+        const item = section && (section.items || []).find((row) => row.key === btn.dataset.bizSectionRow);
+        if (section && item) deleteSectionRow(detail, section, item);
       });
     });
     const usedDetails = root.querySelector('#biz-used-by-details');
@@ -478,68 +517,273 @@
     return edit.reason || '';
   }
 
+  async function renderEditInput(input, currentValue, id, opts = {}) {
+    const spec = input || { kind: 'text' };
+    const current = currentValue === null || currentValue === undefined ? '' : currentValue;
+    if (spec.kind === 'boolean') {
+      const truthy = current === true || current === 1 || String(current).toLowerCase() === 'true';
+      return `<select id="${esc(id)}" class="input">
+        <option value="true" ${truthy ? 'selected' : ''}>是 (true)</option>
+        <option value="false" ${!truthy ? 'selected' : ''}>否 (false)</option>
+      </select>`;
+    }
+    if (spec.kind === 'reference' && spec.table && spec.column) {
+      let values = [];
+      try {
+        const data = await AP.get('/api/table/column-values' + AP.query({
+          name: spec.table, column: spec.column, limit: 1000,
+        }));
+        values = (data.values || []).map((item) => String(item.value));
+      } catch (_) {
+        values = [];
+      }
+      if (!values.length) {
+        return `<input id="${esc(id)}" class="input" value="${esc(AP.fmtVal(current))}" autocomplete="off">`;
+      }
+      const options = new Set(values);
+      if (current !== '' && current !== null && current !== undefined) options.add(String(current));
+      const sorted = Array.from(options).sort((a, b) => a.localeCompare(b));
+      const currentStr = String(current);
+      const allowEmpty = spec.optional || currentStr === '';
+      return `<select id="${esc(id)}" class="input">
+        ${allowEmpty ? '<option value="">（空）</option>' : ''}
+        ${sorted.map((value) => `<option value="${esc(value)}" ${value === currentStr ? 'selected' : ''}>${esc(value)}</option>`).join('')}
+      </select>`;
+    }
+    if (spec.kind === 'number') {
+      const step = spec.integer ? '1' : 'any';
+      const value = current === '' ? '' : AP.fmtVal(current);
+      return `<input id="${esc(id)}" class="input" type="number" step="${step}" value="${esc(value)}" autocomplete="off">`;
+    }
+    const text = current === '' ? '' : AP.fmtVal(current);
+    if (opts.textarea || text.length > 80) {
+      return `<textarea id="${esc(id)}" class="input">${esc(text)}</textarea>`;
+    }
+    return `<input id="${esc(id)}" class="input" value="${esc(text)}" autocomplete="off">`;
+  }
+
+  async function refreshAfterBusinessEdit() {
+    try { await AP.refreshProjectSession(); } catch (_) { /* keep current session if refresh fails */ }
+    try { await AP.refreshOverview(); } catch (_) { /* overview refreshes on next view */ }
+    S.business.detail = null;
+    S.business.types = null;
+    await AP.renderView();
+  }
+
+  function findSection(detail, sectionId) {
+    return (detail.sections || []).find((item) => item.id === sectionId) || null;
+  }
+
+  function businessEditBlocker() {
+    const session = S.session || {};
+    if (session.edit_ready) return '';
+    const reasons = session.blocking_reasons || [];
+    return reasons.length ? reasons.join('；') : '请先在工程页开启工程并选择当前编辑层';
+  }
+
+  function editBlockerNoticeHtml() {
+    const session = S.session || {};
+    if (!session.open_project_id) {
+      return '<div class="notice" style="margin-bottom:10px">当前未打开工程；编辑/新增/删除按钮不可用。请在工程页开启工程并选择当前编辑层。</div>';
+    }
+    if (!session.edit_ready) {
+      return `<div class="notice warn" style="margin-bottom:10px">${esc(businessEditBlocker())}</div>`;
+    }
+    return '';
+  }
+
+  async function openSectionAddModal(detail, section) {
+    const add = section.edit && section.edit.add;
+    if (!add) return;
+    const blocker = businessEditBlocker();
+    if (blocker) {
+      AP.toast(blocker, 'error', {
+        ms: 8000,
+        action: { label: '去工程页', onClick: () => { AP.go('projects'); } },
+      });
+      return;
+    }
+    const fields = add.fields || [];
+    const fieldHtml = [];
+    for (let i = 0; i < fields.length; i++) {
+      const field = fields[i];
+      const input = await renderEditInput(field.input || { kind: 'text' }, '', `sec-add-${i}`);
+      fieldHtml.push(`<div class="field"><label class="field-label">${esc(field.label || field.column)}${field.required ? ' *' : ''}</label>${input}</div>`);
+    }
+    const targetObject = add.target_object || '';
+    const modal = AP.showModal({
+      title: `新增：${section.name_zh || section.id}`,
+      subtitle: `${detail.type.name_zh || detail.type.id} · ${detail.key}`,
+      wide: true,
+      html: `
+        <div class="notice" style="margin-bottom:12px">新增会写入当前工程的当前编辑层；保存后页面立即按「快照 + 工程」重新计算。</div>
+        ${targetObject ? `<div class="field wide">
+          <label class="field-label">选择目标：${esc(add.target_name_zh || targetObject)}</label>
+          <input id="sec-target-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
+          <div id="sec-target-results" class="stack" style="max-height:220px;overflow:auto;margin-top:6px"></div>
+          <div id="sec-target-selected" class="faint small" style="margin-top:4px">尚未选择</div>
+        </div>` : ''}
+        ${fieldHtml.length ? `<div class="form-grid" style="margin-top:10px">${fieldHtml.join('')}</div>` : ''}`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '保存新增', primary: true,
+          onClick: async (close) => {
+            let selectedKey = modal.body.dataset.selectedTarget || '';
+            if (targetObject && !selectedKey) throw new Error('请先选择要添加的目标对象');
+            const values = {};
+            for (let i = 0; i < fields.length; i++) {
+              const el = modal.body.querySelector(`#sec-add-${i}`);
+              if (!el) continue;
+              if (el.value !== '') values[fields[i].column] = el.value;
+            }
+            await AP.post('/api/object/section/change', {
+              type: detail.type.id, key: detail.key, section_id: section.id,
+              action: 'add', target_key: selectedKey, values,
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            AP.toast('已新增并写入当前工程', 'success');
+          },
+        },
+      ],
+    });
+    if (!targetObject) return;
+    const search = modal.body.querySelector('#sec-target-search');
+    const results = modal.body.querySelector('#sec-target-results');
+    const selected = modal.body.querySelector('#sec-target-selected');
+    let loadSeq = 0;
+    async function loadTargets(q) {
+      if (!results) return;
+      const seq = ++loadSeq;
+      results.innerHTML = '<div class="faint small">读取中…</div>';
+      try {
+        const data = await AP.get('/api/objects' + AP.query({ type: targetObject, q, limit: 50 }));
+        if (seq !== loadSeq) return;
+        const items = data.items || [];
+        results.innerHTML = items.length
+          ? items.map((item) => `<button class="btn btn-sm btn-ghost" data-pick-target="${esc(item.key)}" title="${esc(item.key)}">${esc(item.display || item.key)} <span class="faint mono">${esc(item.key)}</span></button>`).join('')
+          : '<div class="faint small">没有匹配项。</div>';
+      } catch (e) {
+        if (seq !== loadSeq) return;
+        results.innerHTML = `<div class="notice error">${esc(e.message)}</div>`;
+      }
+    }
+    if (search) search.addEventListener('input', AP.debounce(() => loadTargets(search.value.trim()), 250));
+    if (results) results.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-pick-target]');
+      if (!btn) return;
+      modal.body.dataset.selectedTarget = btn.dataset.pickTarget;
+      if (selected) selected.textContent = '已选择：' + btn.dataset.pickTarget;
+    });
+    await loadTargets('');
+  }
+
+  async function openSectionEditModal(detail, section, item) {
+    const fields = section.edit && section.edit.update;
+    if (!fields || !fields.length) return;
+    const blocker = businessEditBlocker();
+    if (blocker) {
+      AP.toast(blocker, 'error', {
+        ms: 8000,
+        action: { label: '去工程页', onClick: () => { AP.go('projects'); } },
+      });
+      return;
+    }
+    const fieldHtml = [];
+    for (let i = 0; i < fields.length; i++) {
+      const field = fields[i];
+      const current = item.data ? item.data[field.column] : '';
+      const input = await renderEditInput(field.input || { kind: 'text' }, current, `sec-edit-${i}`);
+      fieldHtml.push(`<div class="field"><label class="field-label">${esc(field.label || field.column)}</label>${input}</div>`);
+    }
+    const modal = AP.showModal({
+      title: `编辑：${section.name_zh || section.id}`,
+      subtitle: `${detail.type.name_zh || detail.type.id} · ${detail.key} · ${item.display || item.key}`,
+      wide: true,
+      html: `<div class="notice" style="margin-bottom:12px">保存会写入当前工程的当前编辑层；只提交发生变化的字段。</div>
+        <div class="form-grid">${fieldHtml.join('')}</div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '保存编辑', primary: true,
+          onClick: async (close) => {
+            const values = {};
+            for (let i = 0; i < fields.length; i++) {
+              const el = modal.body.querySelector(`#sec-edit-${i}`);
+              if (el) values[fields[i].column] = el.value;
+            }
+            await AP.post('/api/object/section/change', {
+              type: detail.type.id, key: detail.key, section_id: section.id,
+              action: 'update', row_key: item.key, values,
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            AP.toast('已保存并写入当前工程', 'success');
+          },
+        },
+      ],
+    });
+  }
+
+  function deleteSectionRow(detail, section, item) {
+    const blocker = businessEditBlocker();
+    if (blocker) {
+      AP.toast(blocker, 'error', {
+        ms: 8000,
+        action: { label: '去工程页', onClick: () => { AP.go('projects'); } },
+      });
+      return;
+    }
+    AP.showModal({
+      title: `删除：${section.name_zh || section.id}`,
+      subtitle: `${detail.type.name_zh || detail.type.id} · ${detail.key}`,
+      html: `<div class="notice warn">将删除 <span class="mono">${esc(section.table)}</span> 行 <span class="mono">${esc(item.key)}</span>；改动会写入当前工程的当前编辑层，可撤回但不会立即修改游戏文件。</div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '删除', danger: true,
+          onClick: async (close) => {
+            await AP.post('/api/object/section/change', {
+              type: detail.type.id, key: detail.key, section_id: section.id,
+              action: 'delete', row_key: item.key,
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            AP.toast('已删除并写入当前工程', 'success');
+          },
+        },
+      ],
+    });
+  }
+
   async function openBusinessEditModal(detail, field) {
     const edit = field.edit || {};
     if (!edit.editable) {
       AP.toast('该字段当前不可编辑：' + (edit.reason || '没有可编辑映射'), 'error');
       return;
     }
-    let projects;
-    try {
-      projects = (await AP.get('/api/projects')).items || [];
-    } catch (e) {
-      AP.toast(e.message, 'error');
-      return;
-    }
-    projects = projects.filter((p) => !p.error);
-    if (!projects.length) {
-      AP.toast('还没有工程文件。请先在工程页新建工程和变更层，再回来编辑。', 'error', {
+    const session = S.session || {};
+    if (!session.edit_ready) {
+      const reasons = session.blocking_reasons || [];
+      AP.toast(reasons.length ? reasons.join('；') : '请先在工程页开启工程并选择当前编辑层', 'error', {
         ms: 8000,
         action: { label: '去工程页', onClick: () => { AP.go('projects'); } },
       });
       return;
     }
-    let details;
-    try {
-      details = await Promise.all(projects.map((p) => AP.get('/api/project' + AP.query({ id: p.id }))));
-    } catch (e) {
-      AP.toast(e.message, 'error');
-      return;
-    }
-    const withLayers = details.filter((d) => (d.layers || []).some((l) => l.enabled && !l.reverted_at));
-    const usable = withLayers.filter((d) => !(d.drift && d.drift.drifted));
-    if (!usable.length) {
-      const msg = withLayers.length
-        ? '选中工程存在基线漂移，不能从只读业务页写入。请先到工程页处理基线。'
-        : '已有工程里没有启用中的变更层。请先在工程页创建或启用一个层。';
-      AP.toast(msg, 'error', {
-        ms: 8000,
-        action: { label: '去工程页', onClick: () => { AP.go('projects'); } },
-      });
-      return;
-    }
-    const byId = {};
-    usable.forEach((d) => { byId[d.id] = d; });
-    const projectOpts = usable.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} · ${esc(d.output_pack_name)}</option>`).join('');
-    function layerOpts(projectId) {
-      const d = byId[projectId];
-      return (d.layers || []).filter((l) => l.enabled && !l.reverted_at)
-        .map((l) => `<option value="${l.id}">层 ${l.id} · ${esc(l.name)}</option>`).join('');
-    }
-    const valueStr = AP.fmtVal(field.value === null || field.value === undefined ? '' : field.value);
-    const useTextarea = typeof field.value === 'string' && valueStr.length > 80;
-    const valueInput = useTextarea
-      ? `<textarea id="biz-edit-value" class="input">${esc(valueStr)}</textarea>`
-      : `<input id="biz-edit-value" class="input" value="${esc(valueStr)}" autocomplete="off">`;
+    const layer = (session.layers || []).find((item) => item.id === session.current_layer_id);
+    const valueInput = await renderEditInput(
+      edit.input || { kind: 'text' }, field.value, 'biz-edit-value',
+      { textarea: edit.kind === 'loc' },
+    );
     const mapping = mappingText(edit);
     const modal = AP.showModal({
       title: '编辑业务字段到工程',
       subtitle: `${detail.type.name_zh || detail.type.id} · ${detail.key} · ${field.name_zh || field.id}`,
       wide: true,
-      html: `<div class="notice" style="margin-bottom:12px">当前值来自快照；保存后只写入工程变更层，不会立刻改变本业务页显示的只读快照。请到工程页预览并导出。</div>
+      html: `<div class="notice" style="margin-bottom:12px">当前工程：${esc(session.project ? session.project.name : '')} · 当前编辑层：${esc(layer ? layer.name : '未选择')}。保存后只写入工程，页面立即按「快照 + 工程」重新计算。</div>
         <div class="form-grid">
-          <div class="field"><label class="field-label">工程</label><select id="biz-edit-project" class="input">${projectOpts}</select></div>
-          <div class="field"><label class="field-label">变更层</label><select id="biz-edit-layer" class="input">${layerOpts(usable[0].id)}</select></div>
           <div class="field wide"><label class="field-label">新值</label>${valueInput}
             <div class="field-hint">${esc(mapping)}</div>
           </div>
@@ -549,30 +793,20 @@
         {
           label: '加入工程', primary: true,
           onClick: async (close) => {
-            const projectId = modal.body.querySelector('#biz-edit-project').value;
-            const layerId = Number(modal.body.querySelector('#biz-edit-layer').value);
             const newValue = modal.body.querySelector('#biz-edit-value').value;
-            const layerSel = modal.body.querySelector('#biz-edit-layer');
-            const layerLabel = layerSel.options[layerSel.selectedIndex] ? layerSel.options[layerSel.selectedIndex].textContent : '';
             const res = await AP.post('/api/object/change', {
-              project_id: projectId, layer_id: layerId, type: S.business.typeId,
+              type: S.business.typeId,
               key: S.business.key, field_id: field.id, new_value: newValue,
             });
             close();
-            S.business.projectId = projectId || null;
-            S.business.projectInfo = null;
-            S.business.detail = null;
-            await AP.renderView();
-            AP.toast('已加入工程：' + layerLabel, 'success', {
+            await refreshAfterBusinessEdit();
+            AP.toast('已写入当前工程', 'success', {
               ms: 7000,
-              action: { label: '打开工程', onClick: () => { AP.openProject(res.project_id || projectId); } },
+              action: { label: '打开工程', onClick: () => { AP.openProject(res.project_id); } },
             });
           },
         },
       ],
     });
-    const projSel = modal.body.querySelector('#biz-edit-project');
-    const layerSel = modal.body.querySelector('#biz-edit-layer');
-    projSel.addEventListener('change', () => { layerSel.innerHTML = layerOpts(projSel.value); });
   }
 })();

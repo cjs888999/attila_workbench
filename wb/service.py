@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import config as cfgmod
@@ -41,6 +42,226 @@ class Workbench:
             self._ensure_mod_load_list()
         except Exception:
             pass
+
+    # ---------- 工程会话（同时只打开一个工程） ----------
+
+    def _project_meta_layers(self, project_id: str) -> tuple[dict, list[dict]]:
+        conn = self.projects._open(project_id, readonly=True)
+        try:
+            meta = {r["key"]: r["value"] for r in conn.execute("SELECT key,value FROM meta")}
+            layers = [dict(r) for r in conn.execute(
+                "SELECT id,name,description,source_type,source_detail,author,created_at,"
+                "enabled,disabled_at,reverted_at,sort_order FROM layers ORDER BY sort_order,id"
+            )]
+        finally:
+            conn.close()
+        return meta, layers
+
+    def project_session(self) -> dict:
+        """当前工作区打开的唯一工程、当前编辑层和编辑前置条件。"""
+        cfg = cfgmod.load_config()
+        open_project_id = str(cfg.get("open_project_id") or "")
+        base = {
+            "open_project_id": "",
+            "project": None,
+            "layers": [],
+            "current_layer_id": None,
+            "edit_ready": False,
+            "blocking_reasons": ["还没有打开工程"],
+            "cleared_stale": False,
+        }
+        if not open_project_id:
+            return base
+        try:
+            meta, layers = self._project_meta_layers(open_project_id)
+        except FileNotFoundError:
+            cfgmod.save_open_project("")
+            cfgmod.save_project_edit_layer(open_project_id, None)
+            base["blocking_reasons"] = ["之前打开的工程不存在，已自动关闭"]
+            base["cleared_stale"] = True
+            return base
+        enabled_layers = [layer for layer in layers if layer.get("enabled") and not layer.get("reverted_at")]
+        current_layers = cfg.get("project_edit_layers") or {}
+        current_layer_id = current_layers.get(open_project_id)
+        try:
+            current_layer_id = int(current_layer_id) if current_layer_id is not None else None
+        except (TypeError, ValueError):
+            current_layer_id = None
+        current_layer = next((layer for layer in layers if layer["id"] == current_layer_id), None)
+        if current_layer and (not current_layer.get("enabled") or current_layer.get("reverted_at")):
+            current_layer = None
+        drift = {}
+        try:
+            drift = self.projects.project_drift(open_project_id)
+        except Exception as exc:
+            drift = {"drifted": True, "error": str(exc)}
+        blocking = []
+        if not enabled_layers:
+            blocking.append("当前工程没有启用中的变更层")
+        elif current_layer is None:
+            blocking.append("请先在工程页选择当前编辑层")
+        if drift.get("drifted"):
+            blocking.append("工程基线已漂移，请先处理基线")
+        project = {
+            "id": open_project_id,
+            "name": meta.get("name", open_project_id),
+            "revision": int(meta.get("revision", "0") or 0),
+            "updated_at": meta.get("updated_at", ""),
+            "baseline_snapshot_id": meta.get("baseline_snapshot_id", ""),
+            "drifted": bool(drift.get("drifted")),
+        }
+        return {
+            "open_project_id": open_project_id,
+            "project": project,
+            "layers": layers,
+            "current_layer_id": current_layer["id"] if current_layer else None,
+            "edit_ready": not blocking,
+            "blocking_reasons": blocking,
+            "cleared_stale": False,
+        }
+
+    def project_open(self, project_id: str, layer_id: int | None = None) -> dict:
+        project_id = str(project_id or "").strip()
+        if not project_id:
+            raise ValueError("缺少工程 ID")
+        _meta, layers = self._project_meta_layers(project_id)
+        enabled = [layer for layer in layers if layer.get("enabled") and not layer.get("reverted_at")]
+        chosen = None
+        if layer_id is not None:
+            chosen = next((layer for layer in enabled if layer["id"] == int(layer_id)), None)
+            if chosen is None:
+                raise ValueError("当前编辑层不存在或未启用：%s" % layer_id)
+        if chosen is None:
+            saved = (cfgmod.load_config().get("project_edit_layers") or {}).get(project_id)
+            try:
+                saved = int(saved) if saved is not None else None
+            except (TypeError, ValueError):
+                saved = None
+            chosen = next((layer for layer in enabled if layer["id"] == saved), None)
+        if chosen is None and enabled:
+            chosen = enabled[0]
+        cfgmod.save_open_project(project_id)
+        cfgmod.save_project_edit_layer(project_id, chosen["id"] if chosen else None)
+        return self.project_session()
+
+    def project_close(self, project_id: str | None = None) -> dict:
+        current = cfgmod.load_config().get("open_project_id") or ""
+        if project_id and project_id != current:
+            return self.project_session()
+        cfgmod.save_open_project("")
+        return self.project_session()
+
+    def project_set_edit_layer(self, project_id: str, layer_id: int) -> dict:
+        current = cfgmod.load_config().get("open_project_id") or ""
+        if project_id != current:
+            raise ValueError("只能为当前打开的工程选择编辑层")
+        _meta, layers = self._project_meta_layers(project_id)
+        layer = next((item for item in layers if item["id"] == int(layer_id)), None)
+        if not layer or not layer.get("enabled") or layer.get("reverted_at"):
+            raise ValueError("编辑层不存在或未启用：%s" % layer_id)
+        cfgmod.save_project_edit_layer(project_id, layer["id"])
+        return self.project_session()
+
+    def _edit_session(self, project_id: str | None = None, layer_id=None) -> dict:
+        session = self.project_session()
+        active_id = session.get("open_project_id") or ""
+        if not active_id:
+            raise ValueError("请先在工程页打开工程，再编辑到工程")
+        if project_id and str(project_id) != active_id:
+            raise ValueError("只能编辑当前打开的工程")
+        current_layer_id = session.get("current_layer_id")
+        if layer_id is not None and current_layer_id is not None and int(layer_id) != int(current_layer_id):
+            raise ValueError("请使用工程页选择的当前编辑层")
+        if not session.get("edit_ready") or current_layer_id is None:
+            reasons = session.get("blocking_reasons") or ["当前工程不可编辑"]
+            raise ValueError("当前不能编辑：" + "；".join(reasons))
+        return session
+
+    def _open_project_id(self) -> str | None:
+        project_id = str(cfgmod.load_config().get("open_project_id") or "")
+        if not project_id:
+            return None
+        if not self.projects._path(project_id).is_file():
+            cfgmod.save_open_project("")
+            cfgmod.save_project_edit_layer(project_id, None)
+            return None
+        return project_id
+
+    @contextmanager
+    def _data_view(self):
+        """Snapshot + open-project overlay (or an empty snapshot context)."""
+        project_id = self._open_project_id()
+        if project_id:
+            project_conn = self.projects._open(project_id, readonly=True)
+            baseline_conn = None
+            try:
+                meta = {r["key"]: r["value"] for r in project_conn.execute("SELECT key,value FROM meta")}
+                baseline_conn = self.projects._baseline_conn(meta)
+                if baseline_conn is None:
+                    raise KeyError("工程基线快照不可用：%s" % project_id)
+                overlay = ProjectOverlay(project_id, project_conn, baseline_conn)
+                yield {
+                    "project_id": project_id, "meta": meta, "sid": meta.get("baseline_snapshot_id", ""),
+                    "conn": baseline_conn, "overlay": overlay, "project_conn": project_conn,
+                    "touched_tables": {table for table, _key in overlay.touched_db_keys()},
+                    "touched_loc_keys": set(overlay.touched_loc_keys()),
+                }
+            finally:
+                if baseline_conn is not None:
+                    baseline_conn.close()
+                project_conn.close()
+            return
+        sid, conn = self._snapshot()
+        if not conn:
+            raise KeyError("还没有数据快照，请先导入")
+        try:
+            yield {
+                "project_id": None, "meta": None, "sid": sid, "conn": conn, "overlay": None,
+                "project_conn": None, "touched_tables": set(), "touched_loc_keys": set(),
+            }
+        finally:
+            conn.close()
+
+    def _layers_map(self, conn) -> dict:
+        return {r["id"]: dict(r) for r in conn.execute("SELECT id,name,layer_group,kind FROM layers")}
+
+    @staticmethod
+    def _normalize_source(source: dict | None, layers: dict) -> dict | None:
+        if not source:
+            return None
+        if source.get("kind") == "base":
+            layer = layers.get(source.get("layer_id"), {})
+            return {
+                "layer_id": source.get("layer_id"),
+                "pack": layer.get("name"),
+                "layer_group": source.get("layer_group") or layer.get("layer_group"),
+                "kind": layer.get("kind"),
+                "file": source.get("file"),
+                "is_datacore": bool(source.get("is_datacore")),
+            }
+        return source
+
+    def _open_project_table_overlay(self, table: str) -> dict | None:
+        if not self._open_project_id():
+            return None
+        try:
+            with self._data_view() as view:
+                if view["overlay"] is None:
+                    return None
+                if table not in view["touched_tables"]:
+                    return None
+                rows, _warnings = view["overlay"].effective_table(table)
+                changed_rows = [
+                    key for touched_table, key in view["overlay"].touched_db_keys()
+                    if touched_table == table
+                ]
+                return {
+                    "project_id": view["project_id"],
+                    "rows": len(changed_rows),
+                    "total_rows": len(rows),
+                }
+        except Exception:
+            return None
 
     # ---------- 通用 ----------
 
@@ -167,21 +388,55 @@ class Workbench:
                     layer_groups[r["layer_group"]] += 1
             for s in snapshots:
                 s["active"] = (s["id"] == active_id)
-            return {
+            project_id = self._open_project_id()
+            effective = None
+            if project_id:
+                try:
+                    with self._data_view() as view:
+                        overlay = view["overlay"]
+                        base_conn = view["conn"]
+                        if overlay is not None:
+                            base_rows = base_conn.execute(
+                                "SELECT COALESCE(SUM(effective_rows),0) FROM tables"
+                            ).fetchone()[0]
+                            rows_total = int(base_rows)
+                            for table in sorted(view["touched_tables"]):
+                                base_count = base_conn.execute(
+                                    "SELECT COUNT(*) FROM effective_rows WHERE table_name=?", (table,)
+                                ).fetchone()[0]
+                                table_rows, _warnings = overlay.effective_table(table)
+                                rows_total += len(table_rows) - int(base_count)
+                            base_loc = base_conn.execute("SELECT COUNT(*) FROM loc_effective").fetchone()[0]
+                            loc_total = int(base_loc)
+                            for key in view["touched_loc_keys"]:
+                                base_present = base_conn.execute(
+                                    "SELECT 1 FROM loc_effective WHERE key=?", (key,)
+                                ).fetchone() is not None
+                                effective_present = bool(overlay.effective_loc(key).get("present"))
+                                loc_total += (1 if effective_present else 0) - (1 if base_present else 0)
+                            effective = {
+                                "snapshot_id": view["sid"], "rows": rows_total,
+                                "loc_keys": loc_total, "base_rows": int(base_rows),
+                                "base_loc_keys": int(base_loc),
+                            }
+                except Exception as exc:
+                    effective = {"error": str(exc)}
+            result = {
                 "snapshot": summary,
                 "snapshots": snapshots,
                 "coverage": overall,
                 "schema_missing": missing,
                 "layers": layer_groups,
+                "open_project_id": project_id or "",
+                "effective": effective,
             }
+            return result
         finally:
             conn.close()
 
     def table_list(self, q: str = "", limit: int = 100, offset: int = 0) -> dict:
-        sid, conn = self._snapshot()
-        if not conn:
-            return {"total": 0, "items": [], "limit": limit, "offset": offset, "snapshot": None}
-        try:
+        with self._data_view() as view:
+            sid, conn, overlay = view["sid"], view["conn"], view["overlay"]
             where = ""
             params = []
             if q:
@@ -193,6 +448,7 @@ class Workbench:
                 "FROM tables" + where + " ORDER BY name LIMIT ? OFFSET ?",
                 params + [max(1, min(limit, 500)), max(0, offset)],
             ).fetchall()
+            touched = view["touched_tables"]
             items = []
             for r in rows:
                 definition = None
@@ -204,20 +460,22 @@ class Workbench:
                 except Exception:
                     pass
                 cov = self.dictionary.coverage_for_table(r["name"], col_count)
+                row_count = r["effective_rows"]
+                if r["name"] in touched:
+                    effective_rows, _warnings = overlay.effective_table(r["name"])
+                    row_count = len(effective_rows)
                 items.append({
                     "name": r["name"],
                     "schema_known": bool(r["schema_known"]),
                     "schema_version": r["schema_version"],
                     "key_kind": r["key_kind"],
-                    "rows": r["effective_rows"],
+                    "rows": row_count,
                     "db_files": r["db_files"],
                     "has_datacore": bool(r["has_datacore"]),
                     "error": r["error"],
                     "coverage": cov,
                 })
             return {"snapshot": sid, "total": total, "limit": limit, "offset": offset, "items": items}
-        finally:
-            conn.close()
 
     def table_detail(self, name: str) -> dict:
         sid, conn = self._snapshot()
@@ -266,6 +524,8 @@ class Workbench:
             for r in rels:
                 r["direction"] = "both" if (r["from_table"] == name and r.get("to_table") == name) else (
                     "out" if r["from_table"] == name else "in")
+            project_overlay = self._open_project_table_overlay(name)
+            effective_rows = project_overlay["total_rows"] if project_overlay else None
             return {
                 "snapshot": sid,
                 "name": name,
@@ -276,7 +536,8 @@ class Workbench:
                     "key_kind": t["key_kind"],
                     "error": t["error"],
                 },
-                "rows": t["effective_rows"],
+                "rows": t["effective_rows"] if effective_rows is None else effective_rows,
+                "project_overlay": project_overlay,
                 "db_files": t["db_files"],
                 "has_datacore": bool(t["has_datacore"]),
                 "dictionary": merged,
@@ -292,10 +553,24 @@ class Workbench:
     # ---------- 工程文件 ----------
 
     def projects_list(self) -> dict:
-        return {"items": self.projects.list_projects()}
+        items = self.projects.list_projects()
+        session = self.project_session()
+        open_id = session.get("open_project_id") or ""
+        for item in items:
+            item["is_open"] = item.get("id") == open_id
+        return {"items": items, "session": session}
 
     def project_detail(self, project_id: str) -> dict:
-        return self.projects.project_detail(project_id)
+        data = self.projects.project_detail(project_id)
+        session = self.project_session()
+        is_open = session.get("open_project_id") == project_id
+        data["session"] = {
+            "is_open": is_open,
+            "current_layer_id": session.get("current_layer_id") if is_open else None,
+            "edit_ready": bool(session.get("edit_ready")) if is_open else False,
+            "blocking_reasons": list(session.get("blocking_reasons") or []) if is_open else ["该工程未开启"],
+        }
+        return data
 
     def project_create(self, name: str, output_pack_name: str, snapshot_id: str | None = None) -> dict:
         return self.projects.create_project(name, output_pack_name, snapshot_id or None)
@@ -304,7 +579,7 @@ class Workbench:
         return self.projects.duplicate_project(source_id, name, output_pack_name)
 
     def project_add_layer(self, project_id: str, payload: dict) -> dict:
-        self.projects.add_layer(
+        layer = self.projects.add_layer(
             project_id,
             str(payload.get("name", "")),
             str(payload.get("source_type", "manual")),
@@ -312,6 +587,12 @@ class Workbench:
             str(payload.get("author", "") or ""),
             str(payload.get("description", "") or ""),
         )
+        try:
+            session = self.project_session()
+            if session.get("open_project_id") == project_id and session.get("current_layer_id") is None:
+                self.project_set_edit_layer(project_id, layer["id"])
+        except Exception:
+            pass
         return self.projects.project_detail(project_id)
 
     def project_toggle_layer(self, project_id: str, layer_id: int, enabled: bool) -> dict:
@@ -330,7 +611,11 @@ class Workbench:
         return self.projects.apply_business_operation(project_id, operation, params if isinstance(params, dict) else {})
 
     def project_delete(self, project_id: str) -> dict:
-        return self.projects.delete_project(project_id)
+        result = self.projects.delete_project(project_id)
+        if (cfgmod.load_config().get("open_project_id") or "") == project_id:
+            cfgmod.save_open_project("")
+            cfgmod.save_project_edit_layer(project_id, None)
+        return result
 
     def project_rebase(self, project_id: str, snapshot_id: str | None = None) -> dict:
         if self.jobs.busy():
@@ -381,21 +666,34 @@ class Workbench:
             project_conn.close()
             raise
 
+    def _business_context(self, project_id: str | None = None):
+        """Return (project_id, sid, connections, service, meta) for the active view."""
+        if project_id is None:
+            project_id = self._open_project_id()
+        if project_id:
+            sid, conns, service, meta = self._business_service_for_project(project_id)
+            return project_id, sid, conns, service, meta
+        sid, conn, service = self._business_service()
+        return None, sid, [conn], service, None
+
     def object_types(self) -> dict:
-        sid, conn, svc = self._business_service()
+        project_id, sid, conns, svc, meta = self._business_context()
         try:
-            return {"snapshot": sid, "items": svc.object_types()}
+            data = {"snapshot": sid, "items": svc.object_types()}
+            if meta is not None:
+                data["project"] = {
+                    "id": project_id, "name": meta.get("name", ""),
+                    "revision": int(meta.get("revision", "0") or 0),
+                    "baseline_snapshot_id": meta.get("baseline_snapshot_id", ""),
+                }
+            return data
         finally:
-            conn.close()
+            for conn in conns:
+                conn.close()
 
     def object_list(self, object_id: str, q: str = "", limit: int = 100, offset: int = 0,
                     project_id: str | None = None) -> dict:
-        if project_id:
-            sid, conns, svc, meta = self._business_service_for_project(project_id)
-        else:
-            sid, conn, svc = self._business_service()
-            conns = [conn]
-            meta = None
+        project_id, sid, conns, svc, meta = self._business_context(project_id)
         try:
             data = svc.list_objects(object_id, q, int(limit), int(offset))
             data["snapshot"] = sid
@@ -412,12 +710,7 @@ class Workbench:
 
     def object_detail(self, object_id: str, key: str, project_id: str | None = None,
                       campaign: str | None = None) -> dict:
-        if project_id:
-            sid, conns, svc, meta = self._business_service_for_project(project_id)
-        else:
-            sid, conn, svc = self._business_service()
-            conns = [conn]
-            meta = None
+        project_id, sid, conns, svc, meta = self._business_context(project_id)
         try:
             data = svc.object_detail(object_id, key, campaign=campaign)
             data["snapshot"] = sid
@@ -432,19 +725,20 @@ class Workbench:
             for conn in conns:
                 conn.close()
 
-    def object_field_change(self, project_id: str, layer_id, object_id: str, key: str,
+    def object_field_change(self, project_id: str | None, layer_id, object_id: str, key: str,
                             field_id: str, new_value) -> dict:
-        sid, conn, svc = self._business_service()
+        session = self._edit_session(project_id, layer_id)
+        active_id = session.get("open_project_id") or ""
+        current_layer_id = session.get("current_layer_id")
+        _pid, sid, conns, svc, _meta = self._business_context(active_id)
         try:
             spec = svc.field_edit_spec(object_id, key, field_id)
         finally:
-            conn.close()
+            for conn in conns:
+                conn.close()
         edit = spec.get("edit") or {}
         if not edit.get("editable"):
             raise ValueError("该字段当前不可编辑：%s" % (edit.get("reason") or "没有可编辑映射"))
-        drift = self.projects.project_drift(project_id)
-        if drift.get("drifted"):
-            raise ValueError("工程基线已漂移；业务字段映射基于当前生效快照，请先到工程页处理基线后再编辑")
         if edit.get("kind") == "db":
             change = {
                 "kind": "db", "operation": "update", "table_name": edit.get("table"),
@@ -460,35 +754,210 @@ class Workbench:
                 change["replace_part"] = edit["part"]
         else:
             raise ValueError("字段编辑映射不支持：%s" % edit.get("kind"))
-        result = self.projects.add_changes(project_id, int(layer_id), [change])
+        field = spec.get("field") or {}
+        target = {
+            "type": "object", "object_id": object_id, "object_key": key,
+            "field_id": field_id, "table": edit.get("table"),
+            "row_key": edit.get("row_key"), "column": edit.get("column"),
+            "loc_key": edit.get("loc_key"),
+        }
+        operation = {
+            "kind": "field_edit",
+            "name": "编辑字段：%s" % (field.get("name_zh") or field_id),
+            "source_type": "manual",
+            "source_detail": "%s / %s / %s" % (object_id, key, field_id),
+            "target": target,
+        }
+        result = self.projects.add_changes(active_id, int(current_layer_id), [change], operation=operation)
         return {
-            "snapshot": sid, "project_id": project_id, "layer_id": int(layer_id),
+            "snapshot": sid, "project_id": active_id, "layer_id": int(current_layer_id),
+            "operation_id": result.get("operation_id"),
             "field": spec.get("field"), "edit": edit,
             "added": result.get("changes") or [], "revision": result.get("revision"),
+        }
+
+    def object_section_change(self, object_id: str, key: str, section_id: str, action: str,
+                              row_key: str | None = None, target_key: str | None = None,
+                              values: dict | None = None) -> dict:
+        """Edit an editable association section; all edits go through the open project."""
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        layer_id = session.get("current_layer_id")
+        _pid, sid, conns, svc, _meta = self._business_context(active_id)
+        try:
+            obj = svc.get_object(object_id)
+            primary_table = obj.get("primary_table")
+            parent_row = svc.resolver._row(primary_table, key)
+            if not parent_row:
+                raise KeyError("对象不存在：%s / %s" % (object_id, key))
+            section = next((item for item in (obj.get("sections") or [])
+                            if item.get("id") == section_id), None)
+            if not section:
+                raise KeyError("关联区不存在：%s.%s" % (object_id, section_id))
+            edit = section.get("edit") if isinstance(section.get("edit"), dict) else {}
+            if not edit:
+                raise ValueError("该关联区未配置直接编辑")
+            section_table = section.get("table") or ""
+            if not section_table:
+                raise ValueError("关联区没有目标表")
+            match = section.get("match") or {}
+            source_result = svc.resolver.resolve_binding(
+                match.get("source"), parent_row["data"], parent_row["source"], primary_table,
+                diagnostics=False, field_sources=parent_row.get("field_sources"),
+                default_source=parent_row.get("default_source"),
+            )
+            match_value = source_result.get("value")
+            if match_value in (None, ""):
+                raise ValueError("当前对象没有可匹配的关联值")
+            columns = svc.resolver._table_columns(section_table)
+            key_columns = svc.resolver._table_keys(section_table)
+            provided = values if isinstance(values, dict) else {}
+
+            def list_columns(entries):
+                out = []
+                for entry in entries or []:
+                    if isinstance(entry, str):
+                        out.append(entry)
+                    elif isinstance(entry, dict) and entry.get("column"):
+                        out.append(entry["column"])
+                return out
+
+            def effective_row():
+                row = svc.resolver._row(section_table, str(row_key or ""))
+                if not row:
+                    raise KeyError("关联行不存在：%s / %s" % (section_table, row_key))
+                if row["data"].get(match.get("column")) != match_value:
+                    raise ValueError("该关联行不属于当前对象")
+                return row
+
+            def default_for(coldef):
+                ftype = str((coldef or {}).get("field_type") or "")
+                if "Boolean" in ftype:
+                    return False
+                if "F32" in ftype or "F64" in ftype:
+                    return 0.0
+                if ftype and (ftype.endswith("I8") or ftype.endswith("I16") or ftype.endswith("I32")
+                              or ftype.endswith("I64") or ftype.endswith("U8") or ftype.endswith("U16")
+                              or ftype.endswith("U32") or ftype.endswith("U64")):
+                    return 0
+                return ""
+
+            target_id = ""
+            target_obj = None
+            if action == "add":
+                add = edit.get("add") if isinstance(edit.get("add"), dict) else None
+                if not add:
+                    raise ValueError("该关联区不支持新增")
+                allowed_fields = list_columns(add.get("fields") or [])
+                for col in provided:
+                    if col not in allowed_fields:
+                        raise ValueError("字段不允许新增：%s" % col)
+                target_id = str(add.get("target_object") or "")
+                key_column = str(add.get("key_column") or "")
+                if target_id:
+                    target_obj = svc.get_object(target_id)
+                    target_key = str(target_key or "")
+                    if not target_key:
+                        raise ValueError("请选择要添加的目标对象")
+                    if not svc.resolver._row(target_obj["primary_table"], target_key):
+                        raise KeyError("目标不存在：%s / %s" % (target_id, target_key))
+                    key_column = key_column or target_obj.get("primary_key") or ""
+                if not key_column:
+                    raise ValueError("新增配置缺少目标列")
+                row_values = {
+                    col: default_for(coldef) for col, coldef in columns.items()
+                }
+                row_values[match.get("column")] = match_value
+                row_values[key_column] = target_key
+                for col, raw in provided.items():
+                    row_values[col] = raw
+                auto_key = add.get("auto_key") if isinstance(add.get("auto_key"), dict) else None
+                if auto_key and auto_key.get("column"):
+                    field = auto_key["column"]
+                    maximum = 0
+                    for item in svc.resolver._rows(section_table):
+                        try:
+                            value = int(item["data"].get(field) or 0)
+                            maximum = max(maximum, value)
+                        except (TypeError, ValueError):
+                            continue
+                    row_values[field] = maximum + 1
+                for col in key_columns:
+                    if row_values.get(col) in (None, ""):
+                        raise ValueError("新增行缺少主键列：%s" % col)
+                changes = [{
+                    "kind": "db", "operation": "insert",
+                    "table_name": section_table, "values": row_values,
+                }]
+                operation_name = "新增：%s" % (section.get("name_zh") or section_id)
+                operation_kind = "list_add"
+                result_row_key = ""
+            elif action == "update":
+                update_fields = list_columns(edit.get("update") or [])
+                if not update_fields:
+                    raise ValueError("该关联区不支持编辑")
+                current = effective_row()
+                changes = []
+                for col, raw in provided.items():
+                    if col not in update_fields:
+                        raise ValueError("字段不允许编辑：%s" % col)
+                    coldef = columns.get(col)
+                    if not coldef:
+                        raise ValueError("表 %s 没有列 %s" % (section_table, col))
+                    coerced = self.projects._coerce(coldef.get("field_type"), raw)
+                    if current["data"].get(col) == coerced:
+                        continue
+                    changes.append({
+                        "kind": "db", "operation": "update", "table_name": section_table,
+                        "row_key": str(row_key or ""), "column": col, "new_value": raw,
+                    })
+                if not changes:
+                    raise ValueError("没有字段发生变化")
+                operation_name = "编辑：%s" % (section.get("name_zh") or section_id)
+                operation_kind = "list_update"
+                result_row_key = str(row_key or "")
+            elif action == "delete":
+                if not edit.get("delete"):
+                    raise ValueError("该关联区不支持删除")
+                effective_row()
+                changes = [{
+                    "kind": "db", "operation": "delete", "table_name": section_table,
+                    "row_key": str(row_key or ""),
+                }]
+                operation_name = "删除：%s" % (section.get("name_zh") or section_id)
+                operation_kind = "list_delete"
+                result_row_key = str(row_key or "")
+            else:
+                raise ValueError("不支持的关联区操作：%s" % action)
+            target = {
+                "type": "section", "object_id": object_id, "object_key": key,
+                "section_id": section_id, "table": section_table,
+                "row_key": result_row_key, "action": action,
+                "target_object": target_id, "target_key": target_key or "",
+            }
+            operation = {
+                "kind": operation_kind, "name": operation_name,
+                "source_type": "manual",
+                "source_detail": "%s / %s / %s / %s" % (object_id, key, section_id, action),
+                "target": target,
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+        result = self.projects.add_changes(active_id, int(layer_id), changes, operation=operation)
+        return {
+            "snapshot": sid, "project_id": active_id, "layer_id": int(layer_id),
+            "operation_id": result.get("operation_id"), "section_id": section_id,
+            "action": action, "added": result.get("changes") or [],
+            "revision": result.get("revision"),
         }
 
     def table_rows(self, name: str, q: str = "", limit: int = 100, offset: int = 0) -> dict:
         limit = max(1, min(int(limit), 500))
         offset = max(0, int(offset))
-        sid, conn = self._snapshot()
-        if not conn:
-            raise KeyError("还没有数据快照，请先导入")
-        try:
+        with self._data_view() as view:
+            sid, conn, overlay = view["sid"], view["conn"], view["overlay"]
             t = self._require_table(conn, name)
-            where = ["e.table_name=?"]
-            params = [name]
-            if q:
-                where.append("(e.row_key LIKE ? ESCAPE '\\' OR e.data_json LIKE ? ESCAPE '\\')")
-                params += [_like(q), _like(q)]
-            where_sql = " AND ".join(where)
-            total = conn.execute("SELECT COUNT(*) FROM effective_rows e WHERE " + where_sql, params).fetchone()[0]
-            rows = conn.execute(
-                """SELECT e.row_key,e.data_json,e.layer_id,e.file_path,e.is_datacore,
-                          l.name AS pack_name,l.layer_group,l.kind AS pack_kind
-                   FROM effective_rows e LEFT JOIN layers l ON l.id=e.layer_id
-                   WHERE """ + where_sql + " ORDER BY e.row_key LIMIT ? OFFSET ?",
-                params + [limit, offset],
-            ).fetchall()
             columns = []
             if t["schema_known"] and t["definition_json"]:
                 try:
@@ -497,39 +966,68 @@ class Workbench:
                 except Exception:
                     columns = []
             items = []
-            for r in rows:
-                try:
-                    data = json.loads(r["data_json"])
-                except Exception:
-                    data = {}
-                if not columns:
-                    columns = list(data.keys())
-                items.append({
-                    "row_key": r["row_key"],
-                    "data": data,
-                    "source": {
-                        "layer_id": r["layer_id"],
-                        "pack": r["pack_name"],
-                        "layer_group": r["layer_group"],
-                        "kind": r["pack_kind"],
-                        "file": r["file_path"],
-                        "is_datacore": bool(r["is_datacore"]),
-                    },
-                })
+            if overlay is not None and name in view["touched_tables"]:
+                effective_rows, _warnings = overlay.effective_table(name)
+                keys = sorted(effective_rows)
+                if q:
+                    qq = q.casefold()
+                    keys = [
+                        key for key in keys
+                        if qq in key.casefold()
+                        or qq in json.dumps(effective_rows[key], ensure_ascii=False).casefold()
+                    ]
+                total = len(keys)
+                layers = self._layers_map(conn)
+                for key in keys[offset:offset + limit]:
+                    data = effective_rows[key]
+                    if not columns:
+                        columns = list(data.keys())
+                    effective = overlay.effective_row(name, key)
+                    source = self._normalize_source(effective.get("source"), layers) or {}
+                    items.append({"row_key": key, "data": data, "source": source})
+            else:
+                where = ["e.table_name=?"]
+                params = [name]
+                if q:
+                    where.append("(e.row_key LIKE ? ESCAPE '\\' OR e.data_json LIKE ? ESCAPE '\\')")
+                    params += [_like(q), _like(q)]
+                where_sql = " AND ".join(where)
+                total = conn.execute(
+                    "SELECT COUNT(*) FROM effective_rows e WHERE " + where_sql, params
+                ).fetchone()[0]
+                rows = conn.execute(
+                    """SELECT e.row_key,e.data_json,e.layer_id,e.file_path,e.is_datacore,
+                              l.name AS pack_name,l.layer_group,l.kind AS pack_kind
+                       FROM effective_rows e LEFT JOIN layers l ON l.id=e.layer_id
+                       WHERE """ + where_sql + " ORDER BY e.row_key LIMIT ? OFFSET ?",
+                    params + [limit, offset],
+                ).fetchall()
+                for r in rows:
+                    try:
+                        data = json.loads(r["data_json"])
+                    except Exception:
+                        data = {}
+                    if not columns:
+                        columns = list(data.keys())
+                    items.append({
+                        "row_key": r["row_key"], "data": data,
+                        "source": {
+                            "layer_id": r["layer_id"], "pack": r["pack_name"],
+                            "layer_group": r["layer_group"], "kind": r["pack_kind"],
+                            "file": r["file_path"], "is_datacore": bool(r["is_datacore"]),
+                        },
+                    })
             return {"snapshot": sid, "table": name, "columns": columns, "total": total, "limit": limit, "offset": offset, "rows": items}
-        finally:
-            conn.close()
 
     def table_history(self, name: str, row_key: str) -> dict:
-        sid, conn = self._snapshot()
-        if not conn:
-            raise KeyError("还没有数据快照，请先导入")
-        try:
+        with self._data_view() as view:
+            sid, conn, overlay = view["sid"], view["conn"], view["overlay"]
             self._require_table(conn, name)
-            current = conn.execute(
+            baseline = conn.execute(
                 "SELECT data_json,layer_id,file_path,is_datacore FROM effective_rows WHERE table_name=? AND row_key=?",
                 (name, row_key),
             ).fetchone()
+            layers = self._layers_map(conn)
             versions = []
             for r in conn.execute(
                 """SELECT v.id,v.layer_id,v.file_path,v.is_datacore,v.data_json,
@@ -548,48 +1046,83 @@ class Workbench:
                     "file": r["file_path"], "is_datacore": bool(r["is_datacore"]),
                     "data": data,
                 })
-            current_data = None
-            if current:
-                try:
-                    current_data = json.loads(current["data_json"])
-                except Exception:
-                    current_data = {}
+            if overlay is not None and name in view["touched_tables"]:
+                effective = overlay.effective_row(name, row_key)
+                present = bool(effective.get("present"))
+                effective_data = effective.get("data") if present else None
+                effective_source = self._normalize_source(effective.get("source"), layers)
+                project_changed = (present != (baseline is not None)) or (
+                    present and (effective_source or {}).get("kind") == "project"
+                )
+                current = (
+                    {"data": effective_data, "source": effective_source} if present else None
+                )
+                project_current = (
+                    {"present": present, "data": effective_data, "source": effective_source}
+                    if project_changed else None
+                )
+            else:
+                current_data = None
+                if baseline is not None:
+                    try:
+                        current_data = json.loads(baseline["data_json"])
+                    except Exception:
+                        current_data = {}
+                current = (
+                    {
+                        "layer_id": baseline["layer_id"], "file": baseline["file_path"],
+                        "is_datacore": bool(baseline["is_datacore"]), "data": current_data,
+                    }
+                    if baseline is not None else None
+                )
+                project_current = None
             return {
                 "snapshot": sid, "table": name, "row_key": row_key,
                 "versions": versions,
-                "current": (None if current is None else {
-                    "layer_id": current["layer_id"], "file": current["file_path"],
-                    "is_datacore": bool(current["is_datacore"]), "data": current_data,
-                }),
+                "current": current,
+                "project_current": project_current,
             }
-        finally:
-            conn.close()
 
     def table_impact(self, name: str, row_key: str, limit: int = 50) -> dict:
-        sid, conn = self._snapshot()
-        if not conn:
-            raise KeyError("还没有数据快照，请先导入")
-        try:
+        with self._data_view() as view:
+            sid, conn, overlay = view["sid"], view["conn"], view["overlay"]
             self._require_table(conn, name)
-            current = conn.execute(
-                "SELECT data_json FROM effective_rows WHERE table_name=? AND row_key=?",
-                (name, row_key),
-            ).fetchone()
-            if not current:
-                raise KeyError("当前生效数据中不存在这一行：%s / %s" % (name, row_key))
-            try:
-                target_data = json.loads(current["data_json"])
-            except Exception:
-                target_data = {}
-            layers = {
-                r["id"]: dict(r) for r in conn.execute(
-                    "SELECT id,name,layer_group,kind FROM layers"
-                )
-            }
+            layers = self._layers_map(conn)
+            if overlay is not None and name in view["touched_tables"]:
+                effective = overlay.effective_row(name, row_key)
+                if not effective.get("present"):
+                    raise KeyError("当前生效数据中不存在这一行：%s / %s" % (name, row_key))
+                target_data = effective.get("data") or {}
+            else:
+                current = conn.execute(
+                    "SELECT data_json FROM effective_rows WHERE table_name=? AND row_key=?",
+                    (name, row_key),
+                ).fetchone()
+                if not current:
+                    raise KeyError("当前生效数据中不存在这一行：%s / %s" % (name, row_key))
+                try:
+                    target_data = json.loads(current["data_json"])
+                except Exception:
+                    target_data = {}
+            effective_tables = {}
 
             def find_rows(table, conditions):
                 if not table or not conditions:
                     return []
+                if overlay is not None and table in view["touched_tables"]:
+                    rows_map = effective_tables.get(table)
+                    if rows_map is None:
+                        rows_map, _warnings = overlay.effective_table(table)
+                        effective_tables[table] = rows_map
+                    found = []
+                    for key, data in rows_map.items():
+                        if not isinstance(data, dict):
+                            continue
+                        if all(data.get(column) == value for column, value in conditions):
+                            effective = overlay.effective_row(table, key)
+                            source = self._normalize_source(effective.get("source"), layers)
+                            found.append({"row_key": key, "data": data, "source": source or {}})
+                    return found
                 clauses = []
                 params = [table]
                 for column, value in conditions:
@@ -627,14 +1160,10 @@ class Workbench:
                 "target": {"row_key": row_key, "data": target_data},
             })
             return result
-        finally:
-            conn.close()
 
     def column_values(self, name: str, column: str, limit: int = 200) -> dict:
-        sid, conn = self._snapshot()
-        if not conn:
-            raise KeyError("还没有数据快照，请先导入")
-        try:
+        with self._data_view() as view:
+            sid, conn, overlay = view["sid"], view["conn"], view["overlay"]
             t = self._require_table(conn, name)
             field_type = None
             definition = None
@@ -651,37 +1180,87 @@ class Workbench:
                     raise
                 except Exception:
                     pass
-            path = _json_path_for(column)
-            rows = conn.execute(
-                "SELECT json_extract(data_json,?) AS v, COUNT(*) AS n FROM effective_rows "
-                "WHERE table_name=? AND json_extract(data_json,?) IS NOT NULL "
-                "GROUP BY v ORDER BY n DESC, v LIMIT ?",
-                (path, name, path, max(1, min(int(limit), 1000))),
-            ).fetchall()
+            limit = max(1, min(int(limit), 1000))
+            counts = {}
+            if overlay is not None and name in view["touched_tables"]:
+                effective_rows, _warnings = overlay.effective_table(name)
+                for data in effective_rows.values():
+                    v = data.get(column)
+                    if v is None:
+                        continue
+                    counts[v] = counts.get(v, 0) + 1
+            else:
+                path = _json_path_for(column)
+                for r in conn.execute(
+                    "SELECT json_extract(data_json,?) AS v, COUNT(*) AS n FROM effective_rows "
+                    "WHERE table_name=? AND json_extract(data_json,?) IS NOT NULL GROUP BY v",
+                    (path, name, path),
+                ):
+                    counts[r["v"]] = r["n"]
+            ordered = sorted(counts.items(), key=lambda item: (-int(item[1]), key_text(item[0])))[:limit]
             values = []
-            for r in rows:
-                v = r["v"]
+            for v, count in ordered:
                 if field_type == "Boolean":
                     text = "true" if v in (1, True, "true", "True") else "false"
                 else:
                     text = key_text(v)
-                values.append({"value": text, "count": r["n"]})
+                values.append({"value": text, "count": count})
             return {"snapshot": sid, "table": name, "column": column, "field_type": field_type, "values": values}
-        finally:
-            conn.close()
 
     # ---------- loc ----------
+
+    def _effective_loc_rows(self, conn, overlay) -> dict:
+        layers = self._layers_map(conn)
+        out = {}
+        for r in conn.execute(
+            "SELECT e.key,e.text,e.layer_id,e.file_path,l.name AS pack_name,"
+            "l.layer_group,l.kind AS pack_kind "
+            "FROM loc_effective e LEFT JOIN layers l ON l.id=e.layer_id"
+        ):
+            out[r["key"]] = {
+                "key": r["key"], "text": r["text"],
+                "source": {
+                    "layer_id": r["layer_id"], "pack": r["pack_name"],
+                    "layer_group": r["layer_group"], "kind": r["pack_kind"], "file": r["file_path"],
+                },
+            }
+        for key in overlay.touched_loc_keys():
+            effective = overlay.effective_loc(key)
+            if not effective.get("present"):
+                out.pop(key, None)
+            else:
+                out[key] = {
+                    "key": key, "text": effective.get("text"),
+                    "source": self._normalize_source(effective.get("source"), layers),
+                }
+        return out
 
     def loc_list(self, q: str = "", limit: int = 100, offset: int = 0, key_exact: str | None = None) -> dict:
         limit = max(1, min(int(limit), 500))
         offset = max(0, int(offset))
-        sid, conn = self._snapshot()
-        if not conn:
+        if not self._open_project_id() and not self.registry.active_id():
             return {
                 "snapshot": None, "total": 0, "items": [], "limit": limit, "offset": offset,
                 "coverage": None,
             }
-        try:
+        with self._data_view() as view:
+            sid, conn, overlay = view["sid"], view["conn"], view["overlay"]
+            if overlay is not None and view["touched_loc_keys"]:
+                effective = self._effective_loc_rows(conn, overlay)
+                keys = sorted(effective)
+                if key_exact is not None:
+                    keys = [key for key in keys if key == key_exact]
+                elif q:
+                    qq = q.casefold()
+                    keys = [
+                        key for key in keys
+                        if qq in key.casefold() or qq in (effective[key].get("text") or "").casefold()
+                    ]
+                total = len(keys)
+                items = [{
+                    "key": key, "text": effective[key]["text"], "source": effective[key]["source"],
+                } for key in keys[offset:offset + limit]]
+                return {"snapshot": sid, "total": total, "limit": limit, "offset": offset, "items": items}
             where = []
             params = []
             if key_exact is not None:
@@ -705,14 +1284,10 @@ class Workbench:
                            "layer_group": r["layer_group"], "kind": r["pack_kind"], "file": r["file_path"]},
             } for r in rows]
             return {"snapshot": sid, "total": total, "limit": limit, "offset": offset, "items": items}
-        finally:
-            conn.close()
 
     def loc_history(self, key: str) -> dict:
-        sid, conn = self._snapshot()
-        if not conn:
-            raise KeyError("还没有数据快照，请先导入")
-        try:
+        with self._data_view() as view:
+            sid, conn, overlay = view["sid"], view["conn"], view["overlay"]
             versions = []
             for r in conn.execute(
                 """SELECT v.id,v.text,v.layer_id,v.file_path,l.name AS pack_name,
@@ -721,9 +1296,27 @@ class Workbench:
                    WHERE v.key=? ORDER BY v.id""", (key,)
             ):
                 versions.append(dict(r))
-            return {"snapshot": sid, "key": key, "versions": versions}
-        finally:
-            conn.close()
+            baseline = conn.execute("SELECT text FROM loc_effective WHERE key=?", (key,)).fetchone()
+            if overlay is not None:
+                effective = overlay.effective_loc(key)
+                present = bool(effective.get("present"))
+                effective_text = effective.get("text") if present else None
+                effective_source = self._normalize_source(effective.get("source"), self._layers_map(conn))
+                project_changed = (present != (baseline is not None)) or (
+                    present and (effective_source or {}).get("kind") == "project"
+                )
+                current = {"text": effective_text, "source": effective_source} if present else None
+                project_current = (
+                    {"present": present, "text": effective_text, "source": effective_source}
+                    if project_changed else None
+                )
+            else:
+                current = {"text": baseline["text"]} if baseline is not None else None
+                project_current = None
+            return {
+                "snapshot": sid, "key": key, "versions": versions,
+                "current": current, "project_current": project_current,
+            }
 
     # ---------- 图层 / 快照 ----------
 

@@ -23,11 +23,12 @@
   function updateShell() {
     const ov = S.overview;
     const snap = ov && ov.snapshot;
+    const eff = ov && ov.effective && !ov.effective.error ? ov.effective : null;
     const busy = !!(S.job && (S.job.state === 'queued' || S.job.state === 'running'));
     const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
     setText('#nav-tables', snap ? AP.fmtCount(snap.tables) : '');
     setText('#nav-dict', snap && ov.coverage ? `${AP.fmtCount(ov.coverage.documented_columns)}/${AP.fmtCount(ov.coverage.columns)}` : '');
-    setText('#nav-loc', snap ? AP.fmtCount(snap.loc_keys) : '');
+    setText('#nav-loc', snap ? AP.fmtCount(eff ? eff.loc_keys : snap.loc_keys) : '');
     setText('#nav-snapshots', ov && ov.snapshots ? String(ov.snapshots.length) : '');
     setText('#nav-projects', S.projects && S.projects.items ? String(S.projects.items.length) : '');
     setText('#chip-snapshot', snap ? '快照已加载' : '未导入');
@@ -35,7 +36,7 @@
     const side = $('#sidebar-snapshot');
     if (side) {
       side.innerHTML = snap
-        ? `<div>${esc(snap.id)}</div><div>${AP.fmtCount(snap.tables)} 表 · ${AP.fmtCount(snap.rows)} 行 · ${AP.fmtCount(snap.loc_keys)} loc</div><div>${esc(AP.fmtDate(snap.created_at))}</div>`
+        ? `<div>${esc(snap.id)}</div><div>${AP.fmtCount(snap.tables)} 表 · ${AP.fmtCount(eff ? eff.rows : snap.rows)} 行 · ${AP.fmtCount(eff ? eff.loc_keys : snap.loc_keys)} loc</div><div>${esc(AP.fmtDate(snap.created_at))}${eff ? ' · 工程叠加' : ''}</div>`
         : '尚未导入数据快照';
     }
     const importBtn = $('#sidebar-import');
@@ -54,6 +55,26 @@
       snapPill.textContent = snap ? '快照 ' + shortId(snap.id) : '无快照';
       snapPill.title = snap ? snap.id : '还没有导入快照';
     }
+    const projectPill = $('#project-pill');
+    if (projectPill) {
+      const session = S.session;
+      if (session && session.open_project_id && session.project) {
+        const name = session.project.name || session.open_project_id;
+        const layer = (session.layers || []).find((item) => item.id === session.current_layer_id);
+        const rev = session.project.revision != null ? ' · 修订 ' + session.project.revision : '';
+        projectPill.textContent = session.edit_ready
+          ? '工程：' + name + rev + ' · 层：' + (layer ? layer.name : '未选择')
+          : '工程：' + name + rev + '（未就绪）';
+        projectPill.className = 'status-pill ' + (session.edit_ready ? 'ok' : 'warn');
+        projectPill.title = session.edit_ready
+          ? '当前数据 = 快照 + 工程数据；当前编辑层：' + (layer ? layer.name : '未选择')
+          : (session.blocking_reasons || []).join('；');
+      } else {
+        projectPill.textContent = '工程：未打开';
+        projectPill.className = 'status-pill off';
+        projectPill.title = '打开工程页选择要开启的工程';
+      }
+    }
     updateNavActive();
   }
 
@@ -61,6 +82,14 @@
     S.overview = await AP.get('/api/overview');
     updateShell();
     return S.overview;
+  };
+  AP.refreshProjectSession = async () => {
+    S.session = await AP.get('/api/project/session');
+    if (S.session && S.session.cleared_stale) {
+      AP.toast('之前打开的工程文件不可用，已清除打开状态', 'error', { ms: 8000 });
+    }
+    updateShell();
+    return S.session;
   };
   AP.updateShell = updateShell;
 
@@ -526,6 +555,8 @@
     if (rpfmPill) rpfmPill.dataset.nav = 'settings';
     const snapPill = $('#snapshot-pill');
     if (snapPill) snapPill.dataset.nav = 'snapshots';
+    const projectPill = $('#project-pill');
+    if (projectPill) projectPill.dataset.nav = 'projects';
     document.addEventListener('click', (ev) => {
       const nav = ev.target.closest('[data-nav]');
       if (nav) {
@@ -576,6 +607,7 @@
       AP.get('/api/config'),
       AP.get('/api/rpfm/status'),
       AP.get('/api/jobs/latest'),
+      AP.get('/api/project/session'),
     ]);
     if (results[0].status === 'fulfilled') S.overview = results[0].value;
     else AP.toast('读取概览失败：' + (results[0].reason && results[0].reason.message), 'error');
@@ -592,6 +624,9 @@
           S._dismissedJobs.add(job.id);
         }
       }
+    }
+    if (results[4].status === 'fulfilled') {
+      S.session = results[4].value;
     }
     updateShell();
     renderJobDock();

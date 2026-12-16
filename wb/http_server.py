@@ -25,7 +25,7 @@ class HttpError(Exception):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "AttilaWorkbench/0.2"
+    server_version = "AttilaWorkbench/0.3"
     protocol_version = "HTTP/1.1"
     api = None  # 注入 Workbench
 
@@ -147,6 +147,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.projects_list())
             elif path == "/api/project":
                 self.send_json(wb.project_detail(q1("id")))
+            elif path == "/api/project/session":
+                self.send_json(wb.project_session())
             elif path == "/api/loc":
                 key_exact = q1("key_exact") or None
                 self.send_json(wb.loc_list(q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0), key_exact))
@@ -223,6 +225,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.project_duplicate(
                     str(body.get("source_id", "")), str(body.get("name", "")),
                     str(body.get("output_pack_name", ""))))
+            elif path == "/api/project/session/open":
+                self.send_json(wb.project_open(
+                    str(body.get("project_id", "")), body.get("layer_id")))
+            elif path == "/api/project/session/close":
+                self.send_json(wb.project_close(
+                    str(body.get("project_id", "")) or None))
+            elif path == "/api/project/session/layer":
+                self.send_json(wb.project_set_edit_layer(
+                    str(body.get("project_id", "")), body.get("layer_id")))
             elif path == "/api/project/layers":
                 self.send_json(wb.project_add_layer(str(body.get("project_id", "")), body))
             elif path == "/api/project/layers/toggle":
@@ -239,9 +250,16 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("project_id", "")), bool(body.get("ignore_errors", False))))
             elif path == "/api/object/change":
                 self.send_json(wb.object_field_change(
-                    str(body.get("project_id", "")), body.get("layer_id"),
+                    body.get("project_id") or None, body.get("layer_id"),
                     str(body.get("type", "")), str(body.get("key", "")),
                     str(body.get("field_id", "")), body.get("new_value")))
+            elif path == "/api/object/section/change":
+                self.send_json(wb.object_section_change(
+                    str(body.get("type", "")), str(body.get("key", "")),
+                    str(body.get("section_id", "")), str(body.get("action", "")),
+                    body.get("row_key"), body.get("target_key"),
+                    body.get("values") if isinstance(body.get("values"), dict) else {},
+                ))
             elif path == "/api/project/business-operation":
                 self.send_json(wb.project_business_operation(
                     str(body.get("project_id", "")), str(body.get("operation", "")),

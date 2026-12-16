@@ -69,9 +69,20 @@ CREATE TABLE layers(
     reverted_at TEXT,
     sort_order INTEGER NOT NULL
 );
+CREATE TABLE operations(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    layer_id INTEGER NOT NULL,
+    kind TEXT,
+    name TEXT,
+    source_type TEXT,
+    source_detail TEXT,
+    target_json TEXT,
+    created_at TEXT
+);
 CREATE TABLE changes(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     layer_id INTEGER NOT NULL,
+    operation_id INTEGER,
     kind TEXT NOT NULL DEFAULT 'db',
     table_name TEXT,
     row_key TEXT,
@@ -84,6 +95,7 @@ CREATE TABLE changes(
 );
 CREATE INDEX idx_project_changes_layer ON changes(layer_id, id);
 CREATE INDEX idx_project_changes_row ON changes(kind, table_name, row_key);
+CREATE INDEX idx_project_operations_layer ON operations(layer_id, id);
 CREATE TABLE revisions(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at TEXT,
@@ -102,6 +114,61 @@ CREATE TABLE exports(
     validation_json TEXT
 );
 """
+
+
+def _ensure_project_schema(conn: sqlite3.Connection) -> bool:
+    """Migrate older project files to the operation-grouped change schema."""
+    changed = False
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(changes)")}
+    if "operation_id" not in cols:
+        conn.execute("ALTER TABLE changes ADD COLUMN operation_id INTEGER")
+        changed = True
+    exists = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='operations'"
+    ).fetchone()
+    if not exists:
+        conn.execute(
+            "CREATE TABLE operations("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "layer_id INTEGER NOT NULL,"
+            "kind TEXT,"
+            "name TEXT,"
+            "source_type TEXT,"
+            "source_detail TEXT,"
+            "target_json TEXT,"
+            "created_at TEXT"
+            ")"
+        )
+        changed = True
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_project_operations_layer ON operations(layer_id, id)")
+    # Group legacy ungrouped changes into one operation per layer.
+    if changed:
+        legacy = list(conn.execute(
+            "SELECT DISTINCT layer_id FROM changes WHERE operation_id IS NULL"
+        ))
+        for row in legacy:
+            layer = conn.execute("SELECT * FROM layers WHERE id=?", (row[0],)).fetchone()
+            if not layer:
+                continue
+            now = now_iso()
+            cur = conn.execute(
+                "INSERT INTO operations(layer_id,kind,name,source_type,source_detail,target_json,created_at) "
+                "VALUES(?,?,?,?,?,?,?)",
+                (
+                    row[0], "legacy", "历史改动（未分组）",
+                    (layer["source_type"] if layer else "manual"),
+                    (layer["source_detail"] if layer else ""),
+                    compact_json({"legacy": True}), now,
+                ),
+            )
+            conn.execute(
+                "UPDATE changes SET operation_id=? WHERE layer_id=? AND operation_id IS NULL",
+                (cur.lastrowid, row[0]),
+            )
+    conn.execute("PRAGMA user_version = 2")
+    if changed:
+        conn.commit()
+    return changed
 
 
 class ProjectError(ValueError):
@@ -478,6 +545,16 @@ class ProjectManager:
         self.projects_dir = cfgmod.PROJECT_DIR
         self.exports_dir = cfgmod.DATA_DIR / "exports"
         self.exports_dir.mkdir(parents=True, exist_ok=True)
+        for path in self.projects_dir.glob("*.atilaproj"):
+            try:
+                conn = sqlite3.connect(str(path))
+                conn.row_factory = sqlite3.Row
+                try:
+                    _ensure_project_schema(conn)
+                finally:
+                    conn.close()
+            except Exception:
+                pass
 
     # ---------- 文件/路径 ----------
 
@@ -492,6 +569,8 @@ class ProjectManager:
             raise FileNotFoundError("工程不存在：%s" % project_id)
         conn = sqlite3.connect(str(path))
         conn.row_factory = sqlite3.Row
+        if not readonly:
+            _ensure_project_schema(conn)
         if readonly:
             conn.execute("PRAGMA query_only=ON")
         return conn
@@ -568,7 +647,7 @@ class ProjectManager:
         conn.row_factory = sqlite3.Row
         try:
             conn.executescript(PROJECT_SCHEMA_SQL)
-            conn.execute("PRAGMA user_version = 1")
+            conn.execute("PRAGMA user_version = 2")
             now = now_iso()
             _set_meta(conn, "project_id", project_id)
             _set_meta(conn, "name", name)
@@ -636,8 +715,12 @@ class ProjectManager:
                 "SELECT id,name,description,source_type,source_detail,author,created_at,enabled,"
                 "disabled_at,reverted_at,sort_order FROM layers ORDER BY sort_order, id"
             )]
+            source_operations = [dict(r) for r in source_conn.execute(
+                "SELECT id,layer_id,kind,name,source_type,source_detail,target_json,created_at "
+                "FROM operations ORDER BY id"
+            )]
             source_changes = [dict(r) for r in source_conn.execute(
-                "SELECT id,layer_id,kind,table_name,row_key,column_name,operation,old_value_json,"
+                "SELECT id,layer_id,operation_id,kind,table_name,row_key,column_name,operation,old_value_json,"
                 "new_value_json,old_source_json,created_at FROM changes ORDER BY id"
             )]
         finally:
@@ -659,12 +742,22 @@ class ProjectManager:
                         layer["disabled_at"], layer["reverted_at"], layer["sort_order"],
                     ),
                 )
+            for operation in source_operations:
+                new_conn.execute(
+                    "INSERT INTO operations(id,layer_id,kind,name,source_type,source_detail,target_json,created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?)",
+                    (
+                        operation["id"], operation["layer_id"], operation["kind"], operation["name"],
+                        operation["source_type"], operation["source_detail"], operation["target_json"],
+                        operation["created_at"],
+                    ),
+                )
             for change in source_changes:
                 new_conn.execute(
-                    "INSERT INTO changes(id,layer_id,kind,table_name,row_key,column_name,operation,old_value_json,"
-                    "new_value_json,old_source_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO changes(id,layer_id,operation_id,kind,table_name,row_key,column_name,operation,old_value_json,"
+                    "new_value_json,old_source_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
-                        change["id"], change["layer_id"], change["kind"], change["table_name"],
+                        change["id"], change["layer_id"], change["operation_id"], change["kind"], change["table_name"],
                         change["row_key"], change["column_name"], change["operation"], change["old_value_json"],
                         change["new_value_json"], change["old_source_json"], change["created_at"],
                     ),
@@ -916,13 +1009,79 @@ class ProjectManager:
             meta = _meta_all(conn)
             layers = [dict(r) for r in conn.execute("SELECT * FROM layers ORDER BY sort_order, id")]
             changes = [dict(r) for r in conn.execute("SELECT * FROM changes ORDER BY id")]
+            operations_rows = [dict(r) for r in conn.execute(
+                "SELECT o.*, l.name AS layer_name, l.enabled AS layer_enabled, "
+                "l.reverted_at AS layer_reverted_at "
+                "FROM operations o LEFT JOIN layers l ON l.id=o.layer_id ORDER BY o.id"
+            )]
             revisions = [dict(r) for r in conn.execute("SELECT * FROM revisions ORDER BY id DESC LIMIT 200")]
             exports = [dict(r) for r in conn.execute("SELECT * FROM exports ORDER BY id DESC LIMIT 100")]
             change_counts = {}
+            operation_counts = {}
             for c in changes:
                 change_counts[c["layer_id"]] = change_counts.get(c["layer_id"], 0) + 1
+            for op in operations_rows:
+                operation_counts[op["layer_id"]] = operation_counts.get(op["layer_id"], 0) + 1
             for l in layers:
                 l["change_count"] = change_counts.get(l["id"], 0)
+                l["operation_count"] = operation_counts.get(l["id"], 0)
+            operations = []
+            changes_by_operation = {}
+            for c in changes:
+                changes_by_operation.setdefault(c.get("operation_id"), []).append(c)
+            for op in operations_rows:
+                target = {}
+                try:
+                    target = json.loads(op.get("target_json") or "{}")
+                except Exception:
+                    target = {}
+                rows = {}
+                for c in changes_by_operation.get(op["id"], []):
+                    if c.get("kind") == "loc":
+                        row_key = ("loc", None, c.get("row_key"))
+                        row = rows.get(row_key)
+                        if row is None:
+                            row = {
+                                "kind": "loc", "table": None, "row_key": c.get("row_key"),
+                                "action": c.get("operation"), "changes": [],
+                            }
+                            rows[row_key] = row
+                    else:
+                        row_key = ("db", c.get("table_name"), c.get("row_key"))
+                        row = rows.get(row_key)
+                        if row is None:
+                            row = {
+                                "kind": "db", "table": c.get("table_name"),
+                                "row_key": c.get("row_key"), "action": c.get("operation"),
+                                "changes": [],
+                            }
+                            rows[row_key] = row
+                    row["changes"].append(c)
+                    if c.get("operation") in ("insert", "delete"):
+                        row["action"] = c.get("operation")
+                row_list = []
+                for (kind, table, row_key), row in rows.items():
+                    row["change_count"] = len(row["changes"])
+                    row_list.append(row)
+                row_list.sort(key=lambda item: (
+                    item.get("table") or "", item.get("row_key") or ""
+                ))
+                operations.append({
+                    "id": op["id"], "layer_id": op["layer_id"],
+                    "layer_name": op.get("layer_name") or "",
+                    "layer_enabled": bool(op.get("layer_enabled")),
+                    "layer_reverted_at": op.get("layer_reverted_at"),
+                    "kind": op.get("kind") or "",
+                    "name": op.get("name") or "",
+                    "source_type": op.get("source_type") or "",
+                    "source_type_label": SOURCE_TYPES.get(op.get("source_type"), op.get("source_type") or ""),
+                    "source_detail": op.get("source_detail") or "",
+                    "target": target, "created_at": op.get("created_at") or "",
+                    "rows": row_list,
+                    "row_count": len(row_list),
+                    "change_count": len(changes_by_operation.get(op["id"], [])),
+                    "table_count": len({row.get("table") for row in row_list if row.get("table")}),
+                })
             baseline_manifest = {}
             try:
                 baseline_manifest = json.loads(meta.get("baseline_manifest_json") or "{}")
@@ -973,6 +1132,7 @@ class ProjectManager:
                     "layer_count": len(baseline_manifest.get("layers", [])),
                 },
                 "drift": drift, "layers": layers, "changes": changes,
+                "operations": operations,
                 "revisions": revisions, "exports": exports,
                 "preview": preview, "preview_error": preview_error,
                 "export_plan": export_plan,
@@ -1911,9 +2071,15 @@ class ProjectManager:
                 (layer_name, description, "business_operation", source_detail, author, now, max_order + 1),
             )
             layer_id = cur.lastrowid
-            added = self._apply_changes_to_layer(conn, baseline_conn, project_id, layer_id, changes)
+            operation_id = self._create_operation(
+                conn, layer_id, "business_operation", layer_name, "business_operation",
+                source_detail,
+                {"operation": "batch_unlock_units", "layer_name": layer_name},
+            )
+            added = self._apply_changes_to_layer(
+                conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
             revision = self._bump_revision(conn, "business_operation", {
-                "operation": "batch_unlock_units", "layer_id": layer_id,
+                "operation": "batch_unlock_units", "layer_id": layer_id, "operation_id": operation_id,
                 "inserted": len(added), "skipped_existing": skipped,
                 "params": {
                     "units": units, "building_levels": resolved_levels,
@@ -2138,9 +2304,16 @@ class ProjectManager:
                 (layer_name, description, "business_operation", source_detail, author, now, max_order + 1),
             )
             layer_id = cur.lastrowid
-            added = self._apply_changes_to_layer(conn, baseline_conn, project_id, layer_id, changes)
+            operation_id = self._create_operation(
+                conn, layer_id, "business_operation", layer_name, "business_operation",
+                source_detail,
+                {"operation": "clone_unit", "layer_name": layer_name},
+            )
+            added = self._apply_changes_to_layer(
+                conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
             revision = self._bump_revision(conn, "business_operation", {
-                "operation": "clone_unit", "layer_id": layer_id, "inserted": len(added),
+                "operation": "clone_unit", "layer_id": layer_id, "operation_id": operation_id,
+                "inserted": len(added),
                 "table_counts": counts, "loc_keys": loc_keys, "warnings": warnings,
                 "params": {
                     "source_unit": source_unit, "new_unit": new_unit,
@@ -2299,9 +2472,15 @@ class ProjectManager:
                 (layer_name, description, "business_operation", source_detail, author, now, max_order + 1),
             )
             layer_id = cur.lastrowid
-            added = self._apply_changes_to_layer(conn, baseline_conn, project_id, layer_id, changes)
+            operation_id = self._create_operation(
+                conn, layer_id, "business_operation", layer_name, "business_operation",
+                source_detail,
+                {"operation": "batch_unit_abilities", "layer_name": layer_name},
+            )
+            added = self._apply_changes_to_layer(
+                conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
             revision = self._bump_revision(conn, "business_operation", {
-                "operation": "batch_unit_abilities", "layer_id": layer_id,
+                "operation": "batch_unit_abilities", "layer_id": layer_id, "operation_id": operation_id,
                 "inserted": inserted, "deleted": deleted, "skipped": skipped,
                 "params": {
                     "units": units, "abilities": abilities, "mode": mode,
@@ -2323,7 +2502,22 @@ class ProjectManager:
             if baseline_conn:
                 baseline_conn.close()
 
-    def add_changes(self, project_id: str, layer_id: int, changes: list[dict]) -> dict:
+    def _create_operation(self, conn: sqlite3.Connection, layer_id: int, kind: str, name: str,
+                          source_type: str = "manual", source_detail: str = "",
+                          target: dict | None = None) -> int:
+        cur = conn.execute(
+            "INSERT INTO operations(layer_id,kind,name,source_type,source_detail,target_json,created_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (
+                layer_id, kind or "manual_changes", name or "手动改动",
+                source_type or "manual", source_detail or "",
+                compact_json(target or {}), now_iso(),
+            ),
+        )
+        return cur.lastrowid
+
+    def add_changes(self, project_id: str, layer_id: int, changes: list[dict],
+                    operation: dict | None = None) -> dict:
         if not isinstance(changes, list) or not changes:
             raise ProjectError("没有提供改动")
         conn = self._open(project_id, readonly=False)
@@ -2339,10 +2533,26 @@ class ProjectManager:
                 raise ProjectError("该变更层已撤回，不能继续添加改动")
             if not layer["enabled"]:
                 raise ProjectError("请先启用该变更层再添加改动")
-            added = self._apply_changes_to_layer(conn, baseline_conn, project_id, layer_id, changes)
-            self._bump_revision(conn, "changes_added", {"layer_id": layer_id, "change_ids": [c["id"] for c in added]})
+            operation = operation if isinstance(operation, dict) else {}
+            operation_id = self._create_operation(
+                conn, layer_id,
+                str(operation.get("kind") or "manual_changes"),
+                str(operation.get("name") or "手动改动"),
+                str(operation.get("source_type") or layer["source_type"] or "manual"),
+                str(operation.get("source_detail") or layer["source_detail"] or ""),
+                operation.get("target") if isinstance(operation.get("target"), dict) else {},
+            )
+            added = self._apply_changes_to_layer(
+                conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
+            self._bump_revision(conn, "changes_added", {
+                "layer_id": layer_id, "operation_id": operation_id,
+                "change_ids": [c["id"] for c in added],
+            })
             conn.commit()
-            return {"layer": dict(layer), "changes": added, "revision": int(_meta_get(conn, "revision", "0"))}
+            return {
+                "layer": dict(layer), "operation_id": operation_id,
+                "changes": added, "revision": int(_meta_get(conn, "revision", "0")),
+            }
         except Exception:
             conn.rollback()
             raise
@@ -2352,7 +2562,8 @@ class ProjectManager:
                 baseline_conn.close()
 
     def _apply_changes_to_layer(self, conn: sqlite3.Connection, baseline_conn: sqlite3.Connection,
-                                project_id: str, layer_id: int, changes: list[dict]) -> list[dict]:
+                                project_id: str, layer_id: int, changes: list[dict],
+                                operation_id: int | None = None) -> list[dict]:
         overlay = ProjectOverlay(project_id, conn, baseline_conn)
         added = []
         for raw in changes:
@@ -2360,27 +2571,29 @@ class ProjectManager:
                 raise ProjectError("改动必须是对象")
             kind = raw.get("kind", "db")
             if kind == "db":
-                added.append(self._add_db_change(conn, baseline_conn, overlay, layer_id, raw))
+                added.append(self._add_db_change(
+                    conn, baseline_conn, overlay, layer_id, raw, operation_id=operation_id))
             elif kind == "loc":
-                added.append(self._add_loc_change(conn, baseline_conn, overlay, layer_id, raw))
+                added.append(self._add_loc_change(
+                    conn, baseline_conn, overlay, layer_id, raw, operation_id=operation_id))
             else:
                 raise ProjectError("不支持的改动类型：%s" % kind)
         return added
 
     def _insert_change(self, conn, layer_id, kind, table, row_key, column, operation,
-                       old_value, new_value, old_source, created_at):
+                       old_value, new_value, old_source, created_at, operation_id=None):
         cur = conn.execute(
-            "INSERT INTO changes(layer_id,kind,table_name,row_key,column_name,operation,"
-            "old_value_json,new_value_json,old_source_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO changes(layer_id,operation_id,kind,table_name,row_key,column_name,operation,"
+            "old_value_json,new_value_json,old_source_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             (
-                layer_id, kind, table, row_key, column, operation,
+                layer_id, operation_id, kind, table, row_key, column, operation,
                 None if old_value is None and operation in ("insert",) else compact_json(old_value),
                 compact_json(new_value), compact_json(old_source) if old_source is not None else None, created_at,
             ),
         )
         return cur.lastrowid
 
-    def _add_db_change(self, conn, baseline_conn, overlay, layer_id, raw):
+    def _add_db_change(self, conn, baseline_conn, overlay, layer_id, raw, operation_id=None):
         operation = raw.get("operation")
         table = raw.get("table_name") or raw.get("table")
         if not table:
@@ -2404,7 +2617,7 @@ class ProjectManager:
             if old_value == new_value:
                 raise ProjectError("字段值没有变化")
             cid = self._insert_change(conn, layer_id, "db", table, row_key, column, "update",
-                                      old_value, new_value, current["source"], now)
+                                      old_value, new_value, current["source"], now, operation_id=operation_id)
             return {"id": cid, "kind": "db", "operation": "update", "table_name": table,
                     "row_key": row_key, "column_name": column, "new_value": new_value}
         if operation == "insert":
@@ -2422,7 +2635,7 @@ class ProjectManager:
             if current["present"]:
                 raise ProjectError("行已存在，不能新增：%s / %s" % (table, row_key))
             cid = self._insert_change(conn, layer_id, "db", table, row_key, "*", "insert",
-                                      None, full, None, now)
+                                      None, full, None, now, operation_id=operation_id)
             return {"id": cid, "kind": "db", "operation": "insert", "table_name": table,
                     "row_key": row_key, "column_name": "*"}
         if operation == "delete":
@@ -2433,12 +2646,12 @@ class ProjectManager:
             if not current["present"]:
                 raise ProjectError("行不存在：%s / %s" % (table, row_key))
             cid = self._insert_change(conn, layer_id, "db", table, row_key, "*", "delete",
-                                      current["data"], None, current["source"], now)
+                                      current["data"], None, current["source"], now, operation_id=operation_id)
             return {"id": cid, "kind": "db", "operation": "delete", "table_name": table,
                     "row_key": row_key, "column_name": "*"}
         raise ProjectError("不支持的 DB 操作：%s" % operation)
 
-    def _add_loc_change(self, conn, baseline_conn, overlay, layer_id, raw):
+    def _add_loc_change(self, conn, baseline_conn, overlay, layer_id, raw, operation_id=None):
         operation = raw.get("operation")
         key = str(raw.get("key", ""))
         if not key:
@@ -2479,7 +2692,7 @@ class ProjectManager:
             old_text = None
             old_source = None
         cid = self._insert_change(conn, layer_id, "loc", None, key, "text", operation,
-                                  old_text, new_text, old_source, now_iso())
+                                  old_text, new_text, old_source, now_iso(), operation_id=operation_id)
         return {"id": cid, "kind": "loc", "operation": operation, "row_key": key, "new_text": new_text}
 
     def export_project(self, project_id: str, output_dir: str | None = None, ignore_errors: bool = False) -> dict:
