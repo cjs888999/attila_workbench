@@ -43,6 +43,7 @@
 
   AP.openProject = async (projectId) => {
     const s = state();
+    AP.pushReturnState();
     s.currentId = projectId;
     s.detail = null;
     S.view = 'projects';
@@ -142,6 +143,7 @@
         ${s.items.length ? `<div class="grid-cards project-grid">${cards}</div>` : `<div class="empty-state">还没有工程文件。点「新建工程」创建一个。</div>`}`;
       root.querySelector('#proj-new').addEventListener('click', () => openCreateProjectModal(s));
       AP.$$('[data-project-open]', root).forEach((btn) => btn.addEventListener('click', async () => {
+        AP.pushReturnState();
         s.currentId = btn.dataset.projectOpen;
         s.detail = null;
         await AP.renderView();
@@ -251,6 +253,7 @@
             if (!pack) throw new Error('请填写输出 pack 名');
             const detail = await AP.post('/api/projects', { name, output_pack_name: pack, snapshot_id: snapshotId });
             close();
+            AP.pushReturnState();
             s.currentId = detail.id;
             s.detail = detail;
             s.items = null;
@@ -749,9 +752,11 @@
     try {
       detail = await AP.get('/api/project' + AP.query({ id: s.currentId }));
     } catch (e) {
-      root.innerHTML = `<button class="back-link" id="proj-back">← 返回工程列表</button><div class="notice error">${esc(e.message)}</div>`;
+      root.innerHTML = `<button class="back-link" id="proj-back">${AP.backLabel('← 返回工程列表')}</button><div class="notice error">${esc(e.message)}</div>`;
       const back = root.querySelector('#proj-back');
-      if (back) back.addEventListener('click', async () => { s.currentId = null; s.detail = null; await AP.renderView(); });
+      if (back) back.addEventListener('click', async () => {
+        if (!(await AP.goBack())) { s.currentId = null; s.detail = null; await AP.renderView(); }
+      });
       return;
     }
     s.detail = detail;
@@ -772,7 +777,7 @@
     const errorCount = detail.validation && detail.validation.counts ? (detail.validation.counts.errors || 0) : 0;
     const layersHtml = (detail.layers || []).map((l) => layerHtml(l, changesByLayer[l.id] || [], detail)).join('') || '<div class="empty-state">还没有变更层。先创建一层，再添加改动。</div>';
     root.innerHTML = `
-      <button class="back-link" id="proj-back">← 返回工程列表</button>
+      <button class="back-link" id="proj-back">${AP.backLabel('← 返回工程列表')}</button>
       <div class="card panel" style="margin-bottom:14px">
         <div class="section-head">
           <div>
@@ -839,7 +844,7 @@
       <div class="card panel">${revisionsHtml(detail)}</div>`;
 
     root.querySelector('#proj-back').addEventListener('click', async () => {
-      s.currentId = null; s.detail = null; await AP.renderView();
+      if (!(await AP.goBack())) { s.currentId = null; s.detail = null; await AP.renderView(); }
     });
     const sessionToggle = root.querySelector('#proj-session-toggle');
     if (sessionToggle) sessionToggle.addEventListener('click', async () => {

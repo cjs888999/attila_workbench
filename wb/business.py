@@ -97,6 +97,12 @@ FACTION_REVERSE_RELATION_LABELS = {
 FACTION_REVERSE_SKIP_TABLES = {
     "faction_to_faction_groups_junctions",
     "faction_political_parties_junctions",
+    "commander_unit_permissions",
+    "units_custom_battle_permissions",
+}
+
+FACTION_REVERSE_NOTES = {
+    "unit_variants": "兵种变体决定该派系的模型外观和兵种卡；纯兵种包可以把 faction 留空作为通用外观。它不决定兵种是否可用或能否作为将军卫队；模型/贴图文件在资源页替换。",
 }
 
 FACTION_REVERSE_UNIT_COLUMNS = {
@@ -875,41 +881,9 @@ class BusinessResolver:
                 "items": items, "total": len(matched), "truncated": len(matched) > limit,
                 "relation": relation_id, "error": None, "derived": True,
                 "target_object": target_obj.get("id", "") if target_obj else "",
-                "note": relation.get("role_zh") or "",
+                "note": relation.get("role_zh") or FACTION_REVERSE_NOTES.get(from_table, ""),
             })
         return out
-
-    def _faction_military_group_unit_items(self, faction_key: str) -> tuple[list[dict], str]:
-        faction_row = self._row("factions", faction_key)
-        if not faction_row:
-            return [], "派系不存在：%s" % faction_key
-        group_key = str((faction_row.get("data") or {}).get("military_group") or "")
-        if not group_key:
-            return [], "该派系没有填写军事组（military_group）。"
-        unit_keys = []
-        for row in self._rows("units_to_groupings_military_permissions", "military_group", group_key):
-            unit_key = str((row.get("data") or {}).get("unit") or "")
-            if unit_key and unit_key not in unit_keys:
-                unit_keys.append(unit_key)
-        items = []
-        for unit_key in unit_keys:
-            unit_row = self._row("main_units", unit_key)
-            if not unit_row:
-                continue
-            data = dict(unit_row.get("data") or {})
-            data["military_group"] = group_key
-            items.append({
-                "key": unit_key, "display": self._unit_display_by_key(unit_key),
-                "data": data, "source": unit_row["source"],
-                "target_object": "units", "target_key": unit_key,
-            })
-        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
-        note = (
-            "通过派系军事组字段反查 units_to_groupings_military_permissions："
-            "军事组 %s，%s 个兵种。这里列出军事组权限，不等同于单个建筑/科技解锁后的实际可招募列表。"
-            % (group_key, len(items))
-        )
-        return items, note
 
     def _faction_technology_items(self, row: dict, campaign: str) -> tuple[list[dict], str]:
         faction_key = str((row.get("data") or {}).get("key") or row.get("row_key") or "")
@@ -1792,9 +1766,6 @@ class BusinessResolver:
                     items, note = self._faction_trait_effect_items(str(faction_key), group=True)
                 elif resolver == "faction_chains":
                     items, note = self._faction_available_chain_items(row, campaign)
-                elif resolver == "faction_military_group_units":
-                    faction_key = (row["data"] or {}).get("key") or row["row_key"]
-                    items, note = self._faction_military_group_unit_items(str(faction_key))
                 elif resolver == "faction_technology":
                     items, note = self._faction_technology_items(row, campaign)
                 elif resolver == "chain_factions":
@@ -2491,6 +2462,7 @@ class BusinessResolver:
                 "name_en": section.get("name_en", ""), "table": section.get("table", ""),
                 "columns": section.get("columns") or [], "items": [], "total": 0, "truncated": False,
                 "relation": section.get("relation", ""), "error": None,
+                "note": section.get("note", ""),
             }
             edit_spec = self._section_edit_spec(section)
             if edit_spec:
@@ -2597,7 +2569,7 @@ class BusinessResolver:
             reverse_sections = []
             if obj.get("id") == "factions":
                 reverse_sections = self._faction_reverse_sections(row)
-            sections = derived_sections + reverse_sections + sections
+            sections = derived_sections + sections + reverse_sections
         result = {
             "type": self.object_def(obj), "key": key, "display": str(display),
             "source": row["source"], "fields": fields, "sections": sections,

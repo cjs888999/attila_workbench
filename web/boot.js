@@ -7,6 +7,8 @@
   const esc = AP.esc;
 
   let pollTimer = null;
+  const navStack = [];
+  const MAX_NAV_STACK = 50;
 
   function shortId(id) {
     if (!id) return '';
@@ -115,10 +117,122 @@
   }
   AP.renderView = renderView;
 
-  AP.go = async (view) => {
+  AP.canGoBack = () => navStack.length > 0;
+  AP.backLabel = (fallback) => (navStack.length ? '← 返回上一页' : fallback);
+
+  function captureReturnState() {
+    const view = S.view;
+    if (view === 'business') {
+      const b = S.business || {};
+      return {
+        view,
+        business: {
+          typeId: b.typeId || null, key: b.key || null, q: b.q || '',
+          campaign: b.campaign || null, campaigns: b.campaigns || null,
+        },
+      };
+    }
+    if (view === 'techtree') {
+      const t = S.techTree || {};
+      return {
+        view,
+        techTree: {
+          campaign: t.campaign || null, faction: t.faction || null,
+          campaigns: t.campaigns || null, factions: t.factions || null,
+          category: t.category || null,
+        },
+      };
+    }
+    if (view === 'table') {
+      return {
+        view, tableName: S.tableName || null, tableTab: S.tableTab || 'rows',
+        rowsQ: (S.rows && S.rows.q) || '',
+      };
+    }
+    if (view === 'tables') {
+      return { view, tablesQ: (S.tables && S.tables.q) || '' };
+    }
+    if (view === 'projects') {
+      const p = S.projects || {};
+      return { view, projects: { currentId: p.currentId || null } };
+    }
+    return { view };
+  }
+
+  AP.pushReturnState = () => {
+    navStack.push(captureReturnState());
+    if (navStack.length > MAX_NAV_STACK) navStack.shift();
+  };
+
+  AP.discardReturnState = () => {
+    navStack.pop();
+  };
+
+  function restoreReturnState(state) {
+    const view = state && state.view ? state.view : 'overview';
+    S.view = AP.views[view] ? view : 'overview';
+    if (S.view === 'business') {
+      const snap = state.business || {};
+      if (!S.business) {
+        S.business = {
+          types: null, typeId: null, key: null, q: '', items: [], total: 0,
+          offset: 0, loading: false, detail: null, projectId: null, projects: null,
+          projectInfo: null, campaign: null, campaigns: null,
+        };
+      }
+      Object.assign(S.business, {
+        typeId: snap.typeId || null, key: snap.key || null, q: snap.q || '',
+        campaign: snap.campaign || null, campaigns: snap.campaigns || null,
+        detail: null, items: [], total: 0, offset: 0, loading: false,
+      });
+    } else if (S.view === 'techtree') {
+      if (!S.techTree) {
+        S.techTree = {
+          campaign: null, faction: null, data: null, campaigns: null, factions: null,
+          loading: false, category: null, nodeDetails: {},
+        };
+      }
+      Object.assign(S.techTree, state.techTree || {}, { data: null, loading: false });
+    } else if (S.view === 'table') {
+      S.tableName = state.tableName || null;
+      S.tableTab = state.tableTab || 'rows';
+      S.tableDetail = null;
+      S.dictionary = null;
+      S.rows = {
+        q: state.rowsQ || '', items: [], total: 0, offset: 0,
+        columns: [], loading: false,
+      };
+    } else if (S.view === 'tables') {
+      if (!S.tables) S.tables = { q: '', items: [], total: 0, offset: 0, loading: false };
+      S.tables.q = state.tablesQ || '';
+      S.tables.items = [];
+      S.tables.total = 0;
+      S.tables.offset = 0;
+      S.tables.loading = false;
+    } else if (S.view === 'projects') {
+      if (!S.projects) S.projects = { items: null, currentId: null, detail: null, loading: false };
+      S.projects.currentId = state.projects && state.projects.currentId ? state.projects.currentId : null;
+      S.projects.detail = null;
+      S.projects.items = null;
+    }
+  }
+
+  AP.goBack = async () => {
+    if (!navStack.length) return false;
+    if (!confirmLeaveDictionary()) return true;
+    const state = navStack.pop();
+    AP.closeModal();
+    restoreReturnState(state);
+    window.scrollTo(0, 0);
+    await renderView();
+    return true;
+  };
+
+  AP.go = async (view, options = {}) => {
     if (!view) view = 'overview';
     if (!AP.views[view]) view = 'overview';
     if (!confirmLeaveDictionary()) return;
+    if (!(options && options.keepReturnStack)) navStack.length = 0;
     AP.closeModal();
     S.view = view;
     if (view === 'business' && S.business) {
@@ -147,6 +261,7 @@
   AP.openTable = async (name, tab) => {
     if (!name) return;
     if (!confirmLeaveDictionary()) return;
+    AP.pushReturnState();
     AP.closeModal();
     S.view = 'table';
     S.tableName = name;

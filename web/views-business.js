@@ -135,6 +135,7 @@
 
   async function openBusinessObject(typeId, key) {
     if (!typeId || !key) return;
+    AP.pushReturnState();
     const b = businessState();
     b.typeId = typeId;
     b.key = key;
@@ -214,6 +215,7 @@
     holder.addEventListener('click', async (ev) => {
       const row = ev.target.closest('tr[data-biz-key]');
       if (row) {
+        AP.pushReturnState();
         b.key = row.dataset.bizKey;
         b.detail = null;
         await AP.renderView();
@@ -423,11 +425,13 @@
         campaign: b.campaign || undefined,
       }));
     } catch (e) {
-      root.innerHTML = `<button class="back-link" id="biz-detail-back">← 返回列表</button>
+      root.innerHTML = `<button class="back-link" id="biz-detail-back">${AP.backLabel('← 返回列表')}</button>
         <div class="toolbar"><span class="faint small">工程由工程页统一开启；本页显示当前打开工程的叠加结果。</span><span class="spacer"></span><button class="btn btn-sm" data-nav="projects">工程页</button></div>
         <div class="notice error">${esc(e.message)}</div>`;
       const back = root.querySelector('#biz-detail-back');
-      if (back) back.addEventListener('click', async () => { b.key = null; await AP.renderView(); });
+      if (back) back.addEventListener('click', async () => {
+        if (!(await AP.goBack())) { b.key = null; b.detail = null; await AP.renderView(); }
+      });
       return;
     }
     if (S.view !== 'business' || b.typeId === null || !b.key) return;
@@ -446,7 +450,7 @@
       : '快照视角';
     AP.setHeader('业务对象', detail.display || detail.key, `${type.name_zh || b.typeId} · ${detail.key} · ${viewLabel}`);
     root.innerHTML = `
-      <button class="back-link" id="biz-detail-back">← 返回${esc(type.name_zh || '列表')}</button>
+      <button class="back-link" id="biz-detail-back">${AP.backLabel('← 返回' + (type.name_zh || '列表'))}</button>
       <div class="toolbar">
         ${campaignSelectHtml(detail)}
         <span class="faint small">${session.open_project_id ? '显示当前打开工程的叠加结果和来源；未改动字段仍显示原 pack。' : '当前未打开工程，显示快照数据；开启工程后可在此直接编辑。'}</span>
@@ -483,9 +487,7 @@
       </details>`;
     const back = root.querySelector('#biz-detail-back');
     if (back) back.addEventListener('click', async () => {
-      b.key = null;
-      b.detail = null;
-      await AP.renderView();
+      if (!(await AP.goBack())) { b.key = null; b.detail = null; await AP.renderView(); }
     });
     const exportDetail = root.querySelector('#biz-export-detail');
     if (exportDetail) exportDetail.addEventListener('click', () => openBusinessExportModal(detail));
@@ -1361,7 +1363,13 @@
   });
 
   AP.openBusinessObject = async (typeId, key, campaign = null) => {
-    await AP.go('business');
+    if (!typeId || !key) return;
+    AP.pushReturnState();
+    await AP.go('business', { keepReturnStack: true });
+    if (S.view !== 'business') {
+      AP.discardReturnState();
+      return;
+    }
     const b = businessState();
     b.typeId = typeId;
     b.key = key || null;

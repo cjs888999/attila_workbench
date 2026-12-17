@@ -1081,6 +1081,9 @@ class Workbench:
                     row_values[field] = maximum + 1
                 for col in key_columns:
                     if row_values.get(col) in (None, ""):
+                        field_type = str((columns.get(col) or {}).get("field_type") or "")
+                        if field_type.startswith("Optional"):
+                            continue
                         raise ValueError("新增行缺少主键列：%s" % col)
                 changes = [{
                     "kind": "db", "operation": "insert",

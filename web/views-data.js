@@ -208,7 +208,7 @@
       ['sources', '来源与文件', (detail.files || []).length],
     ];
     root.innerHTML = `
-      <button class="back-link" id="table-back">← 返回数据表列表</button>
+      <button class="back-link" id="table-back">${AP.backLabel('← 返回数据表列表')}</button>
       <div class="detail-head">
         ${zhName ? `<h2 class="detail-title">${esc(zhName)}</h2>` : ''}
         <div class="detail-keyline">
@@ -223,7 +223,9 @@
       </div>
       <div id="table-tab-body"></div>`;
     const back = root.querySelector('#table-back');
-    if (back) back.addEventListener('click', () => AP.go('tables'));
+    if (back) back.addEventListener('click', async () => {
+      if (!(await AP.goBack())) await AP.go('tables');
+    });
     AP.$$('#table-tabs [data-tab]', root).forEach((btn) => {
       btn.addEventListener('click', () => {
         const next = btn.dataset.tab;
