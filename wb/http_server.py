@@ -13,7 +13,7 @@ from .jobs import JobBusyError
 from .rpfm import RpfmError, RpfmExternalStop
 from .service import Workbench
 
-MAX_BODY = 32 * 1024 * 1024
+MAX_BODY = 256 * 1024 * 1024
 
 
 class HttpError(Exception):
@@ -186,6 +186,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.loc_list(q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0), key_exact))
             elif path == "/api/loc/history":
                 self.send_json(wb.loc_history(q1("key")))
+            elif path == "/api/resources":
+                self.send_json(wb.resource_list(
+                    q1("q"), q1("type") or "", int(q1("limit", "100") or 100),
+                    int(q1("offset", "0") or 0)))
+            elif path == "/api/resource":
+                self.send_json(wb.resource_preview(q1("path")))
+            elif path == "/api/resource/raw":
+                data, filename = wb.resource_raw(q1("path"))
+                self.send_download(data, filename, mimetypes.guess_type(filename)[0] or "application/octet-stream")
             elif path == "/api/layers":
                 self.send_json(wb.layers())
             elif path == "/api/snapshots/import-options":
@@ -279,6 +288,11 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/project/changes":
                 self.send_json(wb.project_add_changes(
                     str(body.get("project_id", "")), body.get("layer_id"), body.get("changes")))
+            elif path == "/api/project/file-changes":
+                self.send_json(wb.project_add_file_changes(
+                    str(body.get("project_id", "")), body.get("layer_id"),
+                    body.get("files") if isinstance(body.get("files"), list) else [],
+                    body.get("operation") if isinstance(body.get("operation"), dict) else None))
             elif path == "/api/project/export":
                 self.send_json(wb.project_export(
                     str(body.get("project_id", "")), bool(body.get("ignore_errors", False))))

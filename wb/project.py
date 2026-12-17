@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import sqlite3
 import time
@@ -96,6 +97,24 @@ CREATE TABLE changes(
 CREATE INDEX idx_project_changes_layer ON changes(layer_id, id);
 CREATE INDEX idx_project_changes_row ON changes(kind, table_name, row_key);
 CREATE INDEX idx_project_operations_layer ON operations(layer_id, id);
+CREATE TABLE file_blobs(
+    sha256 TEXT PRIMARY KEY,
+    content BLOB NOT NULL,
+    size INTEGER NOT NULL,
+    created_at TEXT
+);
+CREATE TABLE file_changes(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    layer_id INTEGER NOT NULL,
+    operation_id INTEGER,
+    path TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    content_sha256 TEXT,
+    size INTEGER,
+    created_at TEXT
+);
+CREATE INDEX idx_project_file_changes_layer ON file_changes(layer_id, id);
+CREATE INDEX idx_project_file_changes_path ON file_changes(path);
 CREATE TABLE revisions(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at TEXT,
@@ -141,6 +160,26 @@ def _ensure_project_schema(conn: sqlite3.Connection) -> bool:
         )
         changed = True
     conn.execute("CREATE INDEX IF NOT EXISTS idx_project_operations_layer ON operations(layer_id, id)")
+    file_tables_existed = bool(conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_changes'"
+    ).fetchone()) and bool(conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_blobs'"
+    ).fetchone())
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS file_blobs("
+        "sha256 TEXT PRIMARY KEY, content BLOB NOT NULL, size INTEGER NOT NULL, created_at TEXT"
+        ")"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS file_changes("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, layer_id INTEGER NOT NULL, operation_id INTEGER,"
+        "path TEXT NOT NULL, operation TEXT NOT NULL, content_sha256 TEXT, size INTEGER, created_at TEXT"
+        ")"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_project_file_changes_layer ON file_changes(layer_id, id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_project_file_changes_path ON file_changes(path)")
+    if not file_tables_existed:
+        changed = True
     # Group legacy ungrouped changes into one operation per layer.
     if changed:
         legacy = list(conn.execute(
@@ -165,7 +204,7 @@ def _ensure_project_schema(conn: sqlite3.Connection) -> bool:
                 "UPDATE changes SET operation_id=? WHERE layer_id=? AND operation_id IS NULL",
                 (cur.lastrowid, row[0]),
             )
-    conn.execute("PRAGMA user_version = 2")
+    conn.execute("PRAGMA user_version = 3")
     if changed:
         conn.commit()
     return changed
@@ -173,6 +212,28 @@ def _ensure_project_schema(conn: sqlite3.Connection) -> bool:
 
 class ProjectError(ValueError):
     pass
+
+
+def normalize_file_path(path) -> str:
+    raw = str(path or "").replace("\\", "/").strip()
+    while raw.startswith("/"):
+        raw = raw[1:]
+    parts = []
+    for part in raw.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            raise ProjectError("文件路径不允许包含 ..：%s" % path)
+        parts.append(part)
+    if not parts:
+        raise ProjectError("文件路径不能为空")
+    normalized = "/".join(parts)
+    lower = normalized.casefold()
+    if lower.endswith(".rpfm_reserved"):
+        raise ProjectError("不能修改 RPFM 元数据文件：%s" % normalized)
+    if lower.startswith("db/") or lower.endswith(".loc"):
+        raise ProjectError("文件级改动不处理 DB 表和 loc，请用数据表或本地化编辑：%s" % normalized)
+    return normalized
 
 
 def _meta_all(conn: sqlite3.Connection) -> dict:
@@ -457,6 +518,58 @@ class ProjectOverlay:
                ORDER BY c.row_key"""
         )]
 
+    def _has_file_tables(self) -> bool:
+        if not hasattr(self, "_file_tables_ok"):
+            self._file_tables_ok = bool(self.project.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_changes'"
+            ).fetchone()) and bool(self.project.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_blobs'"
+            ).fetchone())
+        return self._file_tables_ok
+
+    def _active_file_rows(self) -> list[sqlite3.Row]:
+        if not self._has_file_tables():
+            return []
+        return list(self.project.execute(
+            """SELECT fc.*, l.name AS layer_name, l.source_type, l.source_detail, l.sort_order
+               FROM file_changes fc JOIN layers l ON l.id=fc.layer_id
+               WHERE l.enabled=1 AND l.reverted_at IS NULL
+               ORDER BY l.sort_order, fc.id"""
+        ))
+
+    def effective_file_changes(self, include_deleted: bool = False) -> list[dict]:
+        final = {}
+        for ch in self._active_file_rows():
+            final[str(ch["path"]).casefold()] = ch
+        items = []
+        for ch in final.values():
+            if not include_deleted and ch["operation"] == "delete":
+                continue
+            source = self._project_source(ch)
+            items.append({
+                "path": ch["path"], "operation": ch["operation"],
+                "size": ch["size"], "sha256": ch["content_sha256"],
+                "change_id": ch["id"], "layer_id": ch["layer_id"],
+                "layer_name": ch["layer_name"], "created_at": ch["created_at"],
+                "source": source,
+            })
+        items.sort(key=lambda item: str(item["path"]).casefold())
+        return items
+
+    def effective_file_content(self, path: str) -> bytes | None:
+        if not self._has_file_tables():
+            return None
+        rows = [ch for ch in self._active_file_rows() if str(ch["path"]).casefold() == str(path).casefold()]
+        if not rows:
+            return None
+        ch = rows[-1]
+        if ch["operation"] == "delete" or not ch["content_sha256"]:
+            return None
+        blob = self.project.execute(
+            "SELECT content FROM file_blobs WHERE sha256=?", (ch["content_sha256"],)
+        ).fetchone()
+        return bytes(blob["content"]) if blob else None
+
     def preview(self) -> dict:
         db_changes = []
         warnings = []
@@ -506,7 +619,8 @@ class ProjectOverlay:
                 "base_source": base["source"],
                 "conflicts": self._conflicts("loc", key),
             })
-        return {"db": db_changes, "loc": loc_changes, "warnings": warnings}
+        file_changes = self.effective_file_changes(include_deleted=True)
+        return {"db": db_changes, "loc": loc_changes, "files": file_changes, "warnings": warnings}
 
     def _conflicts(self, kind: str, key: str, table: str | None = None) -> list[dict]:
         """列出同一字段/key 被多个启用层改动时的覆盖链。"""
@@ -647,7 +761,7 @@ class ProjectManager:
         conn.row_factory = sqlite3.Row
         try:
             conn.executescript(PROJECT_SCHEMA_SQL)
-            conn.execute("PRAGMA user_version = 2")
+            conn.execute("PRAGMA user_version = 3")
             now = now_iso()
             _set_meta(conn, "project_id", project_id)
             _set_meta(conn, "name", name)
@@ -723,6 +837,16 @@ class ProjectManager:
                 "SELECT id,layer_id,operation_id,kind,table_name,row_key,column_name,operation,old_value_json,"
                 "new_value_json,old_source_json,created_at FROM changes ORDER BY id"
             )]
+            source_has_files = bool(source_conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_changes'"
+            ).fetchone())
+            source_file_changes = [dict(r) for r in source_conn.execute(
+                "SELECT id,layer_id,operation_id,path,operation,content_sha256,size,created_at "
+                "FROM file_changes ORDER BY id"
+            )] if source_has_files else []
+            source_file_blobs = [dict(r) for r in source_conn.execute(
+                "SELECT sha256,content,size,created_at FROM file_blobs"
+            )] if source_has_files else []
         finally:
             source_conn.close()
         baseline_id = source_meta.get("baseline_snapshot_id", "")
@@ -762,6 +886,21 @@ class ProjectManager:
                         change["new_value_json"], change["old_source_json"], change["created_at"],
                     ),
                 )
+            for blob in source_file_blobs:
+                new_conn.execute(
+                    "INSERT OR IGNORE INTO file_blobs(sha256,content,size,created_at) VALUES(?,?,?,?)",
+                    (blob["sha256"], blob["content"], blob["size"], blob["created_at"]),
+                )
+            for change in source_file_changes:
+                new_conn.execute(
+                    "INSERT INTO file_changes(id,layer_id,operation_id,path,operation,content_sha256,size,created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?)",
+                    (
+                        change["id"], change["layer_id"], change["operation_id"], change["path"],
+                        change["operation"], change["content_sha256"], change["size"],
+                        change["created_at"],
+                    ),
+                )
             excluded = {"project_id", "name", "output_pack_name", "created_at", "updated_at", "revision"}
             for key, value in source_meta.items():
                 if key not in excluded:
@@ -774,6 +913,7 @@ class ProjectManager:
                 "source_name": source_meta.get("name", ""),
                 "layers": len(source_layers),
                 "changes": len(source_changes),
+                "files": len(source_file_changes),
                 "baseline_snapshot_id": baseline_id,
             })
             new_conn.commit()
@@ -1009,6 +1149,12 @@ class ProjectManager:
             meta = _meta_all(conn)
             layers = [dict(r) for r in conn.execute("SELECT * FROM layers ORDER BY sort_order, id")]
             changes = [dict(r) for r in conn.execute("SELECT * FROM changes ORDER BY id")]
+            has_file_tables = bool(conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_changes'"
+            ).fetchone())
+            file_changes = [dict(r) for r in conn.execute(
+                "SELECT * FROM file_changes ORDER BY id"
+            )] if has_file_tables else []
             operations_rows = [dict(r) for r in conn.execute(
                 "SELECT o.*, l.name AS layer_name, l.enabled AS layer_enabled, "
                 "l.reverted_at AS layer_reverted_at "
@@ -1017,18 +1163,32 @@ class ProjectManager:
             revisions = [dict(r) for r in conn.execute("SELECT * FROM revisions ORDER BY id DESC LIMIT 200")]
             exports = [dict(r) for r in conn.execute("SELECT * FROM exports ORDER BY id DESC LIMIT 100")]
             change_counts = {}
+            file_change_counts = {}
             operation_counts = {}
             for c in changes:
                 change_counts[c["layer_id"]] = change_counts.get(c["layer_id"], 0) + 1
+            for c in file_changes:
+                file_change_counts[c["layer_id"]] = file_change_counts.get(c["layer_id"], 0) + 1
             for op in operations_rows:
                 operation_counts[op["layer_id"]] = operation_counts.get(op["layer_id"], 0) + 1
             for l in layers:
                 l["change_count"] = change_counts.get(l["id"], 0)
+                l["file_change_count"] = file_change_counts.get(l["id"], 0)
                 l["operation_count"] = operation_counts.get(l["id"], 0)
             operations = []
             changes_by_operation = {}
+            files_by_operation = {}
             for c in changes:
                 changes_by_operation.setdefault(c.get("operation_id"), []).append(c)
+            for c in file_changes:
+                files_by_operation.setdefault(c.get("operation_id"), []).append({
+                    "id": c.get("id"),
+                    "path": c.get("path"),
+                    "operation": c.get("operation"),
+                    "size": c.get("size"),
+                    "content_sha256": c.get("content_sha256"),
+                    "created_at": c.get("created_at"),
+                })
             for op in operations_rows:
                 target = {}
                 try:
@@ -1078,6 +1238,8 @@ class ProjectManager:
                     "source_detail": op.get("source_detail") or "",
                     "target": target, "created_at": op.get("created_at") or "",
                     "rows": row_list,
+                    "files": files_by_operation.get(op["id"], []),
+                    "file_count": len(files_by_operation.get(op["id"], [])),
                     "row_count": len(row_list),
                     "change_count": len(changes_by_operation.get(op["id"], [])),
                     "table_count": len({row.get("table") for row in row_list if row.get("table")}),
@@ -1166,11 +1328,23 @@ class ProjectManager:
                 "changed_keys": [d["row_key"] for d in sorted(diffs, key=lambda x: x["row_key"])],
             })
         loc = preview.get("loc") or []
+        file_changes = [
+            item for item in (preview.get("files") or [])
+            if item.get("operation") != "delete"
+        ]
         return {
             "tables": tables,
             "loc": {"key_count": len(loc), "keys": sorted(d["key"] for d in loc)},
+            "files": {
+                "count": len(file_changes),
+                "paths": sorted(item["path"] for item in file_changes),
+                "items": [
+                    {"path": item["path"], "operation": item.get("operation"), "size": item.get("size")}
+                    for item in sorted(file_changes, key=lambda x: x["path"])
+                ],
+            },
             "warnings": preview.get("warnings") or [],
-            "has_changes": bool(tables or loc),
+            "has_changes": bool(tables or loc or file_changes),
         }
 
     def _validate_project(self, overlay: ProjectOverlay, preview: dict, baseline_conn: sqlite3.Connection) -> dict:
@@ -2697,6 +2871,85 @@ class ProjectManager:
             conn.close()
             if baseline_conn:
                 baseline_conn.close()
+
+    def add_file_changes(self, project_id: str, layer_id: int, files: list[dict],
+                         operation: dict | None = None) -> dict:
+        if not isinstance(files, list) or not files:
+            raise ProjectError("没有提供文件改动")
+        conn = self._open(project_id, readonly=False)
+        try:
+            layer = self._layer(conn, layer_id)
+            if layer["reverted_at"]:
+                raise ProjectError("该变更层已撤回，不能继续添加文件改动")
+            if not layer["enabled"]:
+                raise ProjectError("请先启用该变更层再添加文件改动")
+            operation = operation if isinstance(operation, dict) else {}
+            normalized_files = []
+            for raw in files:
+                if not isinstance(raw, dict):
+                    raise ProjectError("文件改动必须是对象")
+                path = normalize_file_path(raw.get("path"))
+                op = str(raw.get("operation") or "replace").strip().lower()
+                if op not in ("add", "replace", "delete"):
+                    raise ProjectError("文件改动只支持 add / replace / delete：%s" % op)
+                content = raw.get("content")
+                if op == "delete":
+                    content = None
+                    size = 0
+                    sha = None
+                else:
+                    if content is None:
+                        raise ProjectError("文件内容不能为空：%s" % path)
+                    if isinstance(content, str):
+                        content = content.encode("utf-8")
+                    content = bytes(content)
+                    size = len(content)
+                    sha = hashlib.sha256(content).hexdigest()
+                normalized_files.append({
+                    "path": path, "operation": op, "content": content,
+                    "size": size, "sha256": sha,
+                })
+            now = now_iso()
+            operation_id = self._create_operation(
+                conn, layer_id,
+                str(operation.get("kind") or "file_changes"),
+                str(operation.get("name") or "资源文件修改"),
+                str(operation.get("source_type") or layer["source_type"] or "manual"),
+                str(operation.get("source_detail") or layer["source_detail"] or ""),
+                {"paths": [item["path"] for item in normalized_files]},
+            )
+            added = []
+            for item in normalized_files:
+                if item["content"] is not None and item["sha256"]:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO file_blobs(sha256,content,size,created_at) VALUES(?,?,?,?)",
+                        (item["sha256"], sqlite3.Binary(item["content"]), item["size"], now),
+                    )
+                cur = conn.execute(
+                    "INSERT INTO file_changes(layer_id,operation_id,path,operation,content_sha256,size,created_at) "
+                    "VALUES(?,?,?,?,?,?,?)",
+                    (layer_id, operation_id, item["path"], item["operation"],
+                     item["sha256"], item["size"], now),
+                )
+                added.append({
+                    "id": cur.lastrowid, "path": item["path"], "operation": item["operation"],
+                    "size": item["size"], "sha256": item["sha256"],
+                })
+            revision = self._bump_revision(conn, "files_changed", {
+                "layer_id": layer_id, "operation_id": operation_id,
+                "file_change_ids": [item["id"] for item in added],
+                "paths": [item["path"] for item in added],
+            })
+            conn.commit()
+            return {
+                "layer": dict(layer), "operation_id": operation_id,
+                "files": added, "revision": revision,
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def add_import_pack_layer(self, project_id: str, name: str, source_detail: str,
                               changes: list[dict], operation: dict | None = None,

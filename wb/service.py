@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sqlite3
@@ -11,7 +12,7 @@ from pathlib import Path
 
 from . import config as cfgmod
 from .jobs import JobManager
-from .project import ProjectManager, ProjectOverlay
+from .project import ProjectError, ProjectManager, ProjectOverlay
 from .metadata import (
     COLUMN_DOC_KEYS, TABLE_DOC_KEYS, DictionaryStore, RelationStore,
     import_draft_doc, merge_import_doc, merged_dictionary, normalize_doc, relation_rows,
@@ -21,6 +22,7 @@ from .excel_export import build_object_workbook
 from .pack_import import import_pack
 from .pack_merge import inspect_pack, merge_packs
 from .rpfm import RpfmError, RpfmExternalStop, get_manager
+from .resources import ResourceCatalog, build_preview, resource_type
 from .snapshot import SnapshotRegistry, meta_dict
 from .util import key_text
 
@@ -43,6 +45,7 @@ class Workbench:
         self.jobs = JobManager()
         self.rpfm = get_manager()
         self.projects = ProjectManager(self.registry, self.rpfm)
+        self.resources = ResourceCatalog(self.registry)
         self._export_lock = threading.Lock()
         try:
             self._ensure_mod_load_list()
@@ -620,6 +623,33 @@ class Workbench:
     def project_add_changes(self, project_id: str, layer_id: int, changes: list) -> dict:
         self.projects.add_changes(project_id, int(layer_id), changes)
         return self.projects.project_detail(project_id)
+
+    def project_add_file_changes(self, project_id: str, layer_id: int, files: list,
+                                 operation: dict | None = None) -> dict:
+        if not isinstance(files, list) or not files:
+            raise ProjectError("没有提供文件改动")
+        decoded = []
+        for raw in files:
+            if not isinstance(raw, dict):
+                raise ProjectError("文件改动必须是对象")
+            content = None
+            if raw.get("content_base64") is not None:
+                try:
+                    content = base64.b64decode(str(raw.get("content_base64")), validate=True)
+                except Exception:
+                    raise ProjectError("文件内容 base64 无效：%s" % raw.get("path"))
+            elif raw.get("text") is not None:
+                content = str(raw.get("text")).encode("utf-8")
+            elif raw.get("content") is not None:
+                content = raw.get("content")
+            decoded.append({
+                "path": raw.get("path"),
+                "operation": raw.get("operation") or "replace",
+                "content": content,
+            })
+        return self.projects.add_file_changes(
+            project_id, int(layer_id), decoded, operation=operation if isinstance(operation, dict) else None
+        )
 
     def project_business_operation(self, project_id: str, operation: str, params: dict) -> dict:
         return self.projects.apply_business_operation(project_id, operation, params if isinstance(params, dict) else {})
@@ -1469,6 +1499,117 @@ class Workbench:
                 "snapshot": sid, "key": key, "versions": versions,
                 "current": current, "project_current": project_current,
             }
+
+    # ---------- 资源文件 ----------
+
+    @staticmethod
+    def _base_resource_source(record: dict) -> dict:
+        layer = record.get("layer") or {}
+        return {
+            "layer_id": layer.get("id"), "pack": layer.get("name"),
+            "pack_kind": layer.get("kind"), "layer_group": layer.get("layer_group"),
+            "kind": layer.get("kind"),
+            "file": record.get("path"),
+        }
+
+    def resource_list(self, q: str = "", kind: str = "", limit: int = 100,
+                      offset: int = 0) -> dict:
+        limit = max(1, min(int(limit or 100), 500))
+        offset = max(0, int(offset or 0))
+        q_lower = str(q or "").strip().casefold()
+        kind = str(kind or "").strip().lower()
+        with self._data_view() as view:
+            sid = view["sid"]
+            overlay = view["overlay"]
+            base = self.resources.base_files(sid)
+            entries = {}
+            for key, record in base.items():
+                entries[key] = {
+                    "path": record["path"], "size": record["size"],
+                    "source": self._base_resource_source(record),
+                    "operation": None,
+                }
+            if overlay is not None:
+                for change in overlay.effective_file_changes(include_deleted=False):
+                    entries[str(change["path"]).casefold()] = {
+                        "path": change["path"], "size": change.get("size") or 0,
+                        "source": change.get("source"),
+                        "operation": change.get("operation"),
+                    }
+            items = []
+            type_counts = {}
+            for entry in entries.values():
+                if q_lower and q_lower not in str(entry["path"]).casefold():
+                    continue
+                info = resource_type(entry["path"])
+                type_counts[info["key"]] = type_counts.get(info["key"], 0) + 1
+                if kind and kind != "all" and info["key"] != kind:
+                    continue
+                items.append({
+                    "path": entry["path"], "size": entry["size"],
+                    "type": info, "source": entry["source"],
+                    "operation": entry.get("operation"),
+                })
+            items.sort(key=lambda item: str(item["path"]).casefold())
+            total = len(items)
+            return {
+                "snapshot": sid, "project_id": view.get("project_id"),
+                "total": total, "limit": limit, "offset": offset,
+                "type_counts": type_counts,
+                "items": items[offset:offset + limit],
+            }
+
+    def resource_preview(self, path: str) -> dict:
+        path = str(path or "").replace("\\", "/").lstrip("/")
+        if not path:
+            raise KeyError("缺少资源路径")
+        with self._data_view() as view:
+            sid = view["sid"]
+            overlay = view["overlay"]
+            change = None
+            content = None
+            if overlay is not None:
+                final = {
+                    str(item["path"]).casefold(): item
+                    for item in overlay.effective_file_changes(include_deleted=True)
+                }
+                change = final.get(path.casefold())
+                if change and change.get("operation") != "delete":
+                    content = overlay.effective_file_content(change["path"])
+            if content is not None:
+                source = change.get("source")
+                size = len(content)
+            else:
+                record = self.resources.base_file(sid, path)
+                if not record:
+                    raise KeyError("资源不存在：%s" % path)
+                content = self.resources.read_base_file(sid, path)
+                source = self._base_resource_source(record)
+                size = record["size"]
+            info = resource_type(path)
+            preview = build_preview(path, content)
+            preview.update({
+                "snapshot": sid, "project_id": view.get("project_id"),
+                "path": path, "size": size, "type": info, "source": source,
+                "operation": change.get("operation") if change and content is not None else None,
+            })
+            return preview
+
+    def resource_raw(self, path: str) -> tuple[bytes, str]:
+        path = str(path or "").replace("\\", "/").lstrip("/")
+        if not path:
+            raise KeyError("缺少资源路径")
+        with self._data_view() as view:
+            sid = view["sid"]
+            overlay = view["overlay"]
+            if overlay is not None:
+                content = overlay.effective_file_content(path)
+                if content is not None:
+                    return content, Path(path).name
+            record = self.resources.base_file(sid, path)
+            if record:
+                return self.resources.read_base_file(sid, path), Path(path).name
+        raise KeyError("资源不存在：%s" % path)
 
     # ---------- 图层 / 快照 ----------
 

@@ -12,6 +12,7 @@
     layer_toggled: '开关变更层',
     layer_reverted: '撤回变更层',
     changes_added: '新增改动',
+    files_changed: '新增文件改动',
     import_pack_added: '导入 pack',
     business_operation: '业务操作',
     baseline_rebased: '重新对齐基线',
@@ -381,6 +382,10 @@
 
   function operationHtml(op, detail) {
     const sourceLabel = (detail.source_types || {})[op.source_type] || op.source_type_label || op.source_type || '';
+    const fileRows = (op.files || []).map((file) => {
+      const action = file.operation === 'add' ? '新增文件' : file.operation === 'delete' ? '移除文件' : '替换文件';
+      return `<div class="diff-line"><span class="tag modified">${esc(action)}</span> <span class="mono">${esc(file.path || '')}</span> <span class="faint small">${esc(AP.fmtBytes(file.size || 0))}</span></div>`;
+    }).join('');
     const rows = (op.rows || []).map((row) => {
       const action = OP_LABEL[row.action] || row.action || '修改';
       const target = row.kind === 'loc'
@@ -400,10 +405,10 @@
     return `<div class="card relation-card operation-card" style="margin-bottom:8px">
       <div class="relation-head">
         <div><span class="tag">${esc(sourceLabel)}</span> <b>${esc(op.name || op.kind || '操作')}</b></div>
-        <div class="faint small">${AP.fmtCount(op.row_count || 0)} 行 · ${AP.fmtCount(op.change_count || 0)} 个字段 · ${esc(AP.fmtDate(op.created_at))}</div>
+        <div class="faint small">${AP.fmtCount(op.row_count || 0)} 行 · ${AP.fmtCount(op.change_count || 0)} 个字段${op.file_count ? ' · ' + AP.fmtCount(op.file_count) + ' 个文件' : ''} · ${esc(AP.fmtDate(op.created_at))}</div>
       </div>
       ${op.source_detail ? `<div class="faint small" style="margin-top:4px" title="${esc(op.source_detail)}">${esc(shortText(op.source_detail, 180))}</div>` : ''}
-      <details class="small" style="margin-top:6px"><summary class="muted" style="cursor:pointer">展开 ${AP.fmtCount(op.row_count || 0)} 条行改动</summary>${rows}</details>
+      <details class="small" style="margin-top:6px"><summary class="muted" style="cursor:pointer">展开 ${AP.fmtCount(op.row_count || 0)} 条行改动${op.file_count ? ' / ' + AP.fmtCount(op.file_count) + ' 个文件' : ''}</summary>${rows}${fileRows ? `<div style="margin-top:6px">${fileRows}</div>` : ''}</details>
     </div>`;
   }
 
@@ -430,7 +435,7 @@
       <div class="layer-head">
         <div>
           <h3 class="section-title">层 ${layer.id} · ${esc(layer.name)} ${status}</h3>
-          <div class="section-sub">${esc(sourceLabel)}${layer.source_detail ? ' · ' + esc(layer.source_detail) : ''}${layer.author ? ' · ' + esc(layer.author) : ''} · ${esc(AP.fmtDate(layer.created_at))} · ${AP.fmtCount(layer.operation_count || 0)} 个操作 / ${AP.fmtCount(layer.change_count || 0)} 个字段改动</div>
+          <div class="section-sub">${esc(sourceLabel)}${layer.source_detail ? ' · ' + esc(layer.source_detail) : ''}${layer.author ? ' · ' + esc(layer.author) : ''} · ${esc(AP.fmtDate(layer.created_at))} · ${AP.fmtCount(layer.operation_count || 0)} 个操作 / ${AP.fmtCount(layer.change_count || 0)} 个字段改动${layer.file_change_count ? ' / ' + AP.fmtCount(layer.file_change_count) + ' 个文件改动' : ''}</div>
           ${layer.description ? `<div class="faint small" style="margin-top:4px">${esc(layer.description)}</div>` : ''}
         </div>
         <div class="layer-actions">${buttons.join('')}</div>
@@ -759,7 +764,10 @@
     ].join('');
     const changesByLayer = {};
     (detail.changes || []).forEach((c) => { (changesByLayer[c.layer_id] = changesByLayer[c.layer_id] || []).push(c); });
-    const previewCount = detail.preview ? (detail.preview.db || []).length + (detail.preview.loc || []).length : 0;
+    const previewCount = detail.preview
+      ? (detail.preview.db || []).length + (detail.preview.loc || []).length
+        + (detail.preview.files || []).filter((item) => item.operation !== 'delete').length
+      : 0;
     const canExport = !!(detail.export_plan && detail.export_plan.has_changes);
     const errorCount = detail.validation && detail.validation.counts ? (detail.validation.counts.errors || 0) : 0;
     const layersHtml = (detail.layers || []).map((l) => layerHtml(l, changesByLayer[l.id] || [], detail)).join('') || '<div class="empty-state">还没有变更层。先创建一层，再添加改动。</div>';

@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import re
 import sqlite3
@@ -112,8 +114,12 @@ def export_project(manager, project_id: str, ignore_errors: bool = False) -> dic
         preview = overlay.preview()
         db_changes = preview.get("db") or []
         loc_changes = preview.get("loc") or []
+        file_changes = [
+            item for item in (preview.get("files") or [])
+            if item.get("operation") != "delete"
+        ]
         warnings = list(preview.get("warnings") or [])
-        if not db_changes and not loc_changes:
+        if not db_changes and not loc_changes and not file_changes:
             raise ProjectError("没有有效改动可导出")
         project_validation = manager._validate_project(overlay, preview, baseline_conn)
         if project_validation["counts"]["errors"] and not ignore_errors:
@@ -166,7 +172,19 @@ def export_project(manager, project_id: str, ignore_errors: bool = False) -> dic
                 if diff["status"] in ("insert", "update"):
                     loc_rows.append({"key": diff["key"], "text": diff["final_text"]})
 
-        if not table_plans and not loc_rows:
+        file_plans = []
+        for diff in file_changes:
+            content = overlay.effective_file_content(diff["path"])
+            if content is None:
+                raise ExportError("导出文件内容缺失：%s" % diff["path"])
+            file_plans.append({
+                "path": diff["path"],
+                "operation": diff.get("operation"),
+                "content": content,
+                "sha256": hashlib.sha256(content).hexdigest(),
+            })
+
+        if not table_plans and not loc_rows and not file_plans:
             raise ProjectError("没有可写入 pack 的有效内容")
 
         # 导出前检查所有改动行都满足对应表版本的全部列。
@@ -248,6 +266,15 @@ def export_project(manager, project_id: str, ignore_errors: bool = False) -> dic
                         "pack": pack_key, "path": loc_path,
                         "edits": [{"op": "insert", "values": {"key": row["key"], "text": row["text"]}}],
                     }, timeout=900)
+            for plan in file_plans:
+                _call(session, "write_file", {
+                    "pack": pack_key,
+                    "path": plan["path"],
+                    "contents": {
+                        "kind": "raw",
+                        "base64": base64.b64encode(plan["content"]).decode("ascii"),
+                    },
+                }, timeout=1800)
             save = _call(session, "save_pack", {"pack": pack_key, "path": str(final_path)}, timeout=1800)
             _call(session, "close_pack", {"pack": pack_key}, timeout=900)
 
@@ -290,6 +317,20 @@ def export_project(manager, project_id: str, ignore_errors: bool = False) -> dic
                     if actual_loc != expected_loc:
                         raise ExportError("回读 loc 内容不符")
                     read_loc_count = len(batch)
+                read_file_count = 0
+                for plan in file_plans:
+                    raw = _call(session, "read_file", {
+                        "file": {"source": {"pack": read_key}, "path": plan["path"]},
+                        "format": "raw",
+                    }, timeout=1800)
+                    contents = raw.get("contents") if isinstance(raw, dict) else None
+                    b64 = contents.get("base64") if isinstance(contents, dict) else None
+                    if not b64:
+                        raise ExportError("回读文件内容缺失：%s" % plan["path"])
+                    actual_bytes = base64.b64decode(b64)
+                    if hashlib.sha256(actual_bytes).hexdigest() != plan["sha256"]:
+                        raise ExportError("回读文件内容不符：%s" % plan["path"])
+                    read_file_count += 1
             finally:
                 try:
                     _call(session, "close_pack", {"pack": read_key}, timeout=900)
@@ -330,8 +371,13 @@ def export_project(manager, project_id: str, ignore_errors: bool = False) -> dic
             "project_validation": project_validation,
             "loc": ({"path": loc_path, "key_count": len(loc_rows),
                      "keys": [r["key"] for r in loc_rows]} if loc_rows else None),
+            "files": ([
+                {"path": plan["path"], "operation": plan["operation"],
+                 "size": len(plan["content"]), "sha256": plan["sha256"]}
+                for plan in file_plans
+            ] if file_plans else None),
             "warnings": warnings,
-            "readback": {"rows": read_rows_count, "loc_keys": read_loc_count},
+            "readback": {"rows": read_rows_count, "loc_keys": read_loc_count, "files": read_file_count},
         }
         validation = {
             "ok": True,
@@ -339,7 +385,7 @@ def export_project(manager, project_id: str, ignore_errors: bool = False) -> dic
             "baseline_snapshot_id": meta.get("baseline_snapshot_id", ""),
             "layers": [{"id": l["id"], "name": l["name"]} for l in active_layers],
             "readback": manifest["readback"],
-            "file_count": len(library_manifest) + (1 if loc_rows else 0),
+            "file_count": len(library_manifest) + (1 if loc_rows else 0) + len(file_plans),
             "project_validation": {
                 "counts": project_validation.get("counts"),
                 "ignored_errors": bool(project_validation.get("ignored_errors")),
