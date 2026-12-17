@@ -125,7 +125,7 @@
       "id": "factions",
       "name_zh": "派系",
       "name_en": "Factions",
-      "description": "以 factions 为主表；显示派系名称、子文化/文化、派系特性、派系组/文化特性、军事组与组/党派关联。",
+      "description": "以 factions 为主表；显示派系名称、子文化/文化、派系特性、派系组/文化特性、军事组与组/党派关联；并列出可用建筑链、军事组兵种、当前战役科技以及所有直接反向引用数据。",
       "primary_table": "factions",
       "primary_key": "key",
       "display_field": "display_name",
@@ -152,7 +152,9 @@
       "derived_sections": [
         {"id": "faction_trait_effects", "name_zh": "派系特性效果", "name_en": "Faction trait effects", "resolver": "faction_trait_effects", "target_object": "effects", "table": "effect_bundles_to_effects_junctions", "columns": ["effect_key", "effect_scope", "value", "advancement_stage"]},
         {"id": "faction_group_trait_effects", "name_zh": "文化/派系组特性效果", "name_en": "Culture / faction group trait effects", "resolver": "faction_group_trait_effects", "target_object": "effects", "table": "effect_bundles_to_effects_junctions", "columns": ["effect_key", "effect_scope", "value", "advancement_stage"]},
-        {"id": "available_building_chains", "name_zh": "可用建筑链", "name_en": "Available building chains", "resolver": "faction_chains", "target_object": "building_chains", "columns": ["chain_category", "building_superchain"]}
+        {"id": "available_building_chains", "name_zh": "可用建筑链", "name_en": "Available building chains", "resolver": "faction_chains", "target_object": "building_chains", "columns": ["chain_category", "building_superchain"]},
+        {"id": "military_group_units", "name_zh": "军事组兵种", "name_en": "Military group units", "resolver": "faction_military_group_units", "target_object": "units", "table": "main_units", "columns": ["unit", "land_unit", "caste", "weight", "military_group"]},
+        {"id": "faction_technology", "name_zh": "派系科技（当前战役）", "name_en": "Faction technologies (current campaign)", "resolver": "faction_technology", "target_object": "technologies", "table": "technology_nodes", "columns": ["technology_key", "category_label", "tier", "technology_node_set", "research_points_required", "cost_per_round"]}
       ]
     },
     {

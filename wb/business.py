@@ -12,7 +12,7 @@ import sqlite3
 from pathlib import Path
 
 from . import config as cfgmod
-from .metadata import DictionaryStore
+from .metadata import DictionaryStore, RelationStore, relation_rows
 from .util import key_text, now_iso, read_json
 
 _CJK_GAP = re.compile(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])")
@@ -36,6 +36,104 @@ UNIT_SIMILARITY_FIELDS = {
     "weight": ("main_units", "weight", "重量等级"),
     "primary_melee_weapon": ("land_units", "primary_melee_weapon", "主近战武器"),
     "primary_missile_weapon": ("land_units", "primary_missile_weapon", "主远程武器"),
+}
+
+FACTION_REVERSE_TABLE_LABELS = {
+    "agent_string_faction_overrides": "事务官文本覆盖",
+    "battle_siege_vehicle_permissions": "攻城器械权限",
+    "battlefield_civilian_type_civilian_group_junctions": "战场平民类型分组",
+    "building_chain_availabilities": "建筑链可用性",
+    "building_culture_variants": "建筑文化变体",
+    "building_units_allowed": "建筑可招募兵种",
+    "cai_construction_system_building_values": "CAI 建造偏好",
+    "cai_personality_group_overrides": "CAI 个性组覆盖",
+    "campaign_bonus_value_battle_context_faction_junctions": "战斗加成上下文",
+    "campaign_character_art_set_inheritance_overrides": "角色美术集继承覆盖",
+    "campaign_character_art_sets": "角色美术集",
+    "campaign_character_attribute_effects": "角色属性效果",
+    "campaign_group_member_criteria_factions": "战役组成员条件",
+    "campaign_map_attrition_faction_immunities": "战役地图损耗免疫",
+    "campaign_mp_coop_groups_to_factions": "多人合作组",
+    "campaign_settlement_display_building_ids": "定居点显示建筑",
+    "campaign_stance_effects_junctions": "战役姿态效果",
+    "campaign_subject_faction_restriction_junctions": "战役附庸限制",
+    "campaign_subjects": "战役附庸",
+    "campaign_vfx_lookups": "战役特效查找",
+    "cdir_faction_junctions": "Cdir 派系关联",
+    "character_skill_level_details": "角色技能等级",
+    "character_skill_node_sets": "角色技能节点集",
+    "character_skill_nodes": "角色技能节点",
+    "commander_unit_permissions": "将领卫队权限",
+    "cursus_honorum_level_requirements": "官职等级要求",
+    "diplomatic_action_faction_restrictions": "外交行动限制",
+    "faction_banners": "派系旗帜",
+    "faction_civil_war_setups": "派系内战设置",
+    "faction_political_parties_junctions": "政治党派（原始关联）",
+    "faction_rebellion_units_junctions": "叛军兵种",
+    "faction_to_faction_groups_junctions": "派系组（原始关联）",
+    "faction_to_mercenary_set_junctions": "雇佣兵组",
+    "faction_uniform_colours": "派系统一配色",
+    "factions": "派系自引用",
+    "historical_characters": "历史人物",
+    "mercenary_pool_to_groups_junctions": "雇佣兵池分组",
+    "military_force_legacy_emblems": "军队遗产徽章",
+    "ministerial_positions_culture_details": "官职文化详情",
+    "mountable_artillery_units_custom_battles": "自定义战斗可用骑兵炮",
+    "technology_node_sets": "科技节点集",
+    "technology_nodes": "科技节点",
+    "unit_variants": "兵种变体",
+    "unit_variants_colours": "兵种变体配色",
+    "unit_variants_ships": "舰船兵种变体",
+    "units_custom_battle_permissions": "自定义战斗兵种",
+    "units_to_exclusive_faction_permissions": "派系专属兵种",
+}
+
+FACTION_REVERSE_RELATION_LABELS = {
+    "faction_civil_war_setups.primary_faction->factions.key": "派系内战设置（主派系）",
+    "faction_civil_war_setups.secondary_faction->factions.key": "派系内战设置（次派系）",
+    "factions.settler_rebellion_faction->factions.key": "作为叛军来源的派系",
+}
+
+FACTION_REVERSE_SKIP_TABLES = {
+    "faction_to_faction_groups_junctions",
+    "faction_political_parties_junctions",
+}
+
+FACTION_REVERSE_UNIT_COLUMNS = {
+    "unit_variants": "unit",
+    "unit_variants_ships": "unit",
+    "units_custom_battle_permissions": "unit",
+    "commander_unit_permissions": "unit_key",
+    "faction_rebellion_units_junctions": "unit_key",
+    "units_to_exclusive_faction_permissions": "key",
+    "building_units_allowed": "unit",
+}
+
+FACTION_REVERSE_DISPLAY_COLUMNS = {
+    "battle_siege_vehicle_permissions": "vehicle",
+    "campaign_bonus_value_battle_context_faction_junctions": "battle_context_key",
+    "campaign_character_attribute_effects": "attribute_record",
+    "campaign_mp_coop_groups_to_factions": "mp_coop_group",
+    "campaign_stance_effects_junctions": "stance",
+    "cai_construction_system_building_values": "building_chain",
+    "cai_personality_group_overrides": "personality_group",
+    "campaign_subject_faction_restriction_junctions": "campaign_subject_key",
+    "campaign_group_member_criteria_factions": "member",
+    "building_chain_availabilities": "set_id",
+    "character_skill_level_details": "skill_key",
+    "cursus_honorum_level_requirements": "level",
+    "faction_banners": "primary_hex",
+    "faction_uniform_colours": "primary_colour_hex",
+    "faction_to_mercenary_set_junctions": "mercenary_set",
+    "unit_variants_colours": "unit_variant",
+    "faction_civil_war_setups": "primary_faction",
+    "campaign_character_art_sets": "art_set_id",
+    "mountable_artillery_units_custom_battles": "mountable_artillery",
+    "mercenary_pool_to_groups_junctions": "pool",
+    "military_force_legacy_emblems": "icon",
+    "ministerial_positions_culture_details": "localised_string_key",
+    "historical_characters": "key",
+    "campaign_subjects": "key",
 }
 
 
@@ -125,6 +223,7 @@ class BusinessResolver:
         self._object_table_cache = None
         self._column_def_cache = {}
         self._dictionary_store = DictionaryStore()
+        self._relation_store = RelationStore()
         self._dictionary_cache = {}
 
     # ---------- 基础读取 ----------
@@ -616,6 +715,226 @@ class BusinessResolver:
             "战役行优先于通用行，faction > subculture > culture。"
             "派系战役归属按 key 前缀推导（att/cj 为主战役，bel/cha 为其余战役；教程战役沿用主战役派系）。"
             f"包含该链的可用性集合：{set_ids}。"
+        )
+        return items, note
+
+    def _unit_display_by_key(self, unit_key: str) -> str:
+        unit_key = str(unit_key or "")
+        if not unit_key:
+            return ""
+        units_obj = self._object_by_id("units")
+        row = self._row("main_units", unit_key)
+        if row and units_obj:
+            return self._display_for(units_obj, row)
+        loc = self._loc("land_units_onscreen_name_" + unit_key)
+        if loc and isinstance(loc.get("text"), str) and loc["text"].strip():
+            return clean_loc_text(loc["text"])
+        return unit_key
+
+    def _building_level_display(self, building_key: str) -> str:
+        building_key = str(building_key or "")
+        if not building_key:
+            return ""
+        row = self._row("building_levels", building_key)
+        obj = self._object_by_id("buildings")
+        if row and obj:
+            return self._display_for(obj, row)
+        return building_key
+
+    def _technology_display(self, technology_key: str) -> str:
+        technology_key = str(technology_key or "")
+        if not technology_key:
+            return ""
+        loc = self._loc("technologies_onscreen_name_" + technology_key)
+        if loc and isinstance(loc.get("text"), str) and loc["text"].strip():
+            return clean_loc_text(loc["text"])
+        return technology_key
+
+    def _faction_reverse_columns(self, table: str, skip_columns: set[str]) -> list[str]:
+        columns = self._table_columns(table)
+        out = []
+        for name in self._table_keys(table):
+            if name not in skip_columns and name in columns:
+                out.append(name)
+                if len(out) >= 8:
+                    return out
+        for name in columns:
+            if len(out) >= 8:
+                break
+            if name in skip_columns or name in out:
+                continue
+            out.append(name)
+        return out
+
+    def _faction_reverse_item(self, table: str, row: dict) -> dict:
+        data = row.get("data") or {}
+        unit_column = FACTION_REVERSE_UNIT_COLUMNS.get(table)
+        if unit_column:
+            unit_key = str(data.get(unit_column) or "")
+            if unit_key:
+                has_unit = self._row("main_units", unit_key) is not None
+                return {
+                    "key": row["row_key"], "display": self._unit_display_by_key(unit_key),
+                    "data": data, "source": row["source"],
+                    "target_object": "units" if has_unit else "",
+                    "target_key": unit_key if has_unit else "",
+                }
+        if table == "building_culture_variants":
+            building_key = str(data.get("building") or "")
+            has_building = bool(building_key) and self._row("building_levels", building_key) is not None
+            return {
+                "key": row["row_key"], "display": self._building_level_display(building_key),
+                "data": data, "source": row["source"],
+                "target_object": "buildings" if has_building else "",
+                "target_key": building_key if has_building else "",
+            }
+        if table == "technology_nodes":
+            technology_key = str(data.get("technology_key") or "")
+            has_technology = bool(technology_key) and self._row("technologies", technology_key) is not None
+            return {
+                "key": row["row_key"], "display": self._technology_display(technology_key),
+                "data": data, "source": row["source"],
+                "target_object": "technologies" if has_technology else "",
+                "target_key": technology_key if has_technology else "",
+            }
+        obj = self._object_by_table().get(table)
+        if obj:
+            return {
+                "key": row["row_key"], "display": self._display_for(obj, row),
+                "data": data, "source": row["source"],
+                "target_object": obj.get("id", ""), "target_key": row["row_key"],
+            }
+        display_column = FACTION_REVERSE_DISPLAY_COLUMNS.get(table)
+        if display_column and data.get(display_column) not in (None, ""):
+            display = str(data.get(display_column))
+        else:
+            display = row["row_key"]
+        return {
+            "key": row["row_key"], "display": display,
+            "data": data, "source": row["source"],
+            "target_object": "", "target_key": "",
+        }
+
+    def _faction_reverse_sections(self, row: dict) -> list[dict]:
+        target_table = "factions"
+        target_data = row.get("data") or {}
+        relations = [
+            item for item in relation_rows(self.conn, self._relation_store, table=target_table)
+            if item.get("to_table") == target_table and item.get("kind") in ("schema", "implicit")
+        ]
+        table_counts = {}
+        for relation in relations:
+            table = relation.get("from_table") or ""
+            table_counts[table] = table_counts.get(table, 0) + 1
+        out = []
+        for relation in relations:
+            from_table = relation.get("from_table") or ""
+            if not from_table or from_table in FACTION_REVERSE_SKIP_TABLES:
+                continue
+            from_columns = list(relation.get("from_columns") or [])
+            to_columns = list(relation.get("to_columns") or [])
+            if not from_columns or len(from_columns) != len(to_columns):
+                continue
+            target_values = []
+            usable = True
+            for to_column in to_columns:
+                value = target_data.get(to_column)
+                if value in (None, ""):
+                    usable = False
+                    break
+                target_values.append(value)
+            if not usable:
+                continue
+            try:
+                if len(from_columns) == 1:
+                    matched = self._rows(from_table, from_columns[0], target_values[0])
+                else:
+                    matched = [
+                        child for child in self._rows(from_table)
+                        if all((child.get("data") or {}).get(col) == val for col, val in zip(from_columns, target_values))
+                    ]
+            except Exception:
+                continue
+            if not matched:
+                continue
+            relation_id = relation.get("id") or ""
+            label = FACTION_REVERSE_RELATION_LABELS.get(relation_id)
+            if not label:
+                label = FACTION_REVERSE_TABLE_LABELS.get(from_table) or from_table
+                if table_counts.get(from_table, 0) > 1:
+                    label += "（%s）" % "、".join(from_columns)
+            columns = self._faction_reverse_columns(from_table, set(from_columns))
+            limit = 500
+            items = [self._faction_reverse_item(from_table, child) for child in matched[:limit]]
+            items.sort(key=lambda item: (str(item.get("display") or "").casefold(), item.get("key", "")))
+            target_obj = self._object_by_table().get(from_table)
+            section_id = "faction_reverse_" + re.sub(r"[^A-Za-z0-9_]+", "_", relation_id)
+            out.append({
+                "id": section_id, "name_zh": label, "name_en": relation_id,
+                "table": from_table, "columns": columns,
+                "items": items, "total": len(matched), "truncated": len(matched) > limit,
+                "relation": relation_id, "error": None, "derived": True,
+                "target_object": target_obj.get("id", "") if target_obj else "",
+                "note": relation.get("role_zh") or "",
+            })
+        return out
+
+    def _faction_military_group_unit_items(self, faction_key: str) -> tuple[list[dict], str]:
+        faction_row = self._row("factions", faction_key)
+        if not faction_row:
+            return [], "派系不存在：%s" % faction_key
+        group_key = str((faction_row.get("data") or {}).get("military_group") or "")
+        if not group_key:
+            return [], "该派系没有填写军事组（military_group）。"
+        unit_keys = []
+        for row in self._rows("units_to_groupings_military_permissions", "military_group", group_key):
+            unit_key = str((row.get("data") or {}).get("unit") or "")
+            if unit_key and unit_key not in unit_keys:
+                unit_keys.append(unit_key)
+        items = []
+        for unit_key in unit_keys:
+            unit_row = self._row("main_units", unit_key)
+            if not unit_row:
+                continue
+            data = dict(unit_row.get("data") or {})
+            data["military_group"] = group_key
+            items.append({
+                "key": unit_key, "display": self._unit_display_by_key(unit_key),
+                "data": data, "source": unit_row["source"],
+                "target_object": "units", "target_key": unit_key,
+            })
+        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
+        note = (
+            "通过派系军事组字段反查 units_to_groupings_military_permissions："
+            "军事组 %s，%s 个兵种。这里列出军事组权限，不等同于单个建筑/科技解锁后的实际可招募列表。"
+            % (group_key, len(items))
+        )
+        return items, note
+
+    def _faction_technology_items(self, row: dict, campaign: str) -> tuple[list[dict], str]:
+        faction_key = str((row.get("data") or {}).get("key") or row.get("row_key") or "")
+        tree = self.technology_tree(campaign=campaign, faction=faction_key)
+        items = []
+        for category in tree.get("categories") or []:
+            for node in category.get("nodes") or []:
+                node_row = self._row("technology_nodes", node["key"])
+                data = dict(node_row.get("data") or {}) if node_row else {}
+                data["category_key"] = category.get("category_key", "")
+                data["category_label"] = category.get("category_label", "")
+                items.append({
+                    "key": node["key"], "display": node.get("display") or node.get("technology_key"),
+                    "data": data, "source": (node_row or {}).get("source") or {},
+                    "target_object": "technologies",
+                    "target_key": node.get("technology_key", ""),
+                })
+        items.sort(key=lambda item: (
+            int(item.get("data", {}).get("tier") or 0),
+            str(item.get("display") or "").casefold(), item["key"],
+        ))
+        note = (
+            "当前战役：%s；按派系/文化/子文化匹配 technology_node_sets 后列出可见科技节点。"
+            "点击打开科技对象，可编辑节点效果、解锁兵种和需要建筑等级。"
+            % self._campaign_display(campaign)
         )
         return items, note
 
@@ -1473,6 +1792,11 @@ class BusinessResolver:
                     items, note = self._faction_trait_effect_items(str(faction_key), group=True)
                 elif resolver == "faction_chains":
                     items, note = self._faction_available_chain_items(row, campaign)
+                elif resolver == "faction_military_group_units":
+                    faction_key = (row["data"] or {}).get("key") or row["row_key"]
+                    items, note = self._faction_military_group_unit_items(str(faction_key))
+                elif resolver == "faction_technology":
+                    items, note = self._faction_technology_items(row, campaign)
                 elif resolver == "chain_factions":
                     items, note = self._chain_available_faction_items(row["row_key"], campaign)
                 elif resolver == "building_chain":
@@ -2269,7 +2593,11 @@ class BusinessResolver:
             display = key
         sections = self._sections(obj, row)
         if obj.get("derived_sections"):
-            sections = self._derived_sections(obj, row, campaign) + sections
+            derived_sections = self._derived_sections(obj, row, campaign)
+            reverse_sections = []
+            if obj.get("id") == "factions":
+                reverse_sections = self._faction_reverse_sections(row)
+            sections = derived_sections + reverse_sections + sections
         result = {
             "type": self.object_def(obj), "key": key, "display": str(display),
             "source": row["source"], "fields": fields, "sections": sections,
