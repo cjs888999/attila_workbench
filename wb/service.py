@@ -776,6 +776,28 @@ class Workbench:
             for conn in conns:
                 conn.close()
 
+    def effect_scope_options(self, effect_key: str = "", bundle_target: str = "",
+                             mode: str = "auto", category: str = "",
+                             limit: int = 500, offset: int = 0,
+                             project_id: str | None = None) -> dict:
+        project_id, sid, conns, svc, meta = self._business_context(project_id)
+        try:
+            data = svc.effect_scope_options(
+                effect_key=effect_key, bundle_target=bundle_target, mode=mode,
+                category=category, limit=limit, offset=offset,
+            )
+            data["snapshot"] = sid
+            if meta is not None:
+                data["project"] = {
+                    "id": project_id, "name": meta.get("name", ""),
+                    "revision": int(meta.get("revision", "0") or 0),
+                    "baseline_snapshot_id": meta.get("baseline_snapshot_id", ""),
+                }
+            return data
+        finally:
+            for conn in conns:
+                conn.close()
+
     def object_detail(self, object_id: str, key: str, project_id: str | None = None,
                       campaign: str | None = None) -> dict:
         project_id, sid, conns, svc, meta = self._business_context(project_id)

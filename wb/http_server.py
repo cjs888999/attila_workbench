@@ -154,6 +154,12 @@ class Handler(BaseHTTPRequestHandler):
                     q1("exclude_bundle_key"),
                     int(q1("limit", "200") or 200), int(q1("offset", "0") or 0),
                     q1("project_id") or None))
+            elif path == "/api/business/effect-scope-options":
+                self.send_json(wb.effect_scope_options(
+                    q1("effect_key"), q1("bundle_target"), q1("mode") or "auto",
+                    q1("category"),
+                    int(q1("limit", "500") or 500), int(q1("offset", "0") or 0),
+                    q1("project_id") or None))
             elif path == "/api/object":
                 self.send_json(wb.object_detail(
                     q1("type"), q1("key"), q1("project_id") or None,

@@ -681,6 +681,46 @@
         </div>
       </div>`;
     }
+    if (spec.kind === 'reference_options' && Array.isArray(spec.options)) {
+      const values = spec.options.map((item) => ({
+        value: String(item.value),
+        label: item.label != null && String(item.label).trim() ? String(item.label) : String(item.value),
+      }));
+      if (!values.length) {
+        return `<input id="${esc(id)}" class="input" value="${esc(AP.fmtVal(current))}" autocomplete="off">`;
+      }
+      const currentStr = String(current);
+      const optionMap = new Map();
+      values.forEach((item) => optionMap.set(item.value, item.label));
+      if (current !== '' && current !== null && current !== undefined && !optionMap.has(currentStr)) {
+        optionMap.set(currentStr, currentStr);
+      }
+      const sorted = Array.from(optionMap.entries()).sort((a, b) => (
+        a[1].localeCompare(b[1], 'zh-Hans-CN') || a[0].localeCompare(b[0])
+      ));
+      const allowEmpty = spec.optional || currentStr === '';
+      const currentLabel = optionMap.get(currentStr) || currentStr;
+      const display = currentStr === '' ? '' : (
+        currentLabel && currentLabel !== currentStr ? `${currentLabel} · ${currentStr}` : currentStr
+      );
+      const optionHtml = [
+        allowEmpty
+          ? '<button type="button" tabindex="-1" class="search-select-option" data-value="" data-search="空 清空" data-label="">（清空 / 空）</button>'
+          : '',
+        ...sorted.map(([value, label]) => {
+          const text = label && label !== value ? `${label} · ${value}` : value;
+          return `<button type="button" tabindex="-1" class="search-select-option" data-value="${esc(value)}" data-search="${esc(`${label} ${value}`.toLowerCase())}" data-label="${esc(label)}">${esc(text)}</button>`;
+        }),
+      ].join('');
+      return `<div class="search-select" data-search-select>
+        <input type="hidden" id="${esc(id)}" value="${esc(currentStr)}">
+        <input type="text" class="input search-select-input" id="${esc(id)}-search" value="${esc(display)}" placeholder="搜索中文名或 key…" autocomplete="off" data-search-select-input>
+        <div class="search-select-menu hidden" data-search-select-menu>
+          ${optionHtml}
+          <div class="search-select-empty hidden" data-search-select-empty>没有匹配项</div>
+        </div>
+      </div>`;
+    }
     if (spec.kind === 'number') {
       const step = spec.integer ? '1' : 'any';
       const value = current === '' ? '' : AP.fmtVal(current);
@@ -735,6 +775,8 @@
     const bundleTargetNames = { faction: '派系', province: '行省', character: '人物', force: '军事力量', region: '地区' };
     const currentBundleTargetName = bundleTargetNames[currentBundleTarget] || currentBundleTarget || '未知';
     const defaultEffectMode = currentBundleTarget ? 'same' : 'used';
+    let scopeFieldIndex = -1;
+    let scopeFieldSpec = null;
     const blocker = businessEditBlocker();
     if (blocker) {
       AP.toast(blocker, 'error', {
@@ -747,6 +789,30 @@
     const fieldHtml = [];
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
+      if (effectPicker && field.column === 'effect_scope') {
+        scopeFieldIndex = i;
+        scopeFieldSpec = field.input || { kind: 'reference' };
+        fieldHtml.push(`<div class="field wide" data-effect-scope-field>
+          <label class="field-label">${esc(field.label || field.column)}${field.required ? ' *' : ''}</label>
+          <div class="form-grid" style="margin-bottom:6px">
+            <div class="field"><label class="field-label">范围候选</label>
+              <select id="sec-scope-mode" class="input">
+                <option value="auto">同类效果已使用（默认）</option>
+                <option value="effect">当前效果已使用</option>
+                <option value="target">同类效果包已使用</option>
+                <option value="used">所有效果已使用</option>
+                <option value="all">全部范围</option>
+              </select>
+            </div>
+            <div class="field"><label class="field-label">范围分类（effect_scope）</label>
+              <select id="sec-scope-category" class="input"><option value="">全部分类</option></select>
+            </div>
+          </div>
+          <div data-effect-scope-input><div class="faint small">读取中…</div></div>
+          <div id="sec-scope-note" class="faint small" style="margin-top:4px"></div>
+        </div>`);
+        continue;
+      }
       const input = await renderEditInput(field.input || { kind: 'text' }, '', `sec-add-${i}`);
       fieldHtml.push(`<div class="field"><label class="field-label">${esc(field.label || field.column)}${field.required ? ' *' : ''}</label>${input}</div>`);
     }
@@ -761,7 +827,7 @@
                 <option value="all">全部效果（含未使用）</option>
               </select>
             </div>
-            <div class="field"><label class="field-label">范围分类（effect_scope）</label>
+            <div class="field"><label class="field-label">效果用过的范围分类</label>
               <select id="sec-effect-category" class="input"><option value="">全部分类</option></select>
             </div>
           </div>
@@ -811,6 +877,10 @@
     const effectMode = modal.body.querySelector('#sec-effect-mode');
     const effectCategory = modal.body.querySelector('#sec-effect-category');
     const effectNote = modal.body.querySelector('#sec-effect-note');
+    const scopeInputBox = modal.body.querySelector('[data-effect-scope-input]');
+    const scopeMode = modal.body.querySelector('#sec-scope-mode');
+    const scopeCategory = modal.body.querySelector('#sec-scope-category');
+    const scopeNote = modal.body.querySelector('#sec-scope-note');
     if (effectMode) effectMode.value = defaultEffectMode;
     let loadSeq = 0;
     async function loadTargets(q) {
@@ -850,6 +920,10 @@
             effectCategory.innerHTML = options.join('');
             effectCategory.value = current;
             if (effectCategory.value !== current) effectCategory.value = '';
+            if (current && effectCategory.value !== current) {
+              await loadTargets(q);
+              return;
+            }
           }
           if (effectNote) effectNote.textContent = data.note || '';
           const items = data.items || [];
@@ -877,16 +951,85 @@
         results.innerHTML = `<div class="notice error">${esc(e.message)}</div>`;
       }
     }
+    let scopeSeq = 0;
+    async function refreshEffectScope() {
+      if (!scopeInputBox || scopeFieldIndex < 0) return;
+      const seq = ++scopeSeq;
+      const currentEl = modal.body.querySelector(`#sec-add-${scopeFieldIndex}`);
+      const currentValue = currentEl ? currentEl.value : '';
+      try {
+        const data = await AP.get('/api/business/effect-scope-options' + AP.query({
+          effect_key: modal.body.dataset.selectedTarget || '',
+          bundle_target: currentBundleTarget,
+          mode: scopeMode ? scopeMode.value : 'auto',
+          category: scopeCategory ? scopeCategory.value : '',
+          limit: 500,
+        }));
+        if (seq !== scopeSeq) return;
+        if (scopeMode && data.mode_counts) {
+          const labels = {
+            auto: '同类效果已使用（默认）',
+            effect: `当前效果已使用（${AP.fmtCount(data.mode_counts.effect)}）`,
+            target: `同类效果包已使用（${AP.fmtCount(data.mode_counts.target)}）`,
+            used: `所有效果已使用（${AP.fmtCount(data.mode_counts.used)}）`,
+            all: `全部范围（${AP.fmtCount(data.mode_counts.all)}）`,
+          };
+          Array.from(scopeMode.options).forEach((option) => {
+            if (labels[option.value]) option.textContent = labels[option.value];
+          });
+        }
+        if (scopeCategory) {
+          const currentCat = scopeCategory.value;
+          const options = ['<option value="">全部分类</option>'];
+          for (const item of data.categories || []) {
+            const count = data.category_counts ? data.category_counts[item.key] : undefined;
+            if (!count) continue;
+            options.push(`<option value="${esc(item.key)}">${esc(item.name_zh || item.key)}（${AP.fmtCount(count)}）</option>`);
+          }
+          scopeCategory.innerHTML = options.join('');
+          scopeCategory.value = currentCat;
+          if (scopeCategory.value !== currentCat) scopeCategory.value = '';
+          if (currentCat && scopeCategory.value !== currentCat) {
+            await refreshEffectScope();
+            return;
+          }
+        }
+        if (scopeNote) {
+          scopeNote.textContent = (data.resolved_label ? `当前显示：${data.resolved_label}。` : '') + (data.note || '');
+        }
+        const items = data.items || [];
+        let nextValue = currentValue;
+        if (nextValue && !items.some((item) => item.key === nextValue)) nextValue = '';
+        if (!items.length) {
+          scopeInputBox.innerHTML = '<div class="faint small">当前筛选没有可选范围，请切换「范围候选」。</div><input type="hidden" id="sec-add-' + scopeFieldIndex + '" value="">';
+          return;
+        }
+        const spec = Object.assign({}, scopeFieldSpec || { kind: 'reference' }, {
+          kind: 'reference_options',
+          options: items.map((item) => ({ value: item.key, label: item.label || item.key })),
+        });
+        const html = await renderEditInput(spec, nextValue, `sec-add-${scopeFieldIndex}`);
+        if (seq !== scopeSeq) return;
+        scopeInputBox.innerHTML = html;
+      } catch (e) {
+        if (seq !== scopeSeq) return;
+        scopeInputBox.innerHTML = `<div class="notice error">${esc(e.message)}</div>`;
+      }
+    }
     if (search) search.addEventListener('input', AP.debounce(() => loadTargets(search.value.trim()), 250));
     if (effectMode) effectMode.addEventListener('change', () => loadTargets(search ? search.value.trim() : ''));
     if (effectCategory) effectCategory.addEventListener('change', () => loadTargets(search ? search.value.trim() : ''));
-    if (results) results.addEventListener('click', (ev) => {
+    if (scopeMode) scopeMode.addEventListener('change', () => { refreshEffectScope(); });
+    if (scopeCategory) scopeCategory.addEventListener('change', () => { refreshEffectScope(); });
+    if (results) results.addEventListener('click', async (ev) => {
       const btn = ev.target.closest('[data-pick-target]');
       if (!btn) return;
       modal.body.dataset.selectedTarget = btn.dataset.pickTarget;
       if (selected) selected.textContent = '已选择：' + btn.dataset.pickTarget;
+      if (effectPicker) await refreshEffectScope();
     });
     await loadTargets('');
+    if (effectPicker) await refreshEffectScope();
   }
 
   async function openSectionEditModal(detail, section, item) {

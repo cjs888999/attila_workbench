@@ -961,6 +961,124 @@ class BusinessResolver:
             ),
         }
 
+    def effect_scope_options(self, effect_key: str = "", bundle_target: str = "",
+                             mode: str = "auto", category: str = "",
+                             limit: int = 500, offset: int = 0) -> dict:
+        """添加效果时的候选 effect_scope，可按当前效果/同类效果包/全部范围过滤。"""
+        effect_key = str(effect_key or "").strip()
+        bundle_target = str(bundle_target or "").strip()
+        mode = str(mode or "").strip() or "auto"
+        if mode not in ("auto", "effect", "target", "used", "all"):
+            mode = "auto"
+        category = str(category or "").strip()
+        limit = max(1, min(int(limit or 500), 500))
+        offset = max(0, int(offset or 0))
+
+        categories, scope_categories = self._effect_option_context()
+        category_by_key = {item["key"]: item for item in categories}
+        bundle_targets = {}
+        for row in self._rows("effect_bundles"):
+            target = str((row.get("data") or {}).get("bundle_target") or "")
+            if target:
+                bundle_targets[row["row_key"]] = target
+
+        scopes_by_effect = {}
+        scopes_by_target = {}
+        used_scopes = set()
+        for row in self._rows("effect_bundles_to_effects_junctions"):
+            data = row.get("data") or {}
+            scope = str(data.get("effect_scope") or "")
+            if not scope:
+                continue
+            used_scopes.add(scope)
+            effect = str(data.get("effect_key") or "")
+            if effect:
+                scopes_by_effect.setdefault(effect, set()).add(scope)
+            target = bundle_targets.get(str(data.get("effect_bundle_key") or ""))
+            if target:
+                scopes_by_target.setdefault(target, set()).add(scope)
+
+        scope_rows = self._rows("campaign_effect_scopes")
+        all_scopes = {str(row["row_key"]) for row in scope_rows}
+        effect_set = set(scopes_by_effect.get(effect_key, set()))
+        target_set = set(scopes_by_target.get(bundle_target, set()))
+        mode_sets = {
+            "effect": effect_set, "target": target_set,
+            "used": used_scopes, "all": all_scopes,
+        }
+        if mode == "auto":
+            if effect_key and effect_set:
+                allowed = set(effect_set)
+                resolved_mode = "effect"
+            elif bundle_target and target_set:
+                allowed = set(target_set)
+                resolved_mode = "target"
+            elif used_scopes:
+                allowed = set(used_scopes)
+                resolved_mode = "used"
+            else:
+                allowed = set(all_scopes)
+                resolved_mode = "all"
+        else:
+            allowed = set(mode_sets.get(mode, set()))
+            resolved_mode = mode
+
+        category_counts = {
+            item["key"]: sum(
+                1 for scope in allowed if item["key"] in scope_categories.get(scope, set())
+            )
+            for item in categories
+        }
+        if category:
+            allowed = {
+                scope for scope in allowed
+                if category in scope_categories.get(scope, set())
+            }
+
+        items = []
+        for row in scope_rows:
+            key = str(row["row_key"])
+            if key not in allowed:
+                continue
+            scope_categories_for_row = [
+                item["key"] for item in categories
+                if item["key"] in scope_categories.get(key, set())
+            ]
+            category_names = [
+                category_by_key[item]["name_zh"] for item in scope_categories_for_row
+                if item in category_by_key
+            ]
+            items.append({
+                "key": key,
+                "label": self._dictionary_value_label("campaign_effect_scopes", "key", key) or key,
+                "categories": scope_categories_for_row,
+                "category_names": category_names,
+            })
+        items.sort(key=lambda item: (str(item["label"]).casefold(), item["key"]))
+        total = len(items)
+        page = items[offset:offset + limit]
+        return {
+            "items": page, "total": total, "limit": limit, "offset": offset,
+            "mode": mode, "resolved_mode": resolved_mode,
+            "resolved_label": {
+                "effect": "当前效果已使用",
+                "target": "同类效果包已使用",
+                "used": "所有效果已使用",
+                "all": "全部范围",
+            }.get(resolved_mode, resolved_mode),
+            "effect_key": effect_key, "bundle_target": bundle_target,
+            "categories": [
+                {"key": item["key"], "name_zh": item["name_zh"]} for item in categories
+            ],
+            "category_counts": category_counts,
+            "mode_counts": {key: len(value) for key, value in mode_sets.items()},
+            "note": (
+                "范围分类来自 campaign_effect_scope_categories（官方 8 类）。"
+                "默认先显示当前效果已使用过的范围；当前效果没有使用记录时，"
+                "回退到同类效果包已使用过的范围。"
+            ),
+        }
+
     def _equipment_unit_items(self, column: str, equipment_key: str) -> tuple[list[dict], str]:
         land_keys = {
             row["row_key"] for row in self._rows("land_units")
@@ -1925,6 +2043,14 @@ class BusinessService:
         return self.resolver.effect_options(
             q=q, bundle_target=bundle_target, category=category, mode=mode,
             exclude_bundle_key=exclude_bundle_key, limit=limit, offset=offset,
+        )
+
+    def effect_scope_options(self, effect_key: str = "", bundle_target: str = "",
+                             mode: str = "auto", category: str = "",
+                             limit: int = 500, offset: int = 0) -> dict:
+        return self.resolver.effect_scope_options(
+            effect_key=effect_key, bundle_target=bundle_target, mode=mode,
+            category=category, limit=limit, offset=offset,
         )
 
     def export_rows(self, object_id: str, q: str) -> list[dict]:
