@@ -174,6 +174,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.project_turn_options(
                     q1("project_id") or None, q1("type") or "unit", q1("q"),
                     int(q1("limit", "200") or 200)))
+            elif path == "/api/object/row-form":
+                self.send_json(wb.object_row_form(
+                    q1("type"), q1("source_key") or None,
+                ))
             elif path == "/api/object":
                 self.send_json(wb.object_detail(
                     q1("type"), q1("key"), q1("project_id") or None,
@@ -314,6 +318,16 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/pack/merge":
                 self.send_json(wb.pack_merge(
                     body.get("paths"), str(body.get("output_name", ""))))
+            elif path == "/api/object/row/add":
+                self.send_json(wb.object_row_add(
+                    str(body.get("type", "")),
+                    body.get("values") if isinstance(body.get("values"), dict) else {},
+                ))
+            elif path == "/api/object/row/clone":
+                self.send_json(wb.object_row_clone(
+                    str(body.get("type", "")), str(body.get("source_key", "")),
+                    body.get("values") if isinstance(body.get("values"), dict) else {},
+                ))
             elif path == "/api/object/change":
                 self.send_json(wb.object_field_change(
                     body.get("project_id") or None, body.get("layer_id"),

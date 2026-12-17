@@ -476,6 +476,166 @@ class BusinessResolver:
             return {"kind": "number", "integer": False, **base}
         return {"kind": "text", **base}
 
+    @staticmethod
+    def _default_column_value(coldef: dict):
+        if coldef.get("default_value") is not None:
+            return coldef.get("default_value")
+        ftype = str(coldef.get("field_type") or "")
+        base = ftype[len("Optional"):] if ftype.startswith("Optional") else ftype
+        if "Boolean" in base:
+            return False
+        if base in ("F32", "F64"):
+            return 0.0
+        if base in ("I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64"):
+            return 0
+        return ""
+
+    def _dictionary_column_label(self, table: str, column: str) -> str:
+        doc = self._dictionary_cache.get(table)
+        if doc is None:
+            doc = self._dictionary_store.load_curated(table)
+            self._dictionary_cache[table] = doc
+        entry = (doc.get("columns") or {}).get(column) or {}
+        value = entry.get("name_zh")
+        if isinstance(value, dict):
+            value = value.get("text")
+        return str(value or "")
+
+    @staticmethod
+    def _field_column_labels(obj: dict) -> dict:
+        labels = {}
+        for field in obj.get("fields") or []:
+            binding = field.get("binding") or {}
+            kind = binding.get("kind")
+            column = ""
+            if kind == "column":
+                column = binding.get("column") or ""
+            elif kind == "labeled":
+                base = binding.get("base") or {}
+                if base.get("kind") == "column":
+                    column = base.get("column") or ""
+            if column and column not in labels:
+                labels[column] = field.get("name_zh") or field.get("name_en") or ""
+        return labels
+
+    @staticmethod
+    def _filter_default_values(obj: dict, columns: dict) -> dict:
+        out = {}
+
+        def apply(cond):
+            if not isinstance(cond, dict):
+                return
+            column = cond.get("column")
+            if not column or column not in columns:
+                return
+            op = cond.get("op", "equals")
+            if op == "equals":
+                out[column] = cond.get("value")
+            elif op == "in" and cond.get("values"):
+                out[column] = (cond.get("values") or [None])[0]
+            elif op == "truthy":
+                out[column] = True
+            elif op == "falsy":
+                out[column] = False
+
+        for cond in obj.get("filters") or []:
+            apply(cond)
+        any_conditions = obj.get("filters_any") or []
+        if any_conditions:
+            apply(any_conditions[0])
+        return out
+
+    def _suggest_clone_key(self, table: str, key_columns: list[str], columns: dict,
+                           source_data: dict) -> dict:
+        if len(key_columns) != 1:
+            return {}
+        column = key_columns[0]
+        coldef = columns.get(column) or {}
+        ftype = str(coldef.get("field_type") or "")
+        source = (source_data or {}).get(column)
+        if "Boolean" in ftype:
+            return {}
+        integer_types = ("I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64")
+        base_type = ftype[len("Optional"):] if ftype.startswith("Optional") else ftype
+        if base_type in integer_types:
+            try:
+                candidate = int(source) + 1
+            except (TypeError, ValueError):
+                candidate = 1
+            while self._rows(table, column, candidate, limit=1):
+                candidate += 1
+            return {column: candidate}
+        base = str(source) if source not in (None, "") else "new"
+        candidate = base + "_copy"
+        suffix = 2
+        while self._rows(table, column, candidate, limit=1):
+            candidate = base + "_copy" + str(suffix)
+            suffix += 1
+        return {column: candidate}
+
+    def row_form_spec(self, obj: dict, source_key: str | None = None) -> dict:
+        table = str(obj.get("primary_table") or "")
+        columns = self._table_columns(table)
+        key_columns = self._table_keys(table)
+        if not table or not columns:
+            raise ValueError("业务对象的主表没有可用的 schema：%s" % table)
+        labels = self._field_column_labels(obj)
+        key_set = set(key_columns)
+        values = {
+            column: self._default_column_value(coldef)
+            for column, coldef in columns.items()
+        }
+        source_row = None
+        source_display = ""
+        if source_key is not None and str(source_key).strip():
+            source_key = str(source_key)
+            source_row = self._row(table, source_key)
+            if not source_row:
+                raise KeyError("源行不存在：%s / %s" % (table, source_key))
+            source_data = source_row.get("data") or {}
+            values = {
+                column: source_data.get(column, self._default_column_value(coldef))
+                for column, coldef in columns.items()
+            }
+            values.update(self._suggest_clone_key(table, key_columns, columns, source_data))
+            source_display = self._display_for(obj, source_row)
+        else:
+            values.update(self._filter_default_values(obj, columns))
+        ordered = [column for column in key_columns if column in columns]
+        ordered += [column for column in columns if column not in key_set]
+        items = []
+        for column in ordered:
+            coldef = columns.get(column) or {}
+            input_spec = self._input_spec(table, column)
+            input_spec["is_key"] = column in key_set
+            label = labels.get(column) or self._dictionary_column_label(table, column) or column
+            items.append({
+                "column": column, "label": label,
+                "field_type": coldef.get("field_type") or "",
+                "is_key": column in key_set,
+                "optional": str(coldef.get("field_type") or "").startswith("Optional"),
+                "input": input_spec,
+                "value": values.get(column),
+                "default": self._default_column_value(coldef),
+                "description": coldef.get("description") or "",
+            })
+        notes = [
+            "只新增/复制主表一行；关联区、本地化文本和文件改动不会自动创建。"
+            "兵种如需完整克隆（含 land_units、变体、技能、loc）请使用工程页的「克隆兵种」。",
+        ]
+        if source_row is not None:
+            if len(key_columns) > 1:
+                notes.append("复合主键：已填入源行主键值，请至少修改一个主键列后再保存。")
+            else:
+                notes.append("已按源 key 给出建议新主键，可修改后保存；重复主键会被拒绝。")
+        return {
+            "type": self.object_def(obj), "table": table,
+            "primary_key": obj.get("primary_key") or "",
+            "key_columns": key_columns, "columns": items, "values": values,
+            "source_key": str(source_key or ""), "source_display": source_display,
+            "note": " ".join(notes),
+        }
+
     def _object_by_table(self) -> dict:
         if self._object_table_cache is None:
             cache = {}
@@ -2743,6 +2903,10 @@ class BusinessService:
     def list_objects(self, object_id: str, q: str, limit: int, offset: int) -> dict:
         obj = self.get_object(object_id)
         return self.resolver.list_objects(obj, q, limit, offset)
+
+    def row_form_spec(self, object_id: str, source_key: str | None = None) -> dict:
+        obj = self.get_object(object_id)
+        return self.resolver.row_form_spec(obj, source_key=source_key)
 
     def effect_options(self, q: str = "", bundle_target: str = "", category: str = "",
                        mode: str = "", exclude_bundle_key: str = "",

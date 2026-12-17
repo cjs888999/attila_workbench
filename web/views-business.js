@@ -157,6 +157,7 @@
     }
     const type = types.find((t) => t.id === b.typeId) || { id: b.typeId, name_zh: b.typeId, description: '' };
     const session = S.session || {};
+    const sessionReady = !!session.edit_ready;
     const layer = session.open_project_id && session.layers
       ? (session.layers.find((item) => item.id === session.current_layer_id) || null) : null;
     const viewLabel = session.open_project_id && session.project
@@ -175,6 +176,7 @@
         <input id="biz-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
         <span class="spacer"></span>
         <span id="biz-total" class="muted small"></span>
+        <button class="btn btn-sm btn-primary" id="biz-add" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '新增一条主表记录' : '请先在工程页开启工程并选择当前编辑层'}">新增</button>
         <button class="btn btn-sm" id="biz-export-list" title="按当前搜索条件导出全部匹配记录">导出 Excel</button>
       </div>
       <div id="biz-list"></div>`;
@@ -201,6 +203,8 @@
         exportList.textContent = label;
       }
     });
+    const addButton = root.querySelector('#biz-add');
+    if (addButton) addButton.addEventListener('click', () => openRowFormModal(b.typeId, null, 'add'));
     root.querySelector('#biz-back-types').addEventListener('click', async () => {
       b.typeId = null;
       b.key = null;
@@ -213,6 +217,12 @@
     });
     const holder = root.querySelector('#biz-list');
     holder.addEventListener('click', async (ev) => {
+      const clone = ev.target.closest('[data-biz-clone]');
+      if (clone) {
+        if (clone.disabled) return;
+        await openRowFormModal(b.typeId, clone.dataset.bizClone, 'clone');
+        return;
+      }
       const row = ev.target.closest('tr[data-biz-key]');
       if (row) {
         AP.pushReturnState();
@@ -254,14 +264,16 @@
     const total = root.querySelector('#biz-total');
     if (total) total.textContent = `${AP.fmtCount(b.total)} 条`;
     if (!holder) return;
+    const sessionReady = !!(S.session && S.session.edit_ready);
     const rows = b.items.map((item) => `<tr class="clickable" data-biz-key="${esc(item.key)}">
       <td>${esc(item.display)}</td>
       <td class="mono small" style="word-break:break-word">${esc(item.key)}</td>
       <td>${AP.renderSource(item.source)}</td>
+      <td><button class="btn btn-sm btn-ghost" data-biz-clone="${esc(item.key)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '克隆这一行（只复制主表）' : '请先在工程页开启工程并选择当前编辑层'}">克隆</button></td>
     </tr>`).join('');
     holder.innerHTML = `<div class="table-wrap"><table class="sys-table">
-      <thead><tr><th>显示名</th><th>key</th><th>来源</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="3" class="muted">没有匹配的对象。</td></tr>'}</tbody>
+      <thead><tr><th>显示名</th><th>key</th><th>来源</th><th>操作</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="4" class="muted">没有匹配的对象。</td></tr>'}</tbody>
     </table></div>
     ${b.items.length < b.total ? '<div style="margin-top:12px"><button class="btn" id="biz-load-more">加载更多</button></div>' : ''}`;
   }
@@ -805,6 +817,98 @@
       return `<div class="notice warn" style="margin-bottom:10px;display:flex;gap:10px;align-items:center;justify-content:space-between"><span>${esc(businessEditBlocker())}</span><button class="btn btn-sm" data-nav="projects">去工程页</button></div>`;
     }
     return '';
+  }
+
+  async function openRowFormModal(typeId, sourceKey, mode) {
+    const blocker = businessEditBlocker();
+    if (blocker) {
+      AP.toast(blocker, 'error', {
+        ms: 8000,
+        action: { label: '去工程页', onClick: () => { AP.go('projects'); } },
+      });
+      return;
+    }
+    let spec;
+    try {
+      spec = await AP.get('/api/object/row-form' + AP.query({
+        type: typeId, source_key: sourceKey || '',
+      }));
+    } catch (e) {
+      AP.toast(e.message, 'error');
+      return;
+    }
+    const isClone = mode === 'clone' || !!sourceKey;
+    const typeName = (spec.type && (spec.type.name_zh || spec.type.id)) || typeId;
+    const keyFields = (spec.columns || []).filter((col) => col.is_key);
+    const otherFields = (spec.columns || []).filter((col) => !col.is_key);
+    async function fieldHtml(col) {
+      const current = col.value === null || col.value === undefined ? '' : col.value;
+      const input = await renderEditInput(col.input || { kind: 'text' }, current, `biz-row-${col.column}`);
+      const tags = [];
+      if (col.is_key) tags.push('<span class="tag">主键</span>');
+      if (col.optional) tags.push('<span class="tag">可选</span>');
+      return `<div class="field">
+        <label class="field-label">${esc(col.label || col.column)} ${tags.join(' ')}</label>
+        ${input}
+        ${col.description ? `<div class="field-hint">${esc(col.description)}</div>` : ''}
+      </div>`;
+    }
+    const keyHtml = (await Promise.all(keyFields.map(fieldHtml))).join('');
+    const otherHtml = (await Promise.all(otherFields.map(fieldHtml))).join('');
+    const subtitle = isClone
+      ? `源：${spec.source_display || spec.source_key} · ${spec.source_key} → ${spec.table}`
+      : spec.table;
+    const modal = AP.showModal({
+      title: `${isClone ? '克隆' : '新增'}：${typeName}`,
+      subtitle,
+      wide: true,
+      html: `
+        <div class="notice" style="margin-bottom:12px">${esc(spec.note || '')}</div>
+        ${keyFields.length ? `<div class="card panel" style="margin-bottom:12px">
+          <div class="section-head">
+            <div><h3 class="section-title">主键</h3><div class="section-sub">必须填写；克隆会预填并建议新主键，提交前检查重复。</div></div>
+          </div>
+          <div class="form-grid">${keyHtml}</div>
+        </div>` : ''}
+        ${otherFields.length ? `<div class="card panel">
+          <div class="section-head">
+            <div><h3 class="section-title">主表字段</h3><div class="section-sub">${AP.fmtCount(otherFields.length)} 个字段；未修改的字段按当前值/默认值写入主表。</div></div>
+          </div>
+          <div class="form-grid">${otherHtml}</div>
+        </div>` : ''}`,
+      actions: [
+        { label: '取消' },
+        {
+          label: isClone ? '保存克隆' : '保存新增', primary: true,
+          onClick: async (close) => {
+            const values = {};
+            let missingKey = null;
+            for (const col of spec.columns || []) {
+              const el = modal.body.querySelector(`#biz-row-${col.column}`);
+              if (!el) continue;
+              const value = el.value;
+              values[col.column] = value;
+              if (col.is_key && String(value).trim() === '' && !col.optional && !missingKey) {
+                missingKey = col;
+              }
+            }
+            if (missingKey) throw new Error(`请填写主键：${missingKey.label || missingKey.column}`);
+            const data = isClone
+              ? await AP.post('/api/object/row/clone', {
+                type: typeId, source_key: sourceKey, values,
+              })
+              : await AP.post('/api/object/row/add', { type: typeId, values });
+            close();
+            try { await AP.refreshProjectSession(); } catch (_) { /* optional */ }
+            try { await AP.refreshOverview(); } catch (_) { /* optional */ }
+            AP.toast(isClone ? `已克隆：${data.row_key}` : `已新增：${data.row_key}`, 'success', {
+              ms: 7000,
+            });
+            await openBusinessObject(typeId, data.row_key);
+          },
+        },
+      ],
+    });
   }
 
   async function openSectionAddModal(detail, section) {

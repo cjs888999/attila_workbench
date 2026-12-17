@@ -25,7 +25,7 @@ from .rpfm import RpfmError, RpfmExternalStop, get_manager
 from .resources import ResourceCatalog, build_preview, resource_type
 from .snapshot import SnapshotRegistry, meta_dict
 from . import ui_tools
-from .util import key_text
+from .util import key_text, make_row_key
 
 
 def _like(q: str) -> str:
@@ -972,6 +972,106 @@ class Workbench:
             "field": spec.get("field"), "edit": edit,
             "added": result.get("changes") or [], "revision": result.get("revision"),
         }
+
+    def object_row_form(self, object_id: str, source_key: str | None = None) -> dict:
+        project_id, sid, conns, svc, meta = self._business_context()
+        try:
+            data = svc.row_form_spec(object_id, source_key=source_key or None)
+            data["snapshot"] = sid
+            if meta is not None:
+                data["project"] = {
+                    "id": project_id, "name": meta.get("name", ""),
+                    "revision": int(meta.get("revision", "0") or 0),
+                }
+            return data
+        finally:
+            for conn in conns:
+                conn.close()
+
+    def object_row_add(self, object_id: str, values: dict) -> dict:
+        return self._object_row_insert(object_id, values, source_key=None)
+
+    def object_row_clone(self, object_id: str, source_key: str, values: dict) -> dict:
+        if not str(source_key or "").strip():
+            raise ValueError("克隆需要提供源行 key")
+        return self._object_row_insert(object_id, values, source_key=str(source_key))
+
+    def _object_row_insert(self, object_id: str, values: dict, source_key: str | None = None) -> dict:
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        current_layer_id = session.get("current_layer_id")
+        _pid, sid, conns, svc, _meta = self._business_context(active_id)
+        try:
+            obj = svc.get_object(object_id)
+            table = str(obj.get("primary_table") or "")
+            columns = svc.resolver._table_columns(table)
+            key_columns = svc.resolver._table_keys(table)
+            if not table or not columns:
+                raise ValueError("业务对象的主表没有可用的 schema：%s" % table)
+            source_row = None
+            if source_key is not None:
+                source_row = svc.resolver._row(table, source_key)
+                if not source_row:
+                    raise KeyError("源行不存在：%s / %s" % (table, source_key))
+            provided = values if isinstance(values, dict) else {}
+            unknown = [column for column in provided if column not in columns]
+            if unknown:
+                raise ValueError("主表没有这些列：%s" % ", ".join(unknown[:12]))
+            base = (source_row or {}).get("data") or None
+            full = {}
+            for column, coldef in columns.items():
+                ftype = coldef.get("field_type")
+                if column in provided:
+                    raw = provided.get(column)
+                elif base is not None and column in base:
+                    raw = base.get(column)
+                else:
+                    raw = svc.resolver._default_column_value(coldef)
+                full[column] = self.projects._coerce(ftype, raw)
+            for column in key_columns:
+                if full.get(column) in (None, ""):
+                    field_type = str((columns.get(column) or {}).get("field_type") or "")
+                    if not field_type.startswith("Optional"):
+                        raise ValueError("缺少主键列：%s" % column)
+            if not svc.resolver._matches(obj, full):
+                raise ValueError("新行不满足当前业务对象的过滤条件，请检查过滤字段")
+            new_key = make_row_key(full, key_columns)
+            if svc.resolver._row(table, new_key):
+                raise ValueError("主键已存在，不能%s：%s" % ("克隆" if source_key else "新增", new_key))
+            change = {
+                "kind": "db", "operation": "insert", "table_name": table, "values": full,
+            }
+            action = "clone" if source_key else "add"
+            action_label = "克隆" if source_key else "新增"
+            target = {
+                "type": "object_row", "object_id": object_id, "object_key": new_key,
+                "table": table, "action": action,
+            }
+            if source_key:
+                target["source_key"] = source_key
+            operation = {
+                "kind": "list_clone" if source_key else "list_add",
+                "name": "%s：%s" % (action_label, obj.get("name_zh") or object_id),
+                "source_type": "manual",
+                "source_detail": "%s; object_id=%s; table=%s; new_key=%s%s" % (
+                    action, object_id, table, new_key,
+                    "; source_key=%s" % source_key if source_key else "",
+                ),
+                "target": target,
+            }
+            result = self.projects.add_changes(
+                active_id, int(current_layer_id), [change], operation=operation,
+            )
+            return {
+                "snapshot": sid, "project_id": active_id, "layer_id": int(current_layer_id),
+                "operation_id": result.get("operation_id"), "revision": result.get("revision"),
+                "type": object_id, "table": table, "row_key": new_key, "action": action,
+                "source_key": source_key or "",
+                "added": result.get("changes") or [],
+            }
+        finally:
+            for conn in conns:
+                conn.close()
 
     def object_section_change(self, object_id: str, key: str, section_id: str, action: str,
                               row_key: str | None = None, target_key: str | None = None,
