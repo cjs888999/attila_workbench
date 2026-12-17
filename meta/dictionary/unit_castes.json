@@ -1,0 +1,139 @@
+{
+  "table": "unit_castes",
+  "table_doc": {
+    "name_zh": {
+      "text": "兵种类别",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "兵种类别（轻装/中装/重装等）。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "兵种",
+  "columns": {
+    "caste": {
+      "name_zh": {
+        "text": "兵种类别 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "unit_castes.caste；中文来自 unit_castes_localised_name_<caste> 的 loc。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "generic",
+          "zh": {
+            "text": "泛用部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Generic",
+            "status": "official"
+          }
+        },
+        {
+          "value": "heavy",
+          "zh": {
+            "text": "重装部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Heavy",
+            "status": "official"
+          }
+        },
+        {
+          "value": "heavy_aux",
+          "zh": {
+            "text": "重装辅助部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Heavy Auxiliaries",
+            "status": "official"
+          }
+        },
+        {
+          "value": "heavy_merc",
+          "zh": {
+            "text": "重装雇佣部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Heavy Mercenaries",
+            "status": "official"
+          }
+        },
+        {
+          "value": "light",
+          "zh": {
+            "text": "轻装部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Light",
+            "status": "official"
+          }
+        },
+        {
+          "value": "light_aux",
+          "zh": {
+            "text": "轻装辅助部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Light Auxiliaries",
+            "status": "official"
+          }
+        },
+        {
+          "value": "light_merc",
+          "zh": {
+            "text": "轻装雇佣部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Light Mercenaries",
+            "status": "official"
+          }
+        },
+        {
+          "value": "medium",
+          "zh": {
+            "text": "中装",
+            "status": "official"
+          },
+          "en": {
+            "text": "Medium",
+            "status": "official"
+          }
+        },
+        {
+          "value": "medium_aux",
+          "zh": {
+            "text": "中装辅助部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Medium Auxiliaries",
+            "status": "official"
+          }
+        },
+        {
+          "value": "medium_merc",
+          "zh": {
+            "text": "中装雇佣部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Medium Mercenaries",
+            "status": "official"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T17:05:39+08:00"
+}

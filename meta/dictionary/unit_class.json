@@ -1,0 +1,249 @@
+{
+  "table": "unit_class",
+  "table_doc": {
+    "name_zh": {
+      "text": "兵种分类",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "兵种细分：近战步兵、持矛步兵、长枪方阵、骑兵、器械等。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "兵种",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "兵种分类 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "unit_class.key；官方只有 onscreen 英文和长 tooltip，没有短中文 loc；中文为工作区已有用法的 AI 初稿映射。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "art_fix",
+          "zh": {
+            "text": "固定炮兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fixed Artillery",
+            "status": "official"
+          }
+        },
+        {
+          "value": "art_fld",
+          "zh": {
+            "text": "野战器械",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Field Artillery",
+            "status": "official"
+          }
+        },
+        {
+          "value": "art_siege",
+          "zh": {
+            "text": "攻城器械",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Siege Artillery",
+            "status": "official"
+          }
+        },
+        {
+          "value": "cav_mel",
+          "zh": {
+            "text": "近战骑兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Melee Cavalry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "cav_mis",
+          "zh": {
+            "text": "远程骑兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Missile Cavalry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "cav_shk",
+          "zh": {
+            "text": "冲击骑兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Shock Cavalry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "chariot",
+          "zh": {
+            "text": "战车",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Chariot",
+            "status": "official"
+          }
+        },
+        {
+          "value": "com",
+          "zh": {
+            "text": "指挥",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Command",
+            "status": "official"
+          }
+        },
+        {
+          "value": "elph",
+          "zh": {
+            "text": "战象",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Elephant",
+            "status": "official"
+          }
+        },
+        {
+          "value": "inf_mel",
+          "zh": {
+            "text": "近战步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Melee Infantry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "inf_mis",
+          "zh": {
+            "text": "远程步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Missile Infantry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "inf_pik",
+          "zh": {
+            "text": "长枪方阵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Pike Infantry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "inf_spr",
+          "zh": {
+            "text": "持矛步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Spear Infantry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "shp_art",
+          "zh": {
+            "text": "炮舰",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Artillery Ship",
+            "status": "official"
+          }
+        },
+        {
+          "value": "shp_fir",
+          "zh": {
+            "text": "火船",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fire Ship",
+            "status": "official"
+          }
+        },
+        {
+          "value": "shp_mel",
+          "zh": {
+            "text": "近战舰船",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Melee Ship",
+            "status": "official"
+          }
+        },
+        {
+          "value": "shp_mis",
+          "zh": {
+            "text": "远程舰船",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Missile Ship",
+            "status": "official"
+          }
+        },
+        {
+          "value": "shp_stk",
+          "zh": {
+            "text": "撞击舰船",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Ramming Ship",
+            "status": "official"
+          }
+        },
+        {
+          "value": "shp_trn",
+          "zh": {
+            "text": "运输舰船",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Transport Ship",
+            "status": "official"
+          }
+        },
+        {
+          "value": "spcl",
+          "zh": {
+            "text": "特殊",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Special",
+            "status": "official"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T17:05:39+08:00"
+}

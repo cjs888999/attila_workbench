@@ -29,6 +29,15 @@ EFFECT_BUNDLE_TARGET_NAMES = {
     "region": "地区",
 }
 
+UNIT_SIMILARITY_FIELDS = {
+    "category": ("land_units", "category", "兵种类型"),
+    "class": ("land_units", "class", "兵种分类"),
+    "caste": ("main_units", "caste", "兵种类别"),
+    "weight": ("main_units", "weight", "重量等级"),
+    "primary_melee_weapon": ("land_units", "primary_melee_weapon", "主近战武器"),
+    "primary_missile_weapon": ("land_units", "primary_missile_weapon", "主远程武器"),
+}
+
 
 def clean_loc_text(text: str) -> str:
     if not isinstance(text, str):
@@ -1079,6 +1088,136 @@ class BusinessResolver:
             ),
         }
 
+    def unit_ability_options(self, unit_key: str = "", mode: str = "similar",
+                             conditions: str = "category,class", q: str = "",
+                             limit: int = 500, offset: int = 0) -> dict:
+        """兵种技能新增候选：按可配置条件找同类兵种并统计技能使用情况。"""
+        unit_key = str(unit_key or "").strip()
+        mode = str(mode or "similar").strip() or "similar"
+        if mode not in ("similar", "used", "all"):
+            mode = "similar"
+        condition_keys = []
+        for raw_key in str(conditions or "").split(","):
+            key = raw_key.strip()
+            if key in UNIT_SIMILARITY_FIELDS and key not in condition_keys:
+                condition_keys.append(key)
+        q = str(q or "").strip()
+        limit = max(1, min(int(limit or 500), 500))
+        offset = max(0, int(offset or 0))
+        current = self._row("main_units", unit_key)
+        if not current:
+            return {
+                "items": [], "total": 0, "limit": limit, "offset": offset, "mode": mode,
+                "conditions": [], "similar_unit_count": 0, "total_unit_count": 0,
+                "counts": {"similar": 0, "used": 0, "all": 0},
+                "note": "当前兵种不存在：%s" % unit_key,
+            }
+        current_data = current.get("data") or {}
+        current_land_key = str(current_data.get("land_unit") or "")
+        current_land = self._row("land_units", current_land_key) if current_land_key else None
+        current_land_data = (current_land or {}).get("data") or {}
+
+        def values_for(main_data, land_data):
+            return {
+                "category": land_data.get("category"),
+                "class": land_data.get("class"),
+                "caste": main_data.get("caste"),
+                "weight": main_data.get("weight"),
+                "primary_melee_weapon": land_data.get("primary_melee_weapon"),
+                "primary_missile_weapon": land_data.get("primary_missile_weapon"),
+            }
+
+        current_values = values_for(current_data, current_land_data)
+        land_rows = {row["row_key"]: row for row in self._rows("land_units")}
+        land_abilities = {}
+        for row in self._rows("land_units_to_unit_abilites_junctions"):
+            data = row.get("data") or {}
+            land_key = str(data.get("land_unit") or "")
+            ability = str(data.get("ability") or "")
+            if land_key and ability:
+                land_abilities.setdefault(land_key, set()).add(ability)
+        current_abilities = set(land_abilities.get(current_land_key, set()))
+
+        units = []
+        total_units = 0
+        similar_units = 0
+        for row in self._rows("main_units"):
+            main_data = row.get("data") or {}
+            land_key = str(main_data.get("land_unit") or "")
+            land_row = land_rows.get(land_key)
+            if not land_row:
+                continue
+            total_units += 1
+            values = values_for(main_data, land_row.get("data") or {})
+            self_unit = row["row_key"] == unit_key
+            matched = all(values.get(key) == current_values.get(key) for key in condition_keys)
+            if not self_unit and matched:
+                similar_units += 1
+            units.append({
+                "key": row["row_key"], "values": values,
+                "abilities": land_abilities.get(land_key, set()),
+                "self": self_unit, "matched": matched,
+            })
+
+        abilities_obj = self._object_by_id("unit_abilities")
+        counts = {"similar": 0, "used": 0, "all": 0}
+        candidates = []
+        q_lower = q.casefold()
+        for row in self._rows("unit_abilities"):
+            ability = str(row["row_key"])
+            if ability in current_abilities:
+                continue
+            total_count = sum(1 for unit in units if ability in unit["abilities"])
+            similar_count = sum(
+                1 for unit in units
+                if not unit["self"] and unit["matched"] and ability in unit["abilities"]
+            )
+            counts["all"] += 1
+            if total_count:
+                counts["used"] += 1
+            if similar_count:
+                counts["similar"] += 1
+            display = self._display_for(abilities_obj, row) if abilities_obj else ability
+            if q_lower and q_lower not in (str(display) + " " + ability).casefold():
+                continue
+            if mode == "similar" and not similar_count:
+                continue
+            if mode == "used" and not total_count:
+                continue
+            candidates.append({
+                "key": ability, "display": display,
+                "similar_count": similar_count, "total_count": total_count,
+            })
+
+        candidates.sort(key=lambda item: (
+            -item["similar_count"], -item["total_count"],
+            str(item["display"]).casefold(), item["key"],
+        ))
+        total = len(candidates)
+        page = candidates[offset:offset + limit]
+        condition_summary = " + ".join(
+            UNIT_SIMILARITY_FIELDS[key][2] for key in condition_keys
+        ) or "无（全部兵种）"
+        note = (
+            "同类条件：%s；匹配到 %s 个同类兵种（不含当前兵种）。已排除当前兵种已有技能。"
+            % (condition_summary, similar_units)
+        )
+        if not condition_keys:
+            note = "未选择同类条件，按全部兵种统计（不含当前兵种）。已排除当前兵种已有技能。"
+        return {
+            "items": page, "total": total, "limit": limit, "offset": offset, "mode": mode,
+            "conditions": [
+                {
+                    "key": key, "label": UNIT_SIMILARITY_FIELDS[key][2],
+                    "value": current_values.get(key),
+                }
+                for key in condition_keys
+            ],
+            "similar_unit_count": similar_units, "total_unit_count": total_units,
+            "counts": counts,
+            "note": note,
+        }
+
     def _equipment_unit_items(self, column: str, equipment_key: str) -> tuple[list[dict], str]:
         land_keys = {
             row["row_key"] for row in self._rows("land_units")
@@ -1220,6 +1359,43 @@ class BusinessResolver:
         if not isinstance(binding, dict):
             return {"value": None, "raw": None, "found": False, "source": None, "error": "绑定不是对象"}
         kind = binding.get("kind")
+        if kind == "labeled":
+            base = binding.get("base") if isinstance(binding.get("base"), dict) else {}
+            base_result = self.resolve_binding(
+                base, data, row_source, table_name, diagnostics=False,
+                field_sources=field_sources, default_source=default_source,
+            )
+            if not isinstance(base_result, dict) or not base_result.get("found"):
+                return base_result
+            raw = base_result.get("raw")
+            if raw is None:
+                raw = base_result.get("value")
+            display = binding.get("display") if isinstance(binding.get("display"), dict) else {}
+            result = dict(base_result)
+            result["raw"] = raw
+            if raw not in (None, "") and display:
+                dtype = display.get("kind")
+                if dtype == "loc":
+                    for cand in display.get("candidates") or []:
+                        template = cand.get("template") if isinstance(cand, dict) else str(cand)
+                        if not template:
+                            continue
+                        loc_key = self._format(template, {"value": raw, "raw": raw})
+                        loc = self._loc(loc_key)
+                        if loc and isinstance(loc.get("text"), str) and loc["text"].strip():
+                            result["value"] = clean_loc_text(loc["text"])
+                            result["loc_key"] = loc_key
+                            break
+                elif dtype == "dictionary":
+                    label = self._dictionary_value_label(
+                        display.get("table") or table_name,
+                        display.get("column") or base.get("column") or "",
+                        raw,
+                    )
+                    if label:
+                        result["value"] = label
+                        result["dictionary_display"] = True
+            return result
         if kind == "column":
             col = binding.get("column")
             if col in data:
@@ -1939,6 +2115,44 @@ class BusinessResolver:
         """把业务字段映射回具体表/行/列或 loc key，供工程编辑使用。"""
         binding = field.get("binding") or {}
         kind = binding.get("kind")
+        if kind == "labeled":
+            base = binding.get("base") if isinstance(binding.get("base"), dict) else {}
+            base_kind = base.get("kind")
+            if base_kind == "column":
+                table = obj.get("primary_table", "")
+                column = base.get("column")
+                keys = self._table_keys(table)
+                spec = {
+                    "kind": "db", "table": table, "row_key": key, "column": column,
+                    "editable": column not in keys,
+                    "input": self._input_spec(table, column),
+                    "initial_value": result.get("raw") or "",
+                }
+                if not spec["editable"]:
+                    spec["reason"] = "主键列"
+                return spec
+            if base_kind == "follow":
+                rel = self._relations_map().get(base.get("relation"))
+                if not rel or not result.get("target_key"):
+                    return {
+                        "kind": "db", "table": (rel or {}).get("to_table", ""),
+                        "column": base.get("column"), "editable": False,
+                        "reason": "目标行不可用",
+                    }
+                table = rel["to_table"]
+                column = base.get("column")
+                keys = self._table_keys(table)
+                spec = {
+                    "kind": "db", "table": table, "row_key": result["target_key"],
+                    "column": column, "relation": base.get("relation"),
+                    "editable": column not in keys,
+                    "input": self._input_spec(table, column),
+                    "initial_value": result.get("raw") or "",
+                }
+                if not spec["editable"]:
+                    spec["reason"] = "主键列"
+                return spec
+            return {"kind": "db", "editable": False, "reason": "显示映射字段不支持编辑"}
         if kind == "column":
             table = obj.get("primary_table", "")
             column = binding.get("column")
@@ -2051,6 +2265,14 @@ class BusinessService:
         return self.resolver.effect_scope_options(
             effect_key=effect_key, bundle_target=bundle_target, mode=mode,
             category=category, limit=limit, offset=offset,
+        )
+
+    def unit_ability_options(self, unit_key: str = "", mode: str = "similar",
+                             conditions: str = "category,class", q: str = "",
+                             limit: int = 500, offset: int = 0) -> dict:
+        return self.resolver.unit_ability_options(
+            unit_key=unit_key, mode=mode, conditions=conditions, q=q,
+            limit=limit, offset=offset,
         )
 
     def export_rows(self, object_id: str, q: str) -> list[dict]:

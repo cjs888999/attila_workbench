@@ -796,6 +796,7 @@
     const add = section.edit && section.edit.add;
     if (!add) return;
     const effectPicker = add.target_picker === 'effect_bundle_effect';
+    const abilityPicker = add.target_picker === 'unit_ability_similar';
     const bundleTargetField = (detail.fields || []).find((field) => field.id === 'bundle_target');
     const currentBundleTarget = bundleTargetField
       ? String(bundleTargetField.raw !== undefined && bundleTargetField.raw !== null
@@ -861,6 +862,28 @@
             </div>
           </div>
           <div id="sec-effect-note" class="faint small" style="margin-bottom:6px"></div>` : '';
+    const abilityFilterHtml = abilityPicker ? `
+          <div class="faint small" style="margin-bottom:6px">默认按「兵种类型 + 兵种分类」找同类兵种，可勾选其他条件；已自动排除当前兵种已有技能。技能数量显示为「同类兵种 / 全部兵种」使用数。</div>
+          <div class="form-grid" style="margin-bottom:6px">
+            <div class="field"><label class="field-label">技能候选</label>
+              <select id="sec-ability-mode" class="input">
+                <option value="similar">同类兵种已使用</option>
+                <option value="used">所有兵种已使用</option>
+                <option value="all">全部技能</option>
+              </select>
+            </div>
+            <div class="field"><label class="field-label">同类条件（可多选）</label>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px">
+                <label><input type="checkbox" data-ability-condition="category" checked> 兵种类型</label>
+                <label><input type="checkbox" data-ability-condition="class" checked> 兵种分类</label>
+                <label><input type="checkbox" data-ability-condition="caste"> 兵种类别</label>
+                <label><input type="checkbox" data-ability-condition="weight"> 重量等级</label>
+                <label><input type="checkbox" data-ability-condition="primary_melee_weapon"> 主近战武器</label>
+                <label><input type="checkbox" data-ability-condition="primary_missile_weapon"> 主远程武器</label>
+              </div>
+            </div>
+          </div>
+          <div id="sec-ability-note" class="faint small" style="margin-bottom:6px"></div>` : '';
     const modal = AP.showModal({
       title: `新增：${section.name_zh || section.id}`,
       subtitle: `${detail.type.name_zh || detail.type.id} · ${detail.key}`,
@@ -870,6 +893,7 @@
         ${targetObject ? `<div class="field wide">
           <label class="field-label">选择目标：${esc(add.target_name_zh || targetObject)}</label>
           ${effectFilterHtml}
+          ${abilityFilterHtml}
           <input id="sec-target-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
           <div id="sec-target-results" class="stack" style="max-height:220px;overflow:auto;margin-top:6px"></div>
           <div id="sec-target-selected" class="faint small" style="margin-top:4px">尚未选择</div>
@@ -906,6 +930,9 @@
     const effectMode = modal.body.querySelector('#sec-effect-mode');
     const effectCategory = modal.body.querySelector('#sec-effect-category');
     const effectNote = modal.body.querySelector('#sec-effect-note');
+    const abilityMode = modal.body.querySelector('#sec-ability-mode');
+    const abilityNote = modal.body.querySelector('#sec-ability-note');
+    const abilityConditionBoxes = Array.from(modal.body.querySelectorAll('[data-ability-condition]'));
     const scopeInputBox = modal.body.querySelector('[data-effect-scope-input]');
     const scopeMode = modal.body.querySelector('#sec-scope-mode');
     const scopeCategory = modal.body.querySelector('#sec-scope-category');
@@ -917,6 +944,31 @@
       const seq = ++loadSeq;
       results.innerHTML = '<div class="faint small">读取中…</div>';
       try {
+        if (abilityPicker) {
+          const conditions = abilityConditionBoxes
+            .filter((box) => box.checked)
+            .map((box) => box.dataset.abilityCondition)
+            .join(',');
+          const data = await AP.get('/api/business/unit-ability-options' + AP.query({
+            unit_key: detail.key, q,
+            mode: abilityMode ? abilityMode.value : 'similar',
+            conditions,
+            limit: 500,
+          }));
+          if (seq !== loadSeq) return;
+          if (abilityNote) abilityNote.textContent = data.note || '';
+          const items = data.items || [];
+          const total = data.total || items.length;
+          const hint = `<div class="faint small" style="margin-bottom:4px">共 ${AP.fmtCount(total)} 个候选${total > items.length ? `，显示前 ${AP.fmtCount(items.length)} 个；继续输入可缩小范围` : ''}</div>`;
+          results.innerHTML = hint + (items.length
+            ? items.map((item) => {
+              const tags = [`同类 ${AP.fmtCount(item.similar_count || 0)} 个`, `全部 ${AP.fmtCount(item.total_count || 0)} 个`];
+              if (!item.total_count) tags.push('未在兵种中使用');
+              return `<button class="btn btn-sm btn-ghost" data-pick-target="${esc(item.key)}" title="${esc(item.key)}" style="text-align:left"><span>${esc(item.display || item.key)} <span class="faint mono">${esc(item.key)}</span></span><span class="faint small" style="display:block">${esc(tags.join(' · '))}</span></button>`;
+            }).join('')
+            : '<div class="faint small">没有匹配项。</div>');
+          return;
+        }
         if (effectPicker) {
           const data = await AP.get('/api/business/effect-options' + AP.query({
             q, mode: effectMode ? effectMode.value : defaultEffectMode,
@@ -1048,6 +1100,8 @@
     if (search) search.addEventListener('input', AP.debounce(() => loadTargets(search.value.trim()), 250));
     if (effectMode) effectMode.addEventListener('change', () => loadTargets(search ? search.value.trim() : ''));
     if (effectCategory) effectCategory.addEventListener('change', () => loadTargets(search ? search.value.trim() : ''));
+    if (abilityMode) abilityMode.addEventListener('change', () => loadTargets(search ? search.value.trim() : ''));
+    abilityConditionBoxes.forEach((box) => box.addEventListener('change', () => loadTargets(search ? search.value.trim() : '')));
     if (scopeMode) scopeMode.addEventListener('change', () => { refreshEffectScope(); });
     if (scopeCategory) scopeCategory.addEventListener('change', () => { refreshEffectScope(); });
     if (results) results.addEventListener('click', async (ev) => {

@@ -1,0 +1,117 @@
+{
+  "table": "unit_category",
+  "table_doc": {
+    "name_zh": {
+      "text": "兵种类型",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "兵种大类：远程、近战、骑兵、器械等。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "兵种",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "兵种类型 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "unit_category.key；中文来自 unit_category_localised_name_<key> 的 loc。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "artillery",
+          "zh": {
+            "text": "攻城部队",
+            "status": "official"
+          },
+          "en": {
+            "text": "Siege Engine",
+            "status": "official"
+          }
+        },
+        {
+          "value": "cavalry",
+          "zh": {
+            "text": "骑兵",
+            "status": "official"
+          },
+          "en": {
+            "text": "Cavalry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "elephants",
+          "zh": {
+            "text": "象兵",
+            "status": "official"
+          },
+          "en": {
+            "text": "Elephants",
+            "status": "official"
+          }
+        },
+        {
+          "value": "heavy_ship",
+          "zh": {
+            "text": "重型舰船",
+            "status": "official"
+          },
+          "en": {
+            "text": "Heavy Ship",
+            "status": "official"
+          }
+        },
+        {
+          "value": "inf_melee",
+          "zh": {
+            "text": "近战步兵",
+            "status": "official"
+          },
+          "en": {
+            "text": "Melee Infantry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "inf_ranged",
+          "zh": {
+            "text": "远程步兵",
+            "status": "official"
+          },
+          "en": {
+            "text": "Missile Infantry",
+            "status": "official"
+          }
+        },
+        {
+          "value": "light_ship",
+          "zh": {
+            "text": "轻型舰船",
+            "status": "official"
+          },
+          "en": {
+            "text": "Light Ship",
+            "status": "official"
+          }
+        },
+        {
+          "value": "medium_ship",
+          "zh": {
+            "text": "中型舰船",
+            "status": "official"
+          },
+          "en": {
+            "text": "Medium Ship",
+            "status": "official"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T17:05:39+08:00"
+}

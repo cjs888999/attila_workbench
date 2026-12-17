@@ -160,6 +160,12 @@ class Handler(BaseHTTPRequestHandler):
                     q1("category"),
                     int(q1("limit", "500") or 500), int(q1("offset", "0") or 0),
                     q1("project_id") or None))
+            elif path == "/api/business/unit-ability-options":
+                self.send_json(wb.unit_ability_options(
+                    q1("unit_key"), q1("mode") or "similar",
+                    q1("conditions", "category,class"), q1("q"),
+                    int(q1("limit", "500") or 500), int(q1("offset", "0") or 0),
+                    q1("project_id") or None))
             elif path == "/api/object":
                 self.send_json(wb.object_detail(
                     q1("type"), q1("key"), q1("project_id") or None,

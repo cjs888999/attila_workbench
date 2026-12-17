@@ -1,0 +1,95 @@
+{
+  "table": "unit_weights",
+  "table_doc": {
+    "name_zh": {
+      "text": "重量等级",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "单位卡显示的轻装/中装/重装等前缀。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "兵种",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "重量等级 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "unit_weights.key；中文来自 unit_weights_onscreen_text_<key> 的 loc。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "heavy",
+          "zh": {
+            "text": "重装",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "light",
+          "zh": {
+            "text": "轻装",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "medium",
+          "zh": {
+            "text": "中装",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "super_heavy",
+          "zh": {
+            "text": "超重装",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "very_heavy",
+          "zh": {
+            "text": "极重装",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "very_light",
+          "zh": {
+            "text": "极轻装",
+            "status": "official"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T17:05:39+08:00"
+}

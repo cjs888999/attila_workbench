@@ -1,0 +1,73 @@
+{
+  "table": "land_units",
+  "table_doc": {
+    "name_zh": {
+      "text": "陆地兵种",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "陆地兵种字段值域字典。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "兵种",
+  "columns": {
+    "training_level": {
+      "name_zh": {
+        "text": "训练等级",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "land_units.training_level；unit_training_level_enum 表当前未加载，中文映射为工作区 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "elite",
+          "zh": {
+            "text": "精锐",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Elite",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "poorly_trained",
+          "zh": {
+            "text": "未经训练",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Poorly Trained",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "trained",
+          "zh": {
+            "text": "受训",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Trained",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "well_trained",
+          "zh": {
+            "text": "训练有素",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Well Trained",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T17:05:39+08:00"
+}
