@@ -1,0 +1,113 @@
+{
+  "table": "effect_bundle_advancement_stages",
+  "table_doc": {
+    "name_zh": {
+      "text": "效果包触发阶段",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "触发阶段 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "effect_bundles_to_effects_junctions.advancement_stage 的有效值；中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "start_turn_completed",
+          "zh": {
+            "text": "回合开始时",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Start Turn Completed",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "start_turn_initiated",
+          "zh": {
+            "text": "回合开始触发",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Start Turn Initiated",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "end_turn_completed",
+          "zh": {
+            "text": "回合结束时",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "End Turn Completed",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "end_turn_initiated",
+          "zh": {
+            "text": "回合结束触发",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "End Turn Initiated",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "start_round_completed",
+          "zh": {
+            "text": "轮次开始时",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Start Round Completed",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "start_round_initiated",
+          "zh": {
+            "text": "轮次开始触发",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Start Round Initiated",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "end_round_completed",
+          "zh": {
+            "text": "轮次结束时",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "End Round Completed",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "end_round_initiated",
+          "zh": {
+            "text": "轮次结束触发",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "End Round Initiated",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T22:50:00+08:00"
+}

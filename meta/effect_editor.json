@@ -154,7 +154,8 @@
           "column": "value"
         },
         {
-          "column": "advancement_stage"
+          "column": "advancement_stage",
+          "required": true
         }
       ]
     },

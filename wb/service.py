@@ -1422,6 +1422,13 @@ class Workbench:
                         out.append(entry["column"])
                 return out
 
+            def list_required(entries):
+                out = []
+                for entry in entries or []:
+                    if isinstance(entry, dict) and entry.get("required") and entry.get("column"):
+                        out.append((entry["column"], entry.get("label") or entry["column"]))
+                return out
+
             def effective_row():
                 row = svc.resolver._row(section_table, str(row_key or ""))
                 if not row:
@@ -1488,6 +1495,9 @@ class Workbench:
                         if field_type.startswith("Optional"):
                             continue
                         raise ValueError("新增行缺少主键列：%s" % col)
+                for col, label in list_required(add.get("fields") or []):
+                    if row_values.get(col) in (None, ""):
+                        raise ValueError("新增行缺少必填字段：%s" % label)
                 changes = [{
                     "kind": "db", "operation": "insert",
                     "table_name": section_table, "values": row_values,
@@ -1500,6 +1510,14 @@ class Workbench:
                 if not update_fields:
                     raise ValueError("该关联区不支持编辑")
                 current = effective_row()
+                for col, label in list_required(edit.get("update") or []):
+                    if col in provided:
+                        coldef = columns.get(col) or {}
+                        value = self.projects._coerce(coldef.get("field_type"), provided[col])
+                    else:
+                        value = current["data"].get(col)
+                    if value in (None, ""):
+                        raise ValueError("必填字段不能为空：%s" % label)
                 changes = []
                 for col, raw in provided.items():
                     if col not in update_fields:

@@ -1456,6 +1456,18 @@ class ProjectManager:
                         table=table, row_key=diff.get("row_key"), column=from_column,
                         to_table=to_table, to_column=to_column, value=value)
 
+        for diff in preview.get("db") or []:
+            if diff.get("table") != "effect_bundles_to_effects_junctions":
+                continue
+            if diff.get("status") == "delete":
+                continue
+            final = diff.get("final_data") or {}
+            if not str(final.get("advancement_stage") or "").strip():
+                add("error", "effect_bundle_stage_missing",
+                    "effect_bundles_to_effects_junctions 的 advancement_stage 为空；原版所有行都有有效阶段，空值可能导致游戏加载异常",
+                    table=diff.get("table"), row_key=diff.get("row_key"),
+                    column="advancement_stage")
+
         deleted_diffs = [
             diff for diff in (preview.get("db") or [])
             if diff.get("status") == "delete" and isinstance(diff.get("base_data"), dict)
