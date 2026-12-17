@@ -612,6 +612,35 @@
     if (empty) empty.classList.toggle('hidden', visible > 0);
   }
 
+  function positionSearchMenu(wrapper) {
+    const input = wrapper.querySelector('[data-search-select-input]');
+    const menu = wrapper.querySelector('[data-search-select-menu]');
+    if (!input || !menu || menu.classList.contains('hidden')) return;
+    const rect = input.getBoundingClientRect();
+    const gap = 4;
+    const margin = 8;
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    const width = Math.max(120, Math.min(rect.width, viewportWidth - margin * 2));
+    const left = Math.max(margin, Math.min(rect.left, viewportWidth - width - margin));
+    const below = viewportHeight - rect.bottom - gap - margin;
+    const above = rect.top - gap - margin;
+    const openAbove = below < 160 && above > below;
+    const space = openAbove ? above : below;
+    menu.style.position = 'fixed';
+    menu.style.left = `${left}px`;
+    menu.style.width = `${width}px`;
+    menu.style.right = 'auto';
+    menu.style.maxHeight = `${Math.max(80, Math.min(260, space))}px`;
+    if (openAbove) {
+      menu.style.top = 'auto';
+      menu.style.bottom = `${viewportHeight - rect.top + gap}px`;
+    } else {
+      menu.style.top = `${rect.bottom + gap}px`;
+      menu.style.bottom = 'auto';
+    }
+  }
+
   function selectSearchOption(wrapper, option) {
     const input = wrapper.querySelector('[data-search-select-input]');
     const hidden = wrapper.querySelector('input[type="hidden"]');
@@ -1176,6 +1205,7 @@
     const menu = wrapper.querySelector('[data-search-select-menu]');
     if (menu) menu.classList.remove('hidden');
     showAllSearchOptions(wrapper);
+    positionSearchMenu(wrapper);
     setTimeout(() => { if (document.activeElement === input) input.select(); }, 0);
   });
 
@@ -1187,6 +1217,7 @@
     const menu = wrapper.querySelector('[data-search-select-menu]');
     if (menu) menu.classList.remove('hidden');
     filterSearchSelect(wrapper);
+    positionSearchMenu(wrapper);
   });
 
   document.addEventListener('mousedown', (ev) => {
@@ -1207,7 +1238,10 @@
       const menu = wrapper && wrapper.querySelector('[data-search-select-menu]');
       if (menu && menu.classList.contains('hidden')) {
         menu.classList.remove('hidden');
-        if (wrapper) showAllSearchOptions(wrapper);
+        if (wrapper) {
+          showAllSearchOptions(wrapper);
+          positionSearchMenu(wrapper);
+        }
       }
       return;
     }
@@ -1225,6 +1259,15 @@
       if (!wrapper.contains(document.activeElement)) closeSearchSelect(wrapper, true);
     }, 0);
   });
+
+  function repositionOpenSearchMenus() {
+    document.querySelectorAll('[data-search-select]').forEach((wrapper) => {
+      const menu = wrapper.querySelector('[data-search-select-menu]');
+      if (menu && !menu.classList.contains('hidden')) positionSearchMenu(wrapper);
+    });
+  }
+  window.addEventListener('scroll', repositionOpenSearchMenus, true);
+  window.addEventListener('resize', repositionOpenSearchMenus);
 
   document.addEventListener('keydown', (ev) => {
     const input = ev.target.closest && ev.target.closest('[data-search-select-input]');

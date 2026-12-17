@@ -181,7 +181,7 @@ textarea.input { min-height: 64px; resize: vertical; line-height: 1.5; }
 .search-select { position: relative; }
 .search-select-input { padding-right: 28px; }
 .search-select-menu {
-  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0;
+  position: fixed; z-index: 70; top: 0; left: 0; right: auto;
   max-height: 260px; overflow-y: auto; padding: 4px;
   background: #101923; border: 1px solid #33465d; border-radius: 8px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
