@@ -21,6 +21,14 @@ _CJK_PUNCT_BEFORE = re.compile(r"\s+(?=[，。；：！？、）])")
 _MARKUP = re.compile(r"\[\[.*?\]\]")
 _TEMPLATE = re.compile(r"\{([A-Za-z0-9_]+)\}")
 
+EFFECT_BUNDLE_TARGET_NAMES = {
+    "faction": "派系",
+    "province": "行省",
+    "character": "人物",
+    "force": "军事力量",
+    "region": "地区",
+}
+
 
 def clean_loc_text(text: str) -> str:
     if not isinstance(text, str):
@@ -730,6 +738,229 @@ class BusinessResolver:
             note += " · 效果包不存在"
         return items, note
 
+    def _effect_bundle_ruler_faction_items(self, bundle_key: str):
+        if not bundle_key:
+            return [], "没有效果包 key，无法反查派系特性使用者。"
+        party_rows = self._rows("political_parties", "effect_bundle", bundle_key)
+        party_keys = {row["row_key"] for row in party_rows}
+        faction_keys = set()
+        for party in party_rows:
+            for junction in self._rows(
+                "faction_political_parties_junctions", "political_party_key", party["row_key"]
+            ):
+                faction_key = (junction.get("data") or {}).get("faction_key")
+                if faction_key:
+                    faction_keys.add(str(faction_key))
+        factions_obj = self._object_by_id("factions")
+        items = []
+        for faction_key in sorted(faction_keys):
+            ruler = self._faction_ruler_party(faction_key)
+            if not ruler or ruler["row_key"] not in party_keys:
+                continue
+            faction = self._row("factions", faction_key)
+            if not faction:
+                continue
+            display = self._display_for(factions_obj, faction) if factions_obj else faction_key
+            items.append({
+                "key": faction_key, "display": "%s · %s" % (display, ruler["row_key"]),
+                "data": faction["data"], "source": faction["source"],
+                "target_object": "factions", "target_key": faction_key,
+            })
+        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
+        note = (
+            "按派系统治政党的 effect_bundle 匹配；其他引用见页面下方「被谁使用（反向引用）」。"
+            if items else "没有派系把该效果包用作统治政党特性。"
+        )
+        return items, note
+
+    def _effect_bundle_group_faction_items(self, bundle_key: str):
+        if not bundle_key:
+            return [], "没有效果包 key，无法反查派系组特性使用者。"
+        groups = self._rows("faction_groups", "effect_bundle", bundle_key)
+        faction_groups = {}
+        for group in groups:
+            for junction in self._rows(
+                "faction_to_faction_groups_junctions", "faction_group_key", group["row_key"]
+            ):
+                faction_key = (junction.get("data") or {}).get("faction_key")
+                if faction_key:
+                    faction_groups[str(faction_key)] = group["row_key"]
+        factions_obj = self._object_by_id("factions")
+        items = []
+        for faction_key, group_key in sorted(faction_groups.items()):
+            faction = self._row("factions", faction_key)
+            if not faction:
+                continue
+            display = self._display_for(factions_obj, faction) if factions_obj else faction_key
+            items.append({
+                "key": faction_key, "display": "%s · %s" % (display, group_key),
+                "data": faction["data"], "source": faction["source"],
+                "target_object": "factions", "target_key": faction_key,
+            })
+        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
+        note = (
+            "按 faction_groups.effect_bundle 匹配；修改该效果包会同时影响这些派系。其他引用见页面下方「被谁使用（反向引用）」。"
+            if items else "没有派系所属的派系组使用这个效果包。"
+        )
+        return items, note
+
+    def _effect_option_context(self):
+        categories = []
+        for row in self._rows("campaign_effect_scope_categories"):
+            data = row.get("data") or {}
+            key = str(row["row_key"] or data.get("key") or "")
+            if not key:
+                continue
+            loc = self._loc("campaign_effect_scope_categories_name_localised_" + key)
+            name = clean_loc_text(loc["text"]) if loc and loc.get("text") else key
+            categories.append({
+                "key": key, "name_zh": name,
+                "sort_order": int(data.get("sort_order") or 0),
+            })
+        categories.sort(key=lambda item: (item["sort_order"], item["key"]))
+        scope_categories = {}
+        for row in self._rows("campaign_effect_scope_to_category_junctions"):
+            data = row.get("data") or {}
+            scope = str(data.get("scope") or "")
+            category = str(data.get("category") or "")
+            if scope and category:
+                scope_categories.setdefault(scope, set()).add(category)
+        return categories, scope_categories
+
+    def effect_options(self, q: str = "", bundle_target: str = "", category: str = "",
+                       mode: str = "", exclude_bundle_key: str = "",
+                       limit: int = 200, offset: int = 0) -> dict:
+        """添加包内效果时的候选效果，附带按效果包目标和 scope 分类的使用标签。"""
+        q = str(q or "").strip()
+        bundle_target = str(bundle_target or "").strip()
+        category = str(category or "").strip()
+        exclude_bundle_key = str(exclude_bundle_key or "").strip()
+        mode = str(mode or "").strip() or ("same" if bundle_target else "used")
+        if mode not in ("same", "used", "all"):
+            mode = "same" if bundle_target else "used"
+        limit = max(1, min(int(limit or 200), 500))
+        offset = max(0, int(offset or 0))
+
+        categories, scope_categories = self._effect_option_context()
+        category_by_key = {item["key"]: item for item in categories}
+        bundle_targets = {}
+        for row in self._rows("effect_bundles"):
+            target = str((row.get("data") or {}).get("bundle_target") or "")
+            if target:
+                bundle_targets[row["row_key"]] = target
+
+        usage = {}
+        for row in self._rows("effect_bundles_to_effects_junctions"):
+            data = row.get("data") or {}
+            effect_key = str(data.get("effect_key") or "")
+            if not effect_key:
+                continue
+            entry = usage.setdefault(
+                effect_key, {"targets": set(), "categories": set(), "count": 0}
+            )
+            entry["count"] += 1
+            target = bundle_targets.get(str(data.get("effect_bundle_key") or ""))
+            if target:
+                entry["targets"].add(target)
+            for cat in scope_categories.get(str(data.get("effect_scope") or ""), set()):
+                entry["categories"].add(cat)
+
+        excluded = set()
+        if exclude_bundle_key:
+            excluded = {
+                str((row.get("data") or {}).get("effect_key") or "")
+                for row in self._rows(
+                    "effect_bundles_to_effects_junctions",
+                    "effect_bundle_key", exclude_bundle_key,
+                )
+            }
+
+        effects_obj = self._object_by_id("effects")
+        all_items = []
+        for row in self._rows("effects"):
+            key = str(row["row_key"])
+            if key in excluded:
+                continue
+            entry = usage.get(key) or {"targets": set(), "categories": set(), "count": 0}
+            target_keys = [name for name in EFFECT_BUNDLE_TARGET_NAMES if name in entry["targets"]]
+            target_names = [EFFECT_BUNDLE_TARGET_NAMES[name] for name in target_keys]
+            category_keys = [item["key"] for item in categories if item["key"] in entry["categories"]]
+            category_names = [
+                category_by_key[cat]["name_zh"] for cat in category_keys if cat in category_by_key
+            ]
+            display = self._display_for(effects_obj, row) if effects_obj else key
+            used = entry["count"] > 0
+            all_items.append({
+                "key": key, "display": display,
+                "targets": target_keys, "target_names": target_names,
+                "categories": category_keys, "category_names": category_names,
+                "used": used, "usage_count": entry["count"],
+                "same_target": bool(bundle_target and bundle_target in entry["targets"]),
+                "source": row.get("source"),
+            })
+
+        q_lower = q.casefold()
+        q_items = []
+        for item in all_items:
+            haystack = " ".join([
+                item["key"], item["display"],
+                *item["target_names"], *item["category_names"],
+            ]).casefold()
+            if q_lower and q_lower not in haystack:
+                continue
+            q_items.append(item)
+        counts = {
+            "same": (
+                sum(1 for item in q_items if item["same_target"])
+                if bundle_target else sum(1 for item in q_items if item["used"])
+            ),
+            "used": sum(1 for item in q_items if item["used"]),
+            "all": len(q_items),
+        }
+        mode_items = []
+        for item in q_items:
+            if mode == "same":
+                if bundle_target and not item["same_target"]:
+                    continue
+                if not bundle_target and not item["used"]:
+                    continue
+            elif mode == "used" and not item["used"]:
+                continue
+            mode_items.append(item)
+        category_counts = {
+            cat["key"]: sum(1 for effect in mode_items if cat["key"] in effect["categories"])
+            for cat in categories
+        }
+        candidates = [
+            item for item in mode_items
+            if not category or category in item["categories"]
+        ]
+
+        def rank(item):
+            target_rank = 0 if (bundle_target and item["same_target"]) else (
+                1 if item["used"] else 2
+            )
+            return (target_rank, str(item["display"]).casefold(), item["key"])
+
+        candidates.sort(key=rank)
+        total = len(candidates)
+        page = candidates[offset:offset + limit]
+        return {
+            "items": page,
+            "total": total, "limit": limit, "offset": offset,
+            "mode": mode, "bundle_target": bundle_target,
+            "bundle_target_name": EFFECT_BUNDLE_TARGET_NAMES.get(bundle_target, bundle_target),
+            "categories": [{"key": item["key"], "name_zh": item["name_zh"]} for item in categories],
+            "category_counts": category_counts,
+            "counts": counts,
+            "note": (
+                "effects 表本身没有分类字段；官方分类在 effect_scope 上"
+                "（campaign_effect_scope_categories，共 8 类）。"
+                "候选范围与分类标签按效果在现有数据中实际搭配过的效果包目标/范围统计；"
+                "未在效果包中使用过的效果没有分类标签。"
+            ),
+        }
+
     def _equipment_unit_items(self, column: str, equipment_key: str) -> tuple[list[dict], str]:
         land_keys = {
             row["row_key"] for row in self._rows("land_units")
@@ -784,7 +1015,13 @@ class BusinessResolver:
             }
             try:
                 resolver = spec.get("resolver")
-                if resolver == "faction_trait_effects":
+                if resolver == "effect_bundle_ruler_factions":
+                    bundle_key = (row["data"] or {}).get("key") or row["row_key"]
+                    items, note = self._effect_bundle_ruler_faction_items(str(bundle_key))
+                elif resolver == "effect_bundle_group_factions":
+                    bundle_key = (row["data"] or {}).get("key") or row["row_key"]
+                    items, note = self._effect_bundle_group_faction_items(str(bundle_key))
+                elif resolver == "faction_trait_effects":
                     faction_key = (row["data"] or {}).get("key") or row["row_key"]
                     items, note = self._faction_trait_effect_items(str(faction_key), group=False)
                 elif resolver == "faction_group_trait_effects":
@@ -1432,6 +1669,7 @@ class BusinessResolver:
                 "target_name_zh": target_obj.get("name_zh") if target_obj else "",
                 "target_primary_key": target_obj.get("primary_key") if target_obj else "",
                 "key_column": add.get("key_column") or "",
+                "target_picker": add.get("target_picker") or "",
                 "fields": field_specs(add.get("fields") or []),
                 "auto_key": add.get("auto_key") or {},
             }
@@ -1680,6 +1918,14 @@ class BusinessService:
     def list_objects(self, object_id: str, q: str, limit: int, offset: int) -> dict:
         obj = self.get_object(object_id)
         return self.resolver.list_objects(obj, q, limit, offset)
+
+    def effect_options(self, q: str = "", bundle_target: str = "", category: str = "",
+                       mode: str = "", exclude_bundle_key: str = "",
+                       limit: int = 200, offset: int = 0) -> dict:
+        return self.resolver.effect_options(
+            q=q, bundle_target=bundle_target, category=category, mode=mode,
+            exclude_bundle_key=exclude_bundle_key, limit=limit, offset=offset,
+        )
 
     def export_rows(self, object_id: str, q: str) -> list[dict]:
         obj = self.get_object(object_id)

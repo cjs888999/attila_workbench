@@ -148,6 +148,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.object_list(
                     q1("type"), q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0),
                     q1("project_id") or None))
+            elif path == "/api/business/effect-options":
+                self.send_json(wb.effect_options(
+                    q1("q"), q1("bundle_target"), q1("category"), q1("mode"),
+                    q1("exclude_bundle_key"),
+                    int(q1("limit", "200") or 200), int(q1("offset", "0") or 0),
+                    q1("project_id") or None))
             elif path == "/api/object":
                 self.send_json(wb.object_detail(
                     q1("type"), q1("key"), q1("project_id") or None,

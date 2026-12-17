@@ -726,6 +726,15 @@
   async function openSectionAddModal(detail, section) {
     const add = section.edit && section.edit.add;
     if (!add) return;
+    const effectPicker = add.target_picker === 'effect_bundle_effect';
+    const bundleTargetField = (detail.fields || []).find((field) => field.id === 'bundle_target');
+    const currentBundleTarget = bundleTargetField
+      ? String(bundleTargetField.raw !== undefined && bundleTargetField.raw !== null
+        ? bundleTargetField.raw : (bundleTargetField.value ?? ''))
+      : '';
+    const bundleTargetNames = { faction: '派系', province: '行省', character: '人物', force: '军事力量', region: '地区' };
+    const currentBundleTargetName = bundleTargetNames[currentBundleTarget] || currentBundleTarget || '未知';
+    const defaultEffectMode = currentBundleTarget ? 'same' : 'used';
     const blocker = businessEditBlocker();
     if (blocker) {
       AP.toast(blocker, 'error', {
@@ -742,6 +751,21 @@
       fieldHtml.push(`<div class="field"><label class="field-label">${esc(field.label || field.column)}${field.required ? ' *' : ''}</label>${input}</div>`);
     }
     const targetObject = add.target_object || '';
+    const effectFilterHtml = effectPicker ? `
+          <div class="faint small" style="margin-bottom:6px">当前效果包目标：${esc(currentBundleTargetName)}。effects 表没有分类字段；官方分类在 effect_scope（8 类）。默认只列同类效果包已用过的效果，找不到时可切换“全部效果”。</div>
+          <div class="form-grid" style="margin-bottom:6px">
+            <div class="field"><label class="field-label">候选范围</label>
+              <select id="sec-effect-mode" class="input">
+                <option value="same">同类效果包已使用</option>
+                <option value="used">所有效果包已使用</option>
+                <option value="all">全部效果（含未使用）</option>
+              </select>
+            </div>
+            <div class="field"><label class="field-label">范围分类（effect_scope）</label>
+              <select id="sec-effect-category" class="input"><option value="">全部分类</option></select>
+            </div>
+          </div>
+          <div id="sec-effect-note" class="faint small" style="margin-bottom:6px"></div>` : '';
     const modal = AP.showModal({
       title: `新增：${section.name_zh || section.id}`,
       subtitle: `${detail.type.name_zh || detail.type.id} · ${detail.key}`,
@@ -750,6 +774,7 @@
         <div class="notice" style="margin-bottom:12px">新增会写入当前工程的当前编辑层；保存后页面立即按「快照 + 工程」重新计算。</div>
         ${targetObject ? `<div class="field wide">
           <label class="field-label">选择目标：${esc(add.target_name_zh || targetObject)}</label>
+          ${effectFilterHtml}
           <input id="sec-target-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
           <div id="sec-target-results" class="stack" style="max-height:220px;overflow:auto;margin-top:6px"></div>
           <div id="sec-target-selected" class="faint small" style="margin-top:4px">尚未选择</div>
@@ -783,12 +808,64 @@
     const search = modal.body.querySelector('#sec-target-search');
     const results = modal.body.querySelector('#sec-target-results');
     const selected = modal.body.querySelector('#sec-target-selected');
+    const effectMode = modal.body.querySelector('#sec-effect-mode');
+    const effectCategory = modal.body.querySelector('#sec-effect-category');
+    const effectNote = modal.body.querySelector('#sec-effect-note');
+    if (effectMode) effectMode.value = defaultEffectMode;
     let loadSeq = 0;
     async function loadTargets(q) {
       if (!results) return;
       const seq = ++loadSeq;
       results.innerHTML = '<div class="faint small">读取中…</div>';
       try {
+        if (effectPicker) {
+          const data = await AP.get('/api/business/effect-options' + AP.query({
+            q, mode: effectMode ? effectMode.value : defaultEffectMode,
+            category: effectCategory ? effectCategory.value : '',
+            bundle_target: currentBundleTarget,
+            exclude_bundle_key: detail.key,
+            limit: 500,
+          }));
+          if (seq !== loadSeq) return;
+          if (effectMode && data.counts) {
+            const counts = data.counts;
+            const targetLabel = data.bundle_target_name ? `（${data.bundle_target_name}）` : '';
+            const labels = {
+              same: `同类效果包已使用${targetLabel}（${AP.fmtCount(counts.same)}）`,
+              used: `所有效果包已使用（${AP.fmtCount(counts.used)}）`,
+              all: `全部效果（含未使用）（${AP.fmtCount(counts.all)}）`,
+            };
+            Array.from(effectMode.options).forEach((option) => {
+              if (labels[option.value]) option.textContent = labels[option.value];
+            });
+          }
+          if (effectCategory) {
+            const current = effectCategory.value;
+            const options = ['<option value="">全部分类</option>'];
+            for (const item of data.categories || []) {
+              const count = data.category_counts ? data.category_counts[item.key] : undefined;
+              if (!count) continue;
+              options.push(`<option value="${esc(item.key)}">${esc(item.name_zh || item.key)}（${AP.fmtCount(count)}）</option>`);
+            }
+            effectCategory.innerHTML = options.join('');
+            effectCategory.value = current;
+            if (effectCategory.value !== current) effectCategory.value = '';
+          }
+          if (effectNote) effectNote.textContent = data.note || '';
+          const items = data.items || [];
+          const total = data.total || items.length;
+          const hint = `<div class="faint small" style="margin-bottom:4px">共 ${AP.fmtCount(total)} 个候选${total > items.length ? `，显示前 ${AP.fmtCount(items.length)} 个；继续输入可缩小范围` : ''}</div>`;
+          results.innerHTML = hint + (items.length
+            ? items.map((item) => {
+              const tags = [];
+              if (item.target_names && item.target_names.length) tags.push('效果包目标: ' + item.target_names.join(' / '));
+              if (item.category_names && item.category_names.length) tags.push('范围分类: ' + item.category_names.join(' / '));
+              if (!item.used) tags.push('未在效果包中使用');
+              return `<button class="btn btn-sm btn-ghost" data-pick-target="${esc(item.key)}" title="${esc(item.key)}" style="text-align:left"><span>${esc(item.display || item.key)} <span class="faint mono">${esc(item.key)}</span></span>${tags.length ? `<span class="faint small" style="display:block">${esc(tags.join(' · '))}</span>` : ''}</button>`;
+            }).join('')
+            : '<div class="faint small">没有匹配项。</div>');
+          return;
+        }
         const data = await AP.get('/api/objects' + AP.query({ type: targetObject, q, limit: 50 }));
         if (seq !== loadSeq) return;
         const items = data.items || [];
@@ -801,6 +878,8 @@
       }
     }
     if (search) search.addEventListener('input', AP.debounce(() => loadTargets(search.value.trim()), 250));
+    if (effectMode) effectMode.addEventListener('change', () => loadTargets(search ? search.value.trim() : ''));
+    if (effectCategory) effectCategory.addEventListener('change', () => loadTargets(search ? search.value.trim() : ''));
     if (results) results.addEventListener('click', (ev) => {
       const btn = ev.target.closest('[data-pick-target]');
       if (!btn) return;
