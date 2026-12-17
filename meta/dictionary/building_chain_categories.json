@@ -1,0 +1,80 @@
+{
+  "table": "building_chain_categories",
+  "table_doc": {
+    "name_zh": {
+      "text": "建筑链类别",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "建筑链类别 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "building_chains.chain_category 的枚举值；目标表当前未加载，中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "happiness",
+          "zh": {
+            "text": "幸福",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Happiness",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "money",
+          "zh": {
+            "text": "金钱",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Money",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "military",
+          "zh": {
+            "text": "军事",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Military",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "slum",
+          "zh": {
+            "text": "贫民窟",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Slum",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "abandoned",
+          "zh": {
+            "text": "废弃",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Abandoned",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

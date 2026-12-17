@@ -1,0 +1,630 @@
+{
+  "table": "groupings_military",
+  "table_doc": {
+    "name_zh": {
+      "text": "军事组",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "military_group": {
+      "name_zh": {
+        "text": "军事组 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "派系军事组；中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "att_cel_caledones",
+          "zh": {
+            "text": "喀里多尼亚",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cel_ebdani",
+          "zh": {
+            "text": "埃布达尼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_cel_picts",
+          "zh": {
+            "text": "皮克特",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_aksum",
+          "zh": {
+            "text": "阿克苏姆",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_arabic",
+          "zh": {
+            "text": "阿拉伯",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_desert",
+          "zh": {
+            "text": "沙漠",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_garam",
+          "zh": {
+            "text": "加拉曼特",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_himyar",
+          "zh": {
+            "text": "希木叶尔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_lahkmids",
+          "zh": {
+            "text": "拉赫姆",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_des_tanukhids",
+          "zh": {
+            "text": "塔努赫",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_core",
+          "zh": {
+            "text": "东方核心",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_est_sassanid",
+          "zh": {
+            "text": "萨珊",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_alamans",
+          "zh": {
+            "text": "阿勒曼尼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_alani",
+          "zh": {
+            "text": "阿兰",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_burgundians",
+          "zh": {
+            "text": "勃艮第",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_core",
+          "zh": {
+            "text": "日耳曼核心",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_franks",
+          "zh": {
+            "text": "法兰克",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_langobards",
+          "zh": {
+            "text": "伦巴第",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_ostrogoths",
+          "zh": {
+            "text": "东哥特",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_suebi",
+          "zh": {
+            "text": "苏维汇",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_vandals",
+          "zh": {
+            "text": "汪达尔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_ger_visigoths",
+          "zh": {
+            "text": "西哥特",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_core",
+          "zh": {
+            "text": "游牧核心",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_huns",
+          "zh": {
+            "text": "匈人",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nom_wh",
+          "zh": {
+            "text": "白匈人",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_core",
+          "zh": {
+            "text": "北欧核心",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_danes",
+          "zh": {
+            "text": "丹麦",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_geats",
+          "zh": {
+            "text": "约特",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_jutes",
+          "zh": {
+            "text": "朱特",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_nor_saxons",
+          "zh": {
+            "text": "撒克逊",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_core",
+          "zh": {
+            "text": "罗马核心",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_east",
+          "zh": {
+            "text": "东罗马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_rom_west",
+          "zh": {
+            "text": "西罗马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_slav_ante",
+          "zh": {
+            "text": "安特",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_slav_core",
+          "zh": {
+            "text": "斯拉夫核心",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_slav_sclav",
+          "zh": {
+            "text": "斯科拉文",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "att_slav_venedi",
+          "zh": {
+            "text": "维内迪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "bel_ostrogoth",
+          "zh": {
+            "text": "东哥特（贝利撒留）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "bel_roman",
+          "zh": {
+            "text": "罗马（贝利撒留）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "bel_vandal",
+          "zh": {
+            "text": "汪达尔（贝利撒留）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_avar",
+          "zh": {
+            "text": "阿瓦尔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_breton",
+          "zh": {
+            "text": "布列塔尼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_christian",
+          "zh": {
+            "text": "基督教",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_english",
+          "zh": {
+            "text": "英格兰",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_frankish",
+          "zh": {
+            "text": "法兰克",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_irish",
+          "zh": {
+            "text": "爱尔兰",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_lombard",
+          "zh": {
+            "text": "伦巴第",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_muslim",
+          "zh": {
+            "text": "穆斯林",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_pict",
+          "zh": {
+            "text": "皮克特",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_roman",
+          "zh": {
+            "text": "罗马",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_saxon",
+          "zh": {
+            "text": "撒克逊",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_slavic",
+          "zh": {
+            "text": "斯拉夫",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_spanish",
+          "zh": {
+            "text": "西班牙",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_viking",
+          "zh": {
+            "text": "维京",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "cha_welsh",
+          "zh": {
+            "text": "威尔士",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

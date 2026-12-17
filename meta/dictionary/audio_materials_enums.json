@@ -1,0 +1,168 @@
+{
+  "table": "audio_materials_enums",
+  "table_doc": {
+    "name_zh": {
+      "text": "音频材质",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "音频材质 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "护甲、盾牌、坐骑和近战武器的音频材质枚举；目标表当前未加载，中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "spear",
+          "zh": {
+            "text": "矛",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Spear",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "sword",
+          "zh": {
+            "text": "剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Sword",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "axe",
+          "zh": {
+            "text": "斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Axe",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "sword_long",
+          "zh": {
+            "text": "长剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Long Sword",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "club",
+          "zh": {
+            "text": "棍棒",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Club",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "falx",
+          "zh": {
+            "text": "镰形刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Falx",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "leather",
+          "zh": {
+            "text": "皮革",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Leather",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "chainmail",
+          "zh": {
+            "text": "锁子甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Chainmail",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "segmented",
+          "zh": {
+            "text": "鳞甲/分段甲",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Segmented",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "cloth",
+          "zh": {
+            "text": "布料",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Cloth",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "body",
+          "zh": {
+            "text": "身体",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Body",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "wood",
+          "zh": {
+            "text": "木",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Wood",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "metal",
+          "zh": {
+            "text": "金属",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Metal",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

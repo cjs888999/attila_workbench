@@ -1,0 +1,102 @@
+{
+  "table": "agents",
+  "table_doc": {
+    "name_zh": {
+      "text": "事务官类型",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "事务官类型 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "技能树等对象引用的事务官类型；中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "champion",
+          "zh": {
+            "text": "勇士",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Champion",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "colonel",
+          "zh": {
+            "text": "上校",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Colonel",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "dignitary",
+          "zh": {
+            "text": "教士",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Dignitary",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "general",
+          "zh": {
+            "text": "将领",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "General",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "minister",
+          "zh": {
+            "text": "大臣",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Minister",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "recruitment_pool_agent",
+          "zh": {
+            "text": "招募池事务官",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Recruitment Pool Agent",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "spy",
+          "zh": {
+            "text": "间谍",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Spy",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

@@ -1,0 +1,47 @@
+{
+  "table": "projectile_penetration_enum",
+  "table_doc": {
+    "name_zh": {
+      "text": "穿透等级",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "穿透等级 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "projectiles.penetration 的枚举值；目标表当前未加载，中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "medium",
+          "zh": {
+            "text": "中",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Medium",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "high",
+          "zh": {
+            "text": "高",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "High",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

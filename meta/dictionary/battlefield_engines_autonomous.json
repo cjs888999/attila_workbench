@@ -1,0 +1,36 @@
+{
+  "table": "battlefield_engines_autonomous",
+  "table_doc": {
+    "name_zh": {
+      "text": "自主战场引擎",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "自主引擎 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "naval_weapons.autonomous_engine 的引用值；中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "att_shp_scorpio",
+          "zh": {
+            "text": "舰载蝎弩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Naval Scorpio",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

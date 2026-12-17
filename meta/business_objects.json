@@ -33,7 +33,7 @@
         {"id": "melee_attack", "name_zh": "近战攻击", "name_en": "Melee attack", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "melee_attack"}},
         {"id": "melee_defence", "name_zh": "近战防御", "name_en": "Melee defence", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "melee_defence"}},
         {"id": "charge_bonus", "name_zh": "冲锋加成", "name_en": "Charge bonus", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "charge_bonus"}},
-        {"id": "training_level", "name_zh": "训练等级", "name_en": "Training level", "binding": {"kind": "labeled", "base": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "training_level"}, "display": {"kind": "dictionary", "table": "land_units", "column": "training_level"}}},
+        {"id": "training_level", "name_zh": "训练等级", "name_en": "Training level", "binding": {"kind": "labeled", "base": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "training_level"}, "display": {"kind": "dictionary", "table": "entity_training_levels", "column": "training_level"}}},
         {"id": "accuracy", "name_zh": "精准度", "name_en": "Accuracy", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "accuracy"}},
         {"id": "ammo", "name_zh": "弹药", "name_en": "Ammo", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "ammo"}},
         {"id": "reload", "name_zh": "装填", "name_en": "Reload", "binding": {"kind": "follow", "relation": "main_units.land_unit->land_units.key", "column": "reload"}},

@@ -1,0 +1,36 @@
+{
+  "table": "faction_categories",
+  "table_doc": {
+    "name_zh": {
+      "text": "派系类别",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "派系类别 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "factions.category 的枚举值；当前快照只出现 playable，中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "playable",
+          "zh": {
+            "text": "可游玩",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Playable",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

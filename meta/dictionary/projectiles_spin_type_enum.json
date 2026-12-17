@@ -1,0 +1,69 @@
+{
+  "table": "projectiles_spin_type_enum",
+  "table_doc": {
+    "name_zh": {
+      "text": "弹丸旋转类型",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "旋转类型 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "projectiles.spin_type 的枚举值；目标表当前未加载，中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "none",
+          "zh": {
+            "text": "无旋转",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "None",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "shell_spin",
+          "zh": {
+            "text": "弹体旋转",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Shell Spin",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "grenade_spin",
+          "zh": {
+            "text": "手雷旋转",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Grenade Spin",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "axe_spin",
+          "zh": {
+            "text": "飞斧旋转",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Axe Spin",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

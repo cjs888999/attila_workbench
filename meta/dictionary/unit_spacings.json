@@ -1,0 +1,223 @@
+{
+  "table": "unit_spacings",
+  "table_doc": {
+    "name_zh": {
+      "text": "队形间距",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "间距配置 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "land_units.spacing 的引用值；中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "animals",
+          "zh": {
+            "text": "动物",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Animals",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "artillery",
+          "zh": {
+            "text": "炮兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Artillery",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "att_ship",
+          "zh": {
+            "text": "舰船",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Ship",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "cav_melee",
+          "zh": {
+            "text": "近战骑兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Melee Cavalry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "cav_roman",
+          "zh": {
+            "text": "罗马骑兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Roman Cavalry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "cavalry",
+          "zh": {
+            "text": "骑兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Cavalry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "chariot",
+          "zh": {
+            "text": "战车",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Chariot",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "elephant",
+          "zh": {
+            "text": "战象",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Elephant",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "giant_artillery",
+          "zh": {
+            "text": "巨型炮兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Giant Artillery",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "infantry",
+          "zh": {
+            "text": "步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Infantry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "melee_inf_barb",
+          "zh": {
+            "text": "蛮族近战步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Barbarian Melee Infantry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "melee_inf_roman",
+          "zh": {
+            "text": "罗马近战步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Roman Melee Infantry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "melee_inf_roman_recruits",
+          "zh": {
+            "text": "罗马新兵近战步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Roman Recruit Melee Infantry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "missile_cav",
+          "zh": {
+            "text": "远程骑兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Missile Cavalry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "missile_inf",
+          "zh": {
+            "text": "远程步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Missile Infantry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "missile_inf_elite",
+          "zh": {
+            "text": "精锐远程步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Elite Missile Infantry",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "pikemen",
+          "zh": {
+            "text": "长枪兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Pikemen",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "spear_inf",
+          "zh": {
+            "text": "持矛步兵",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Spear Infantry",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

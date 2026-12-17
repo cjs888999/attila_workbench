@@ -228,6 +228,7 @@ class BusinessResolver:
         self._faction_avail_cache = {}
         self._object_table_cache = None
         self._column_def_cache = {}
+        self._reference_meta_cache = None
         self._dictionary_store = DictionaryStore()
         self._relation_store = RelationStore()
         self._dictionary_cache = {}
@@ -455,8 +456,14 @@ class BusinessResolver:
         if "Boolean" in ftype:
             return {"kind": "boolean", **base}
         ref = col.get("is_reference")
-        if isinstance(ref, list) and len(ref) >= 2:
+        override = self._reference_source(table, column)
+        if override:
+            target_table, target_column = override
+        elif isinstance(ref, list) and len(ref) >= 2:
             target_table, target_column = str(ref[0]), str(ref[1])
+        else:
+            target_table, target_column = "", ""
+        if target_table:
             target_obj = None
             for obj in self.objects:
                 if obj.get("primary_table") == target_table and obj.get("primary_key") == target_column:
@@ -475,6 +482,127 @@ class BusinessResolver:
         if ftype in ("F32", "F64") or ftype.endswith("F32") or ftype.endswith("F64"):
             return {"kind": "number", "integer": False, **base}
         return {"kind": "text", **base}
+
+    def _reference_meta(self) -> dict:
+        if self._reference_meta_cache is None:
+            data = read_json(cfgmod.META_DIR / "reference_sources.json", {})
+            self._reference_meta_cache = data if isinstance(data, dict) else {}
+        return self._reference_meta_cache
+
+    def _reference_source(self, table: str, column: str):
+        sources = self._reference_meta().get("sources") or {}
+        item = sources.get("%s.%s" % (table, column)) if isinstance(sources, dict) else None
+        if isinstance(item, dict) and item.get("table") and item.get("column"):
+            return str(item["table"]), str(item["column"])
+        return None
+
+    def _binding_base(self, binding: dict, table_name: str):
+        if not isinstance(binding, dict):
+            return None, None
+        kind = binding.get("kind")
+        if kind == "column":
+            return table_name, binding.get("column")
+        if kind == "follow":
+            rel = self._relations_map().get(binding.get("relation"))
+            if rel:
+                return rel.get("to_table"), binding.get("column")
+            return None, None
+        if kind == "labeled":
+            return self._binding_base(binding.get("base"), table_name)
+        return None, None
+
+    def _reference_target_for_binding(self, binding: dict, table_name: str):
+        base_table, base_column = self._binding_base(binding, table_name)
+        if not base_table or not base_column:
+            return None
+        override = self._reference_source(base_table, base_column)
+        if override:
+            return override
+        coldef = self._table_columns(base_table).get(base_column)
+        if not coldef:
+            return None
+        ref = coldef.get("is_reference")
+        if isinstance(ref, list) and len(ref) >= 2:
+            return str(ref[0]), str(ref[1])
+        return None
+
+    def _reference_label(self, target_table: str, target_column: str, value) -> str:
+        if value is None or value == "":
+            return ""
+        text_value = str(value)
+        obj = self._object_by_table().get(target_table)
+        if obj:
+            keys = self._table_keys(target_table)
+            if target_column == obj.get("primary_key") or (len(keys) == 1 and keys[0] == target_column):
+                row = self._row(target_table, text_value)
+                if row:
+                    label = self._display_for(obj, row)
+                    if label and str(label) != text_value:
+                        return str(label)
+        entry = (self._reference_meta().get("loc_templates") or {}).get(
+            "%s.%s" % (target_table, target_column)
+        )
+        if entry:
+            if isinstance(entry, list):
+                templates = entry
+                separator = None
+                part_index = None
+            elif isinstance(entry, dict):
+                templates = entry.get("templates") or (
+                    [entry.get("template")] if entry.get("template") else []
+                )
+                separator = entry.get("separator")
+                part_index = entry.get("part")
+            else:
+                templates = []
+                separator = None
+                part_index = None
+            for template in templates:
+                loc_key = self._format(str(template), {"value": text_value, "raw": text_value})
+                loc = self._loc(loc_key)
+                if not loc or not isinstance(loc.get("text"), str) or not loc["text"].strip():
+                    continue
+                text = loc["text"]
+                if separator and part_index is not None:
+                    pieces = text.split(str(separator))
+                    idx = int(part_index)
+                    if 0 <= idx < len(pieces):
+                        text = pieces[idx]
+                elif "||" in text:
+                    text = text.replace("||", "；")
+                cleaned = clean_loc_text(text)
+                if cleaned:
+                    return cleaned
+        label = self._dictionary_value_label(target_table, target_column, text_value)
+        if label:
+            return label
+        return ""
+
+    def _augment_reference_result(self, field: dict, result: dict, table_name: str) -> None:
+        if not isinstance(result, dict) or not result.get("found"):
+            return
+        raw = result.get("raw")
+        if raw in (None, ""):
+            return
+        binding = field.get("binding") if isinstance(field.get("binding"), dict) else {}
+        kind = binding.get("kind")
+        if kind not in ("labeled", "column", "follow"):
+            return
+        label = ""
+        if kind == "labeled":
+            value = result.get("value")
+            if value not in (None, "") and str(value) != str(raw):
+                label = str(value)
+        if not label:
+            target = self._reference_target_for_binding(binding, table_name)
+            if not target:
+                return
+            label = self._reference_label(target[0], target[1], raw)
+        if not label or str(label) == str(raw):
+            return
+        if str(raw) not in label:
+            result["value"] = "%s（%s）" % (label, raw)
+            result["reference_display"] = True
 
     @staticmethod
     def _default_column_value(coldef: dict):
@@ -2700,6 +2828,7 @@ class BusinessResolver:
                 field.get("binding"), row["data"], row["source"], table, diagnostics=True,
                 field_sources=row.get("field_sources"), default_source=row.get("default_source"),
             )
+            self._augment_reference_result(field, result, table)
             fields.append({
                 "id": field.get("id", ""), "name_zh": field.get("name_zh", ""),
                 "name_en": field.get("name_en", ""), "binding_kind": (field.get("binding") or {}).get("kind"),
@@ -2808,6 +2937,7 @@ class BusinessResolver:
                 "kind": "db", "table": table, "row_key": key, "column": column,
                 "editable": column not in keys,
                 "input": self._input_spec(table, column),
+                "initial_value": result.get("raw") or "",
             }
             if not spec["editable"]:
                 spec["reason"] = "主键列"
@@ -2827,6 +2957,7 @@ class BusinessResolver:
                     "column": column, "relation": binding.get("relation"),
                     "editable": column not in keys,
                     "input": self._input_spec(rel["to_table"], column),
+                    "initial_value": result.get("raw") or "",
                 }
                 if not spec["editable"]:
                     spec["reason"] = "目标列是主键"

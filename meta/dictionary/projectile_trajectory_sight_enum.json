@@ -1,0 +1,47 @@
+{
+  "table": "projectile_trajectory_sight_enum",
+  "table_doc": {
+    "name_zh": {
+      "text": "弹道瞄准类型",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "弹道瞄准 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "projectiles.trajectory_sight 的枚举值；目标表当前未加载，中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "low",
+          "zh": {
+            "text": "低弹道",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Low",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "fixed",
+          "zh": {
+            "text": "固定",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fixed",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

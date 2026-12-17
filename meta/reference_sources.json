@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "sources": {
+    "land_units.training_level": {"table": "entity_training_levels", "column": "training_level"},
+    "unit_abilities.supersedes_ability": {"table": "unit_abilities", "column": "key"},
+    "building_chains.chain_category": {"table": "building_chain_categories", "column": "key"},
+    "factions.category": {"table": "faction_categories", "column": "key"}
+  },
+  "loc_templates": {
+    "land_units.key": {"templates": ["land_units_onscreen_name_{value}"]},
+    "campaigns.campaign_name": {"templates": ["campaigns_onscreen_name_{value}"]},
+    "religions.religion_key": {"templates": ["religions_onscreen_{value}"]},
+    "resources.key": {"templates": ["resources_onscreen_text_{value}"]},
+    "commodities.key": {"templates": ["resources_onscreen_text_{value}"]},
+    "special_ability_phases.id": {"templates": ["special_ability_phases_onscreen_name_{value}"]},
+    "projectile_shot_type_enum.key": {
+      "templates": ["projectile_shot_type_enum_button_tooltip_text_{value}"],
+      "separator": "||",
+      "part": 0
+    },
+    "unit_description_short_texts.key": {"templates": ["unit_description_short_texts_text_{value}"]},
+    "unit_description_historical_texts.key": {"templates": ["unit_description_historical_texts_text_{value}"]},
+    "unit_description_strengths_weaknesses_texts.key": {"templates": ["unit_description_strengths_weaknesses_texts_text_{value}"]},
+    "unit_category.key": {"templates": ["unit_category_localised_name_{value}"]},
+    "unit_castes.caste": {"templates": ["unit_castes_localised_name_{value}"]},
+    "unit_weights.key": {"templates": ["unit_weights_onscreen_text_{value}"]}
+  }
+}

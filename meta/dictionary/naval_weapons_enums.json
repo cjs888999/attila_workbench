@@ -1,0 +1,69 @@
+{
+  "table": "naval_weapons_enums",
+  "table_doc": {
+    "name_zh": {
+      "text": "海军武器类型",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "types": {
+      "name_zh": {
+        "text": "海军武器类型 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "naval_weapons.type 的引用值；中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "autonomous_engine",
+          "zh": {
+            "text": "自动引擎",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Autonomous Engine",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "fighting_towers",
+          "zh": {
+            "text": "战斗塔楼",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fighting Towers",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "fire_pots",
+          "zh": {
+            "text": "火罐",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fire Pots",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "grappling_engine",
+          "zh": {
+            "text": "抓钩引擎",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Grappling Engine",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

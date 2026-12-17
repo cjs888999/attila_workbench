@@ -1,0 +1,91 @@
+{
+  "table": "entity_training_levels",
+  "table_doc": {
+    "name_zh": {
+      "text": "训练等级",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "training_level": {
+      "name_zh": {
+        "text": "训练等级",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "当前快照中的实体训练等级表；land_units.training_level 的编辑候选用它。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "elite",
+          "zh": {
+            "text": "精锐",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Elite",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "mob",
+          "zh": {
+            "text": "暴民",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Mob",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "poorly_trained",
+          "zh": {
+            "text": "未经训练",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Poorly Trained",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "rabble",
+          "zh": {
+            "text": "乌合之众",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Rabble",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "trained",
+          "zh": {
+            "text": "受训",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Trained",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "well_trained",
+          "zh": {
+            "text": "训练有素",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Well Trained",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

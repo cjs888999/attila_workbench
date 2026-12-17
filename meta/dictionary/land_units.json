@@ -18,7 +18,7 @@
         "status": "ai_draft"
       },
       "description_zh": {
-        "text": "land_units.training_level；unit_training_level_enum 表当前未加载，中文映射为工作区 AI 初稿。",
+        "text": "land_units.training_level；取值与 entity_training_levels.training_level 对齐，编辑下拉使用该表。",
         "status": "ai_draft"
       },
       "values": [
@@ -34,6 +34,17 @@
           }
         },
         {
+          "value": "mob",
+          "zh": {
+            "text": "暴民",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Mob",
+            "status": "ai_draft"
+          }
+        },
+        {
           "value": "poorly_trained",
           "zh": {
             "text": "未经训练",
@@ -41,6 +52,17 @@
           },
           "en": {
             "text": "Poorly Trained",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "rabble",
+          "zh": {
+            "text": "乌合之众",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Rabble",
             "status": "ai_draft"
           }
         },

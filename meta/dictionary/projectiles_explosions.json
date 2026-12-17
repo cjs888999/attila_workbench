@@ -1,0 +1,135 @@
+{
+  "table": "projectiles_explosions",
+  "table_doc": {
+    "name_zh": {
+      "text": "弹药爆炸类型",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "爆炸类型 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "projectiles.explosion_type/explosion_spread 的引用值；中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "att_boiling_oil_splash",
+          "zh": {
+            "text": "沸油飞溅",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Boiling Oil Splash",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "att_fire_ignition",
+          "zh": {
+            "text": "点火",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fire Ignition",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "att_fire_ignition_arrow",
+          "zh": {
+            "text": "火箭点火",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fire Ignition Arrow",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "att_fire_siphon",
+          "zh": {
+            "text": "希腊火虹吸",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fire Siphon",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "att_fire_siphon_explosion",
+          "zh": {
+            "text": "希腊火虹吸爆炸",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fire Siphon Explosion",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "att_fire_spread",
+          "zh": {
+            "text": "火焰扩散",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fire Spread",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "att_firepot_explosion",
+          "zh": {
+            "text": "火罐爆炸",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Firepot Explosion",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "att_grenade_explosion",
+          "zh": {
+            "text": "手雷爆炸",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Grenade Explosion",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "default_fire_spread",
+          "zh": {
+            "text": "默认火焰扩散",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Default Fire Spread",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "fireball_explosion",
+          "zh": {
+            "text": "火球爆炸",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fireball Explosion",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

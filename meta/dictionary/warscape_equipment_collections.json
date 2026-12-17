@@ -1,0 +1,36 @@
+{
+  "table": "warscape_equipment_collections",
+  "table_doc": {
+    "name_zh": {
+      "text": "装备外观集合",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "collection_key": {
+      "name_zh": {
+        "text": "外观集合 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "warscape_equipment_themes 的武器/装备集合引用；目标表当前未加载，只列出当前快照出现的值。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "euro_cavalry_sabre",
+          "zh": {
+            "text": "欧洲骑兵军刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Euro Cavalry Sabre",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

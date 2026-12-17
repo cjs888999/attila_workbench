@@ -1,0 +1,91 @@
+{
+  "table": "unit_melee_weapons_enum",
+  "table_doc": {
+    "name_zh": {
+      "text": "近战武器类型",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "近战武器类型 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "melee_weapons.melee_weapon_type 的枚举值；目标表当前未加载，中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "sword",
+          "zh": {
+            "text": "剑",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Sword",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "axe",
+          "zh": {
+            "text": "斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Axe",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "spear",
+          "zh": {
+            "text": "矛",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Spear",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "lance",
+          "zh": {
+            "text": "骑枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Lance",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "knife",
+          "zh": {
+            "text": "短刀",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Knife",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "pike",
+          "zh": {
+            "text": "长枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Pike",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

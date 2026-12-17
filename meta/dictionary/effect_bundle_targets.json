@@ -1,0 +1,80 @@
+{
+  "table": "effect_bundle_targets",
+  "table_doc": {
+    "name_zh": {
+      "text": "效果包目标类型",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "目标类型 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "effect_bundles.bundle_target 的枚举值；目标表当前未加载，中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "faction",
+          "zh": {
+            "text": "派系",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Faction",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "province",
+          "zh": {
+            "text": "行省",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Province",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "character",
+          "zh": {
+            "text": "人物",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Character",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "force",
+          "zh": {
+            "text": "军事力量",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Force",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "region",
+          "zh": {
+            "text": "地区",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Region",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

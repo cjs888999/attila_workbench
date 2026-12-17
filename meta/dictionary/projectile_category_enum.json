@@ -1,0 +1,113 @@
+{
+  "table": "projectile_category_enum",
+  "table_doc": {
+    "name_zh": {
+      "text": "弹药类别",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "枚举/引用值",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "弹药类别 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "projectiles.category 的枚举值；目标表当前未加载，中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "arrow",
+          "zh": {
+            "text": "箭矢",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Arrow",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "artillery",
+          "zh": {
+            "text": "火炮",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Artillery",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "javelin",
+          "zh": {
+            "text": "标枪",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Javelin",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "sling",
+          "zh": {
+            "text": "投石",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Sling",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "misc",
+          "zh": {
+            "text": "杂项",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Misc",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "axe",
+          "zh": {
+            "text": "飞斧",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Axe",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "grenade",
+          "zh": {
+            "text": "手雷",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Grenade",
+            "status": "ai_draft"
+          }
+        },
+        {
+          "value": "fireball",
+          "zh": {
+            "text": "火球",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "Fireball",
+            "status": "ai_draft"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T20:20:00+08:00"
+}

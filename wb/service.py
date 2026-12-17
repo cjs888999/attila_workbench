@@ -1464,7 +1464,25 @@ class Workbench:
     def column_values(self, name: str, column: str, limit: int = 200) -> dict:
         with self._data_view() as view:
             sid, conn, overlay = view["sid"], view["conn"], view["overlay"]
-            t = self._require_table(conn, name)
+            t = conn.execute(
+                "SELECT name,schema_known,definition_json FROM tables WHERE name=?", (name,)
+            ).fetchone()
+            if t is None:
+                curated = self.dictionary.load_curated(name)
+                entry = (curated.get("columns") or {}).get(column) or {}
+                fallback = []
+                for item in entry.get("values") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    value = key_text(item.get("value")) if item.get("value") is not None else ""
+                    label = ((item.get("zh") or {}).get("text") or "").strip()
+                    fallback.append({"value": value, "label": label or value, "count": 0})
+                if fallback:
+                    return {
+                        "snapshot": sid, "table": name, "column": column,
+                        "field_type": "", "values": fallback, "source": "dictionary",
+                    }
+                raise KeyError("表不存在：%s" % name)
             field_type = None
             definition = None
             if t["schema_known"] and t["definition_json"]:
@@ -1506,14 +1524,24 @@ class Workbench:
                 zh = ((item.get("zh") or {}).get("text") or "").strip()
                 if item.get("value") is not None and zh:
                     value_labels[str(item.get("value"))] = zh
+            from .business import BusinessObjectStore, BusinessResolver
+            labeler = BusinessResolver(conn, overlay=overlay)
+            labeler.objects = BusinessObjectStore().objects()
             values = []
             for v, count in ordered:
                 if field_type == "Boolean":
                     text = "true" if v in (1, True, "true", "True") else "false"
                 else:
                     text = key_text(v)
+                label = ""
+                try:
+                    label = labeler._reference_label(name, column, v)
+                except Exception:
+                    label = ""
+                if not label:
+                    label = value_labels.get(text, "")
                 values.append({
-                    "value": text, "label": value_labels.get(text, text), "count": count,
+                    "value": text, "label": label or text, "count": count,
                 })
             return {"snapshot": sid, "table": name, "column": column, "field_type": field_type, "values": values}
 
