@@ -166,6 +166,10 @@ class Handler(BaseHTTPRequestHandler):
                     q1("conditions", "category,class"), q1("q"),
                     int(q1("limit", "500") or 500), int(q1("offset", "0") or 0),
                     q1("project_id") or None))
+            elif path == "/api/project/turn-options":
+                self.send_json(wb.project_turn_options(
+                    q1("project_id") or None, q1("type") or "unit", q1("q"),
+                    int(q1("limit", "200") or 200)))
             elif path == "/api/object":
                 self.send_json(wb.object_detail(
                     q1("type"), q1("key"), q1("project_id") or None,

@@ -1941,6 +1941,8 @@ class ProjectManager:
             return self._business_clone_unit(project_id, params)
         if operation == "batch_unit_abilities":
             return self._business_unit_abilities(project_id, params)
+        if operation == "batch_set_turns":
+            return self._business_batch_set_turns(project_id, params)
         raise ProjectError("不支持的业务操作：%s" % operation)
 
     def _business_batch_unlock_units(self, project_id: str, params: dict) -> dict:
@@ -2497,6 +2499,137 @@ class ProjectManager:
                 "layer": dict(self._layer(conn, layer_id)), "inserted": inserted,
                 "deleted": deleted, "skipped": skipped, "revision": revision,
                 "units": units, "abilities": abilities, "mode": mode,
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+            if baseline_conn:
+                baseline_conn.close()
+
+    def _business_batch_set_turns(self, project_id: str, params: dict) -> dict:
+        def key_list(value):
+            if isinstance(value, str):
+                raw = [value]
+            elif isinstance(value, (list, tuple)):
+                raw = [str(item) for item in value]
+            else:
+                raw = []
+            out = []
+            seen = set()
+            for item in raw:
+                for part in re.split(r"[\s,;]+", item):
+                    part = part.strip()
+                    if part and part not in seen:
+                        seen.add(part)
+                        out.append(part)
+            return out
+
+        turn_type = str(params.get("type") or params.get("object_type") or "unit").strip().lower()
+        if turn_type in ("building", "buildings", "building_level", "building_levels"):
+            turn_type = "building"
+            table = "building_levels"
+            key_column = "level_name"
+            label = "建筑等级"
+        elif turn_type in ("unit", "units"):
+            turn_type = "unit"
+            table = "main_units"
+            key_column = "unit"
+            label = "兵种"
+        else:
+            raise ProjectError("批量回合只支持 unit 或 building，收到：%s" % turn_type)
+        keys = key_list(params.get("keys") or params.get("objects") or params.get("units") or [])
+        if not keys:
+            raise ProjectError("请至少选择一个%s" % label)
+        if len(keys) > 5000:
+            raise ProjectError("一次最多修改 5000 个%s，当前传入 %d 个" % (label, len(keys)))
+        try:
+            turns = int(params.get("turns"))
+        except (TypeError, ValueError):
+            raise ProjectError("目标回合数必须是整数")
+        if turns < 0 or turns > 99999:
+            raise ProjectError("目标回合数必须在 0 到 99999 之间")
+
+        conn = self._open(project_id, readonly=False)
+        baseline_conn = None
+        try:
+            meta = _meta_all(conn)
+            baseline_conn = self._baseline_conn(meta)
+            if baseline_conn is None:
+                raise ProjectError("工程基线不可用，无法执行批量回合修改")
+            baseline_conn.row_factory = sqlite3.Row
+            info = self._table_info(baseline_conn, table)
+            if "create_time" not in info["columns"]:
+                raise ProjectError("表 %s 没有 create_time 列" % table)
+            overlay = ProjectOverlay(project_id, conn, baseline_conn)
+            rows, _ = overlay.effective_table(table)
+            changes = []
+            skipped = 0
+            missing = []
+            for key in keys:
+                row = rows.get(key)
+                if not row:
+                    missing.append(key)
+                    continue
+                current = row.get("create_time")
+                if current == turns:
+                    skipped += 1
+                    continue
+                changes.append({
+                    "kind": "db", "operation": "update",
+                    "table_name": table, "row_key": key,
+                    "column": "create_time", "new_value": turns,
+                })
+            if missing:
+                raise ProjectError(
+                    "%s不存在：%s%s" % (
+                        label, "、".join(missing[:10]),
+                        " 等 %d 个" % len(missing) if len(missing) > 10 else "",
+                    )
+                )
+            if not changes:
+                raise ProjectError("所选%s的回合数已经是 %d，没有需要修改的行" % (label, turns))
+
+            layer_name = str(params.get("layer_name") or "").strip() or (
+                "批量修改回合：%s %d 个 → %d 回合" % (label, len(keys), turns)
+            )
+            author = str(params.get("author") or "工作台业务操作")
+            source_detail = (
+                "batch_set_turns; type=%s; turns=%d; keys=%d; skipped=%d"
+                % (turn_type, turns, len(keys), skipped)
+            )
+            description = str(params.get("description") or (
+                "修改 %d 个%s的 create_time 为 %d 回合：更新 %d，跳过已是该值的 %d。"
+                % (len(keys), label, turns, len(changes), skipped)
+            ))
+            max_order = conn.execute("SELECT COALESCE(MAX(sort_order),0) FROM layers").fetchone()[0] or 0
+            now = now_iso()
+            cur = conn.execute(
+                "INSERT INTO layers(name,description,source_type,source_detail,author,created_at,enabled,sort_order) "
+                "VALUES(?,?,?,?,?,?,1,?)",
+                (layer_name, description, "business_operation", source_detail, author, now, max_order + 1),
+            )
+            layer_id = cur.lastrowid
+            operation_id = self._create_operation(
+                conn, layer_id, "business_operation", layer_name, "business_operation",
+                source_detail,
+                {"operation": "batch_set_turns", "type": turn_type, "layer_name": layer_name},
+            )
+            added = self._apply_changes_to_layer(
+                conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
+            revision = self._bump_revision(conn, "business_operation", {
+                "operation": "batch_set_turns", "type": turn_type, "layer_id": layer_id,
+                "operation_id": operation_id, "turns": turns,
+                "updated": len(added), "skipped": skipped,
+                "params": {"keys": keys, "turns": turns, "type": turn_type},
+            })
+            conn.commit()
+            return {
+                "operation": "batch_set_turns", "type": turn_type,
+                "layer_id": layer_id, "layer": dict(self._layer(conn, layer_id)),
+                "updated": len(added), "skipped": skipped, "turns": turns,
+                "keys": keys, "revision": revision,
             }
         except Exception:
             conn.rollback()

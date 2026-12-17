@@ -322,6 +322,24 @@
       ]
     },
     {
+      "id": "campaign_difficulty_handicap_effects",
+      "name_zh": "战役难度修正",
+      "name_en": "Campaign difficulty handicap effects",
+      "description": "以 campaign_difficulty_handicap_effects 为主表；复合主键为 campaign_difficulty_handicap + human + effect，human=true 是人类难度行。一回合科技/建筑等效果修正可以直接查看这里。",
+      "primary_table": "campaign_difficulty_handicap_effects",
+      "primary_key": "",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "computed", "op": "concat", "separator": " · ", "args": [{"label": "效果", "binding": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}}, {"label": "难度", "binding": {"kind": "column", "column": "campaign_difficulty_handicap"}}, {"label": "人类", "binding": {"kind": "column", "column": "human"}}]}},
+        {"id": "campaign_difficulty_handicap", "name_zh": "难度等级", "name_en": "Difficulty handicap", "binding": {"kind": "column", "column": "campaign_difficulty_handicap"}},
+        {"id": "human", "name_zh": "人类玩家", "name_en": "Human", "binding": {"kind": "column", "column": "human"}},
+        {"id": "effect", "name_zh": "效果 key", "name_en": "Effect key", "binding": {"kind": "column", "column": "effect"}, "link_object": "effects"},
+        {"id": "effect_scope", "name_zh": "效果范围", "name_en": "Effect scope", "binding": {"kind": "labeled", "base": {"kind": "column", "column": "effect_scope"}, "display": {"kind": "dictionary", "table": "campaign_effect_scopes", "column": "key"}}},
+        {"id": "effect_value", "name_zh": "数值", "name_en": "Value", "binding": {"kind": "column", "column": "effect_value"}},
+        {"id": "optional_campaign_key", "name_zh": "限定战役", "name_en": "Optional campaign key", "binding": {"kind": "column", "column": "optional_campaign_key"}}
+      ]
+    },
+    {
       "id": "technologies",
       "name_zh": "科技",
       "name_en": "Technologies",

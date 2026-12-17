@@ -1218,6 +1218,41 @@ class BusinessResolver:
             "note": note,
         }
 
+    def turn_options(self, turn_type: str = "unit", q: str = "", limit: int = 200) -> dict:
+        """批量修改回合数的对象候选，读取当前工程生效数据。"""
+        turn_type = str(turn_type or "unit").strip().lower()
+        if turn_type in ("building", "buildings", "building_level", "building_levels"):
+            turn_type = "building"
+            object_id = "buildings"
+            table = "building_levels"
+            label = "建筑等级"
+        elif turn_type in ("unit", "units"):
+            turn_type = "unit"
+            object_id = "units"
+            table = "main_units"
+            label = "兵种"
+        else:
+            raise ValueError("批量回合只支持 unit 或 building，收到：%s" % turn_type)
+        limit = max(1, min(int(limit or 200), 500))
+        q_lower = str(q or "").strip().casefold()
+        obj = self._object_by_id(object_id)
+        items = []
+        for row in self._rows(table):
+            key = str(row["row_key"])
+            display = self._display_for(obj, row) if obj else key
+            if q_lower and q_lower not in (key + " " + str(display)).casefold():
+                continue
+            items.append({
+                "key": key, "display": display,
+                "current_turns": (row.get("data") or {}).get("create_time"),
+            })
+        items.sort(key=lambda item: (str(item["display"]).casefold(), item["key"]))
+        total = len(items)
+        return {
+            "type": turn_type, "label": label,
+            "items": items[:limit], "total": total, "limit": limit,
+        }
+
     def _equipment_unit_items(self, column: str, equipment_key: str) -> tuple[list[dict], str]:
         land_keys = {
             row["row_key"] for row in self._rows("land_units")
@@ -2274,6 +2309,9 @@ class BusinessService:
             unit_key=unit_key, mode=mode, conditions=conditions, q=q,
             limit=limit, offset=offset,
         )
+
+    def turn_options(self, turn_type: str = "unit", q: str = "", limit: int = 200) -> dict:
+        return self.resolver.turn_options(turn_type=turn_type, q=q, limit=limit)
 
     def export_rows(self, object_id: str, q: str) -> list[dict]:
         obj = self.get_object(object_id)

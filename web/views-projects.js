@@ -787,6 +787,7 @@
         <button class="btn" id="proj-business-op">批量解锁</button>
         <button class="btn" id="proj-clone-unit">克隆兵种</button>
         <button class="btn" id="proj-unit-abilities">兵种技能</button>
+        <button class="btn" id="proj-batch-turns">批量回合</button>
         <span class="spacer"></span>
         <button class="btn" id="proj-duplicate">另存 / 复制</button>
         <button class="btn btn-danger" id="proj-delete">删除工程文件</button>
@@ -863,6 +864,7 @@
     root.querySelector('#proj-business-op').addEventListener('click', () => openBatchUnlockModal(s));
     root.querySelector('#proj-clone-unit').addEventListener('click', () => openCloneUnitModal(s));
     root.querySelector('#proj-unit-abilities').addEventListener('click', () => openUnitAbilitiesModal(s));
+    root.querySelector('#proj-batch-turns').addEventListener('click', () => openBatchTurnsModal(s));
     const rebaseBtn = root.querySelector('#proj-rebase');
     if (rebaseBtn) rebaseBtn.addEventListener('click', () => confirmRebase(detail, s));
     root.querySelector('#proj-delete').addEventListener('click', () => confirmDeleteProject({ id: detail.id, name: detail.name }, s));
@@ -1124,6 +1126,122 @@
         },
       ],
     });
+  }
+
+  function openBatchTurnsModal(s) {
+    const selected = new Map();
+    let currentItems = [];
+    let total = 0;
+    let loadSeq = 0;
+    const modal = AP.showModal({
+      title: '批量修改回合数',
+      subtitle: '建筑等级改 building_levels.create_time，兵种改 main_units.create_time；会新建一个业务操作层',
+      wide: true,
+      html: `<div class="form-grid">
+        <div class="field"><label class="field-label">对象类型</label>
+          <select id="bt-type" class="input">
+            <option value="unit">兵种（main_units.create_time）</option>
+            <option value="building">建筑等级（building_levels.create_time）</option>
+          </select>
+        </div>
+        <div class="field"><label class="field-label">目标回合数</label><input id="bt-turns" class="input" type="number" min="0" value="1" autocomplete="off"></div>
+        <div class="field wide"><label class="field-label">筛选对象</label><input id="bt-q" class="input" placeholder="按名称或 key 搜索…" autocomplete="off"></div>
+        <div class="field wide"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm" id="bt-select-all">全选当前结果</button>
+          <button type="button" class="btn btn-sm" id="bt-clear">清空已选</button>
+          <span class="faint small" id="bt-selected-count">已选 0 个</span>
+          <span class="faint small" id="bt-total"></span>
+        </div></div>
+        <div class="field wide"><div id="bt-results" class="stack" style="max-height:320px;overflow:auto"></div></div>
+        <div class="field"><label class="field-label">变更层名称（可选）</label><input id="bt-layer-name" class="input" autocomplete="off"></div>
+        <div class="field wide"><div class="field-hint">
+          科技没有直接的“回合数”字段，当前不纳入此操作。建筑/兵种分别修改 create_time；已经是目标值的对象会跳过。操作会新建来源为「业务操作」的变更层，可单独停用或撤回。
+        </div></div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '执行并新建层', primary: true,
+          onClick: async (close) => {
+            const keys = Array.from(selected.keys());
+            if (!keys.length) throw new Error('请至少选择一个对象');
+            const rawTurns = modal.body.querySelector('#bt-turns').value.trim();
+            const turns = Number(rawTurns);
+            if (!rawTurns || !Number.isInteger(turns) || turns < 0) throw new Error('目标回合数必须是非负整数');
+            const result = await AP.post('/api/project/business-operation', {
+              project_id: s.currentId, operation: 'batch_set_turns',
+              params: {
+                type: modal.body.querySelector('#bt-type').value,
+                keys, turns,
+                layer_name: modal.body.querySelector('#bt-layer-name').value.trim(),
+              },
+            });
+            close();
+            AP.toast(`批量回合完成：更新 ${AP.fmtCount(result.updated || 0)} 行，跳过 ${AP.fmtCount(result.skipped || 0)} 行`, 'success', { ms: 7000 });
+            await AP.renderView();
+          },
+        },
+      ],
+    });
+    const typeSelect = modal.body.querySelector('#bt-type');
+    const search = modal.body.querySelector('#bt-q');
+    const results = modal.body.querySelector('#bt-results');
+    const countLabel = modal.body.querySelector('#bt-selected-count');
+    const totalLabel = modal.body.querySelector('#bt-total');
+    function updateSelectedCount() {
+      countLabel.textContent = `已选 ${AP.fmtCount(selected.size)} 个`;
+    }
+    function renderResults() {
+      if (!currentItems.length) {
+        results.innerHTML = '<div class="faint small">没有匹配项。</div>';
+        return;
+      }
+      results.innerHTML = (total > currentItems.length
+        ? `<div class="faint small" style="margin-bottom:4px">共 ${AP.fmtCount(total)} 个，显示前 ${AP.fmtCount(currentItems.length)} 个；继续输入可缩小范围</div>`
+        : `<div class="faint small" style="margin-bottom:4px">共 ${AP.fmtCount(total)} 个</div>`) + currentItems.map((item) => `<label class="relation-card" style="display:flex;gap:8px;align-items:center;margin-top:4px;cursor:pointer">
+          <input type="checkbox" data-bt-key="${esc(item.key)}" ${selected.has(item.key) ? 'checked' : ''}>
+          <span style="flex:1">${esc(item.display || item.key)} <span class="faint mono">${esc(item.key)}</span></span>
+          <span class="faint small">当前 ${esc(AP.fmtVal(item.current_turns))} 回合</span>
+        </label>`).join('');
+    }
+    async function load() {
+      const seq = ++loadSeq;
+      results.innerHTML = '<div class="faint small">读取中…</div>';
+      try {
+        const data = await AP.get('/api/project/turn-options' + AP.query({
+          project_id: s.currentId, type: typeSelect.value, q: search.value.trim(), limit: 200,
+        }));
+        if (seq !== loadSeq) return;
+        currentItems = data.items || [];
+        total = data.total || currentItems.length;
+        totalLabel.textContent = `当前结果 ${AP.fmtCount(total)} 个`;
+        renderResults();
+      } catch (e) {
+        if (seq !== loadSeq) return;
+        results.innerHTML = `<div class="notice error">${esc(e.message)}</div>`;
+      }
+    }
+    typeSelect.addEventListener('change', () => { selected.clear(); updateSelectedCount(); load(); });
+    search.addEventListener('input', AP.debounce(load, 250));
+    results.addEventListener('change', (ev) => {
+      const box = ev.target.closest && ev.target.closest('[data-bt-key]');
+      if (!box) return;
+      if (box.checked) selected.set(box.dataset.btKey, true);
+      else selected.delete(box.dataset.btKey);
+      updateSelectedCount();
+    });
+    modal.body.querySelector('#bt-select-all').addEventListener('click', () => {
+      currentItems.forEach((item) => selected.set(item.key, true));
+      updateSelectedCount();
+      renderResults();
+    });
+    modal.body.querySelector('#bt-clear').addEventListener('click', () => {
+      selected.clear();
+      updateSelectedCount();
+      renderResults();
+    });
+    updateSelectedCount();
+    load();
   }
 
   function confirmRevertLayer(detail, layerId, s) {
