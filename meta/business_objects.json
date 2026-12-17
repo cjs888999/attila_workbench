@@ -197,6 +197,30 @@
       ]
     },
     {
+      "id": "religions",
+      "name_zh": "宗教",
+      "name_en": "Religions",
+      "description": "以 religions 为主表；展示宗教效果、国教效果包、宗教建筑和宗教外交关系。",
+      "primary_table": "religions",
+      "primary_key": "religion_key",
+      "display_field": "display_name",
+      "fields": [
+        {"id": "display_name", "name_zh": "显示名", "name_en": "Display name", "binding": {"kind": "loc", "candidates": [{"template": "religions_onscreen_{religion_key}"}]}},
+        {"id": "religion_key", "name_zh": "宗教 key", "name_en": "Religion key", "binding": {"kind": "column", "column": "religion_key"}},
+        {"id": "convertibility", "name_zh": "可转化性", "name_en": "Convertibility", "binding": {"kind": "column", "column": "convertibility"}},
+        {"id": "ui_icon_path", "name_zh": "图标路径", "name_en": "UI icon path", "binding": {"kind": "column", "column": "ui_icon_path"}},
+        {"id": "sort_order", "name_zh": "排序", "name_en": "Sort order", "binding": {"kind": "column", "column": "sort_order"}},
+        {"id": "col_hex", "name_zh": "地图颜色", "name_en": "Map colour", "binding": {"kind": "column", "column": "col_hex"}}
+      ],
+      "sections": [
+        {"id": "religion_effects", "name_zh": "宗教效果", "name_en": "Religion effects", "relation": "effect_bonus_value_religion_junction.religion->religions.religion_key", "table": "effect_bonus_value_religion_junction", "match": {"column": "religion", "source": {"kind": "column", "column": "religion_key"}}, "columns": ["bonus_value_id", "effect"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}, "target_object": "effects", "target_key_column": "effect", "note": "effect_bonus_value_religion_junction：把效果绑定到本宗教的 bonus_value_id。具体数值和范围仍由效果的实际数值载体决定。", "edit": {"add": {"target_object": "effects", "key_column": "effect", "fields": [{"column": "bonus_value_id", "label": "加成值 ID", "required": true}]}, "delete": true}},
+        {"id": "religion_bundles", "name_zh": "国教效果包", "name_en": "State religion effect bundles", "relation": "campaign_faction_religion_effects.religion->religions.religion_key", "table": "campaign_faction_religion_effects", "match": {"column": "religion", "source": {"kind": "column", "column": "religion_key"}}, "columns": ["effects_bundle", "percentage_upper_threshold"], "display": {"kind": "loc", "candidates": [{"template": "effect_bundles_localised_title_{effects_bundle}"}]}, "target_object": "effect_bundles", "target_key_column": "effects_bundle", "note": "campaign_faction_religion_effects：按宗教绑定 effect bundle；percentage_upper_threshold 是比例上限。", "edit": {"add": {"target_object": "effect_bundles", "key_column": "effects_bundle", "auto_key": {"column": "id"}, "fields": [{"column": "percentage_upper_threshold", "label": "比例上限", "input": {"kind": "number", "integer": true}}]}, "update": [{"column": "effects_bundle", "label": "效果包"}, {"column": "percentage_upper_threshold", "label": "比例上限", "input": {"kind": "number", "integer": true}}], "delete": true}},
+        {"id": "religion_buildings", "name_zh": "宗教建筑", "name_en": "Religion buildings", "relation": "building_levels.religion_requirement->religions.religion_key", "table": "building_levels", "match": {"column": "religion_requirement", "source": {"kind": "column", "column": "religion_key"}}, "columns": ["chain", "level", "create_time", "create_cost"], "display": {"kind": "loc_related", "table": "building_culture_variants", "match": {"column": "building", "source_column": "level_name"}, "templates": ["building_culture_variants_name_{building}{culture}{subculture}{faction}", "building_culture_variants_name_{building}{culture}{subculture}"], "prefer": [{"culture": "att_cult_roman", "subculture": "att_sub_cult_roman_east"}, {"culture": "att_cult_roman"}, {"culture": "att_cult_eastern"}, {"culture": "att_cult_barbarian"}, {"culture": "att_cult_nomadic"}], "fallback": {"kind": "column", "column": "level_name"}}, "target_object": "buildings", "target_key_column": "level_name", "note": "只显示 religion_requirement 指向当前宗教的建筑等级；建筑数值和可用性在建筑对象中编辑。"},
+        {"id": "diplomatic_a", "name_zh": "外交关系（当前宗教为 A）", "name_en": "Diplomatic relations as religion A", "relation": "diplomatic_relations_religion.religion_A->religions.religion_key", "table": "diplomatic_relations_religion", "match": {"column": "religion_A", "source": {"kind": "column", "column": "religion_key"}}, "columns": ["religion_B", "campaign", "relations_modifier", "religious_unhappiness_modifier"], "display": {"kind": "labeled", "base": {"kind": "column", "column": "religion_B"}, "display": {"kind": "loc", "candidates": [{"template": "religions_onscreen_{value}"}]}}, "target_object": "religions", "target_key_column": "religion_B", "limit": 300, "note": "religion_A 是当前宗教，religion_B 是对方宗教；campaign 为空通常表示所有战役。"},
+        {"id": "diplomatic_b", "name_zh": "外交关系（当前宗教为 B）", "name_en": "Diplomatic relations as religion B", "relation": "diplomatic_relations_religion.religion_B->religions.religion_key", "table": "diplomatic_relations_religion", "match": {"column": "religion_B", "source": {"kind": "column", "column": "religion_key"}}, "columns": ["religion_A", "campaign", "relations_modifier", "religious_unhappiness_modifier"], "display": {"kind": "labeled", "base": {"kind": "column", "column": "religion_A"}, "display": {"kind": "loc", "candidates": [{"template": "religions_onscreen_{value}"}]}}, "target_object": "religions", "target_key_column": "religion_A", "limit": 300, "note": "religion_B 是当前宗教，religion_A 是对方宗教；campaign 为空通常表示所有战役。"}
+      ]
+    },
+    {
       "id": "unit_abilities",
       "name_zh": "兵种技能",
       "name_en": "Unit abilities",
