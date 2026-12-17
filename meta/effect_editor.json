@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "semantic_tables": {
+    "effect_bonus_value_basic_junction": {
+      "name_zh": "基础加成",
+      "order": 10
+    },
+    "effect_bonus_value_religion_junction": {
+      "name_zh": "宗教加成",
+      "order": 20
+    },
+    "effect_bonus_value_resource_junction": {
+      "name_zh": "资源加成",
+      "order": 30
+    },
+    "effect_bonus_value_technology_junctions": {
+      "name_zh": "科技",
+      "order": 40
+    },
+    "effect_bonus_value_unit_record_junctions": {
+      "name_zh": "兵种",
+      "order": 50
+    },
+    "effect_bonus_value_unit_category_junction": {
+      "name_zh": "兵种类型",
+      "order": 60
+    },
+    "effect_bonus_value_unit_class_junction": {
+      "name_zh": "兵种分类",
+      "order": 70
+    },
+    "effect_bonus_value_unit_ability_junctions": {
+      "name_zh": "兵种技能",
+      "order": 80
+    },
+    "effect_bonus_value_building_chain_junctions": {
+      "name_zh": "建筑链",
+      "order": 90
+    },
+    "effect_bonus_value_building_set_junctions": {
+      "name_zh": "建筑集",
+      "order": 100
+    },
+    "effect_bonus_value_subculture_junctions": {
+      "name_zh": "子文化",
+      "order": 110
+    },
+    "effect_bonus_value_technology_category_junctions": {
+      "name_zh": "科技类别",
+      "order": 120
+    },
+    "effect_bonus_value_agent_junction": {
+      "name_zh": "事务官",
+      "order": 130
+    },
+    "effect_bonus_value_agent_action_record_junctions": {
+      "name_zh": "事务官行动记录",
+      "order": 140
+    },
+    "effect_bonus_value_attrition_record_junctions": {
+      "name_zh": "损耗记录",
+      "order": 150
+    },
+    "effect_bonus_value_battle_context_junctions": {
+      "name_zh": "战斗环境",
+      "order": 160
+    },
+    "effect_bonus_value_battlefield_deployables_junctions": {
+      "name_zh": "战场部署物",
+      "order": 170
+    },
+    "effect_bonus_value_id_action_results_additional_outcomes_junctions": {
+      "name_zh": "行动结果附加结果",
+      "order": 180
+    },
+    "effect_bonus_value_ids_unit_sets": {
+      "name_zh": "兵种集合",
+      "order": 190
+    },
+    "effect_bonus_value_siege_item_junctions": {
+      "name_zh": "攻城器械",
+      "order": 200
+    },
+    "effect_bonus_value_provincial_initiative_effect_record_junctions": {
+      "name_zh": "行省倡议效果",
+      "order": 210
+    }
+  },
+  "column_labels": {
+    "bonus_value_id": "加成值 ID",
+    "religion": "宗教",
+    "resource": "资源",
+    "technology": "科技",
+    "technology_category": "科技类别",
+    "unit_record_key": "兵种",
+    "unit_category": "兵种类型",
+    "unit_class": "兵种分类",
+    "unit_ability": "兵种技能",
+    "unit_set": "兵种集合",
+    "agent": "事务官",
+    "agent_action_record": "事务官行动记录",
+    "attrition_record": "损耗记录",
+    "battle_context_key": "战斗环境",
+    "battlefield_deployable": "战场部署物",
+    "building_chain": "建筑链",
+    "building_set": "建筑集",
+    "action_results_additional_outcome_record": "行动结果附加结果",
+    "siege_item": "攻城器械",
+    "subculture": "子文化",
+    "effect_bonus_will_modify": "关联效果",
+    "building": "建筑等级",
+    "effect_bundle_key": "效果包",
+    "effect_scope": "作用范围",
+    "value": "数值",
+    "value_damaged": "受损数值",
+    "value_ruined": "被毁数值",
+    "advancement_stage": "进度阶段"
+  },
+  "carriers": [
+    {
+      "table": "building_effects_junction",
+      "name_zh": "建筑数值",
+      "effect_column": "effect",
+      "target_column": "building",
+      "target_label": "建筑等级",
+      "fields": [
+        {
+          "column": "effect_scope",
+          "required": true
+        },
+        {
+          "column": "value"
+        },
+        {
+          "column": "value_damaged"
+        },
+        {
+          "column": "value_ruined"
+        }
+      ]
+    },
+    {
+      "table": "effect_bundles_to_effects_junctions",
+      "name_zh": "效果包数值",
+      "effect_column": "effect_key",
+      "target_column": "effect_bundle_key",
+      "target_label": "效果包",
+      "fields": [
+        {
+          "column": "effect_scope",
+          "required": true
+        },
+        {
+          "column": "value"
+        },
+        {
+          "column": "advancement_stage"
+        }
+      ]
+    },
+    {
+      "table": "technology_effects_junction",
+      "name_zh": "科技数值",
+      "effect_column": "effect",
+      "target_column": "technology",
+      "target_label": "科技",
+      "fields": [
+        {
+          "column": "effect_scope",
+          "required": true
+        },
+        {
+          "column": "value"
+        }
+      ]
+    }
+  ],
+  "updated_at": "2026-12-17T21:10:00+08:00"
+}

@@ -1073,6 +1073,285 @@ class Workbench:
             for conn in conns:
                 conn.close()
 
+    def object_effect_editor(self, object_id: str, source_key: str | None = None) -> dict:
+        if object_id != "effects":
+            raise ValueError("只有效果对象支持实际效果编辑")
+        project_id, sid, conns, svc, meta = self._business_context()
+        try:
+            form = svc.row_form_spec(object_id, source_key=source_key or None)
+            definition = svc.resolver.effect_definition(source_key or "")
+            data = {
+                "snapshot": sid, "form": form, "definition": definition,
+                "source_key": source_key or "",
+            }
+            if meta is not None:
+                data["project"] = {
+                    "id": project_id, "name": meta.get("name", ""),
+                    "revision": int(meta.get("revision", "0") or 0),
+                }
+            return data
+        finally:
+            for conn in conns:
+                conn.close()
+
+    def _prepare_effect_base(self, svc, values: dict, source_key: str | None = None) -> dict:
+        obj = svc.get_object("effects")
+        table = str(obj.get("primary_table") or "")
+        columns = svc.resolver._table_columns(table)
+        key_columns = svc.resolver._table_keys(table)
+        if not table or not columns:
+            raise ValueError("效果对象的主表没有可用 schema")
+        source_row = None
+        if source_key is not None:
+            source_row = svc.resolver._row(table, source_key)
+            if not source_row:
+                raise KeyError("源效果不存在：%s / %s" % (table, source_key))
+        provided = values if isinstance(values, dict) else {}
+        unknown = [column for column in provided if column not in columns]
+        if unknown:
+            raise ValueError("效果主表没有这些列：%s" % ", ".join(unknown[:12]))
+        base = (source_row or {}).get("data") or None
+        full = {}
+        for column, coldef in columns.items():
+            if column in provided:
+                raw = provided.get(column)
+            elif base is not None and column in base:
+                raw = base.get(column)
+            else:
+                raw = svc.resolver._default_column_value(coldef)
+            full[column] = self.projects._coerce(coldef.get("field_type"), raw)
+        for column in key_columns:
+            if full.get(column) in (None, ""):
+                field_type = str((columns.get(column) or {}).get("field_type") or "")
+                if not field_type.startswith("Optional"):
+                    raise ValueError("缺少主键列：%s" % column)
+        if not svc.resolver._matches(obj, full):
+            raise ValueError("新效果不满足当前业务对象的过滤条件")
+        new_key = make_row_key(full, key_columns)
+        if svc.resolver._row(table, new_key):
+            raise ValueError("主键已存在，不能%s：%s" % (
+                "克隆" if source_key else "新增", new_key
+            ))
+        return {
+            "obj": obj, "table": table, "columns": columns,
+            "key_columns": key_columns, "full": full, "new_key": new_key,
+            "source_row": source_row,
+        }
+
+    @staticmethod
+    def _effect_columns(values: dict, effect_column: str, allowed: set) -> dict:
+        provided = values if isinstance(values, dict) else {}
+        provided = {key: value for key, value in provided.items() if key != effect_column}
+        unknown = [key for key in provided if key not in allowed]
+        if unknown:
+            raise ValueError("效果行不允许这些列：%s" % ", ".join(unknown[:12]))
+        return provided
+
+    def _effect_row_values(self, svc, table: str, effect_column: str, effect_key: str,
+                           values: dict, allowed_columns, required_columns=None) -> dict:
+        columns = svc.resolver._table_columns(table)
+        if not columns:
+            raise ValueError("效果子表没有可用 schema：%s" % table)
+        allowed = set(allowed_columns)
+        provided = self._effect_columns(values, effect_column, allowed)
+        key_columns = svc.resolver._table_keys(table)
+        key_set = set(key_columns)
+        full = {}
+        for column, coldef in columns.items():
+            if column == effect_column:
+                raw = effect_key
+            elif column in provided and (provided.get(column) not in (None, "") or column in key_set):
+                raw = provided[column]
+            else:
+                raw = svc.resolver._default_column_value(coldef)
+            full[column] = self.projects._coerce(coldef.get("field_type"), raw)
+        for column in key_columns:
+            if full.get(column) in (None, ""):
+                field_type = str((columns.get(column) or {}).get("field_type") or "")
+                if not field_type.startswith("Optional"):
+                    raise ValueError("效果行缺少主键列：%s" % column)
+        for column in required_columns or []:
+            if full.get(column) in (None, ""):
+                raise ValueError("效果行缺少必填列：%s" % column)
+        return full
+
+    def _effect_table_changes(self, svc, table: str, existing_rows: list[dict],
+                              desired_rows: list[dict]) -> list[dict]:
+        columns = svc.resolver._table_columns(table)
+        key_columns = svc.resolver._table_keys(table)
+        desired = {}
+        for full in desired_rows:
+            key = make_row_key(full, key_columns)
+            if key in desired:
+                raise ValueError("效果行重复：%s" % key)
+            desired[key] = full
+        existing = {row["row_key"]: row["data"] for row in existing_rows}
+        changes = []
+        for key in existing:
+            if key not in desired:
+                changes.append({
+                    "kind": "db", "operation": "delete",
+                    "table_name": table, "row_key": key,
+                })
+        for key, full in desired.items():
+            if key not in existing:
+                if svc.resolver._row(table, key):
+                    raise ValueError("效果行已存在：%s" % key)
+                changes.append({
+                    "kind": "db", "operation": "insert",
+                    "table_name": table, "values": full,
+                })
+                continue
+            old = existing[key]
+            for column, coldef in columns.items():
+                if column in key_columns:
+                    continue
+                old_value = old.get(column)
+                new_value = full.get(column)
+                if old_value == new_value:
+                    continue
+                changes.append({
+                    "kind": "db", "operation": "update", "table_name": table,
+                    "row_key": key, "column": column, "new_value": new_value,
+                })
+        return changes
+
+    def object_effect_save(self, payload: dict) -> dict:
+        payload = payload if isinstance(payload, dict) else {}
+        object_id = str(payload.get("type") or "effects")
+        if object_id != "effects":
+            raise ValueError("只有效果对象支持实际效果保存")
+        mode = str(payload.get("mode") or "add").strip().lower()
+        if mode not in ("add", "clone", "edit"):
+            raise ValueError("不支持的效果保存方式：%s" % mode)
+        source_key = str(payload.get("source_key") or "").strip()
+        if mode == "clone" and not source_key:
+            raise ValueError("克隆需要提供源效果 key")
+        if mode == "edit" and not source_key:
+            raise ValueError("编辑需要提供当前效果 key")
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        current_layer_id = session.get("current_layer_id")
+        _pid, sid, conns, svc, _meta = self._business_context(active_id)
+        try:
+            effect_key = source_key if mode == "edit" else ""
+            changes = []
+            prepared = None
+            if mode in ("add", "clone"):
+                prepared = self._prepare_effect_base(
+                    svc, payload.get("values") or {},
+                    source_key=source_key if mode == "clone" else None,
+                )
+                effect_key = prepared["new_key"]
+                changes.append({
+                    "kind": "db", "operation": "insert",
+                    "table_name": prepared["table"], "values": prepared["full"],
+                })
+            elif not svc.resolver._row("effects", effect_key):
+                raise KeyError("效果不存在：%s" % effect_key)
+
+            semantic_specs = {spec["table"]: spec for spec in svc.resolver._effect_semantic_types()}
+            carrier_specs = {spec["table"]: spec for spec in svc.resolver._effect_carrier_types()}
+            desired_semantics = {table: [] for table in semantic_specs}
+            desired_carriers = {table: [] for table in carrier_specs}
+
+            raw_semantics = payload.get("semantics")
+            if raw_semantics is None:
+                raw_semantics = []
+            if not isinstance(raw_semantics, list):
+                raise ValueError("semantics 必须是数组")
+            for item in raw_semantics:
+                if not isinstance(item, dict):
+                    raise ValueError("效果语义行必须是对象")
+                table = str(item.get("table") or "")
+                spec = semantic_specs.get(table)
+                if not spec:
+                    raise ValueError("不支持的效果语义表：%s" % table)
+                allowed = [spec["bonus_column"]] + list(spec["target_columns"])
+                full = self._effect_row_values(
+                    svc, table, spec["effect_column"], effect_key,
+                    item.get("data") or {}, allowed,
+                    required_columns=[
+                        field["column"] for field in spec["fields"] if field.get("required")
+                    ],
+                )
+                desired_semantics[table].append(full)
+
+            raw_carriers = payload.get("carriers")
+            if raw_carriers is None:
+                raw_carriers = []
+            if not isinstance(raw_carriers, list):
+                raise ValueError("carriers 必须是数组")
+            for item in raw_carriers:
+                if not isinstance(item, dict):
+                    raise ValueError("效果数值行必须是对象")
+                table = str(item.get("table") or "")
+                spec = carrier_specs.get(table)
+                if not spec:
+                    raise ValueError("不支持的效果数值表：%s" % table)
+                allowed = [spec["target_column"]] + [field["column"] for field in spec["fields"]]
+                full = self._effect_row_values(
+                    svc, table, spec["effect_column"], effect_key,
+                    item.get("data") or {}, allowed,
+                    required_columns=[
+                        field["column"] for field in spec["fields"] if field.get("required")
+                    ],
+                )
+                desired_carriers[table].append(full)
+
+            if mode == "edit":
+                for table, spec in semantic_specs.items():
+                    existing = svc.resolver._rows(table, spec["effect_column"], effect_key)
+                    changes.extend(self._effect_table_changes(
+                        svc, table, existing, desired_semantics[table],
+                    ))
+                for table, spec in carrier_specs.items():
+                    existing = svc.resolver._rows(table, spec["effect_column"], effect_key)
+                    changes.extend(self._effect_table_changes(
+                        svc, table, existing, desired_carriers[table],
+                    ))
+            else:
+                for table, spec in semantic_specs.items():
+                    changes.extend(self._effect_table_changes(
+                        svc, table, [], desired_semantics[table],
+                    ))
+                for table, spec in carrier_specs.items():
+                    changes.extend(self._effect_table_changes(
+                        svc, table, [], desired_carriers[table],
+                    ))
+            if not changes:
+                raise ValueError("没有需要保存的效果变化")
+
+            action_label = {"add": "新增", "clone": "克隆", "edit": "编辑"}[mode]
+            target = {
+                "type": "effect", "object_id": object_id, "object_key": effect_key,
+                "table": "effects", "action": mode,
+            }
+            if source_key:
+                target["source_key"] = source_key
+            operation = {
+                "kind": "effect_%s" % mode,
+                "name": "%s效果：%s" % (action_label, effect_key),
+                "source_type": "manual",
+                "source_detail": "effect_%s; effect_key=%s%s" % (
+                    mode, effect_key, "; source_key=%s" % source_key if source_key else ""
+                ),
+                "target": target,
+            }
+            result = self.projects.add_changes(
+                active_id, int(current_layer_id), changes, operation=operation,
+            )
+            return {
+                "snapshot": sid, "project_id": active_id, "layer_id": int(current_layer_id),
+                "operation_id": result.get("operation_id"), "revision": result.get("revision"),
+                "type": object_id, "table": "effects", "row_key": effect_key,
+                "action": mode, "source_key": source_key,
+                "added": result.get("changes") or [],
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+
     def object_section_change(self, object_id: str, key: str, section_id: str, action: str,
                               row_key: str | None = None, target_key: str | None = None,
                               values: dict | None = None) -> dict:

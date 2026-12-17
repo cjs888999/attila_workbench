@@ -178,6 +178,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.object_row_form(
                     q1("type"), q1("source_key") or None,
                 ))
+            elif path == "/api/object/effect-editor":
+                self.send_json(wb.object_effect_editor(
+                    q1("type") or "effects", q1("source_key") or None,
+                ))
             elif path == "/api/object":
                 self.send_json(wb.object_detail(
                     q1("type"), q1("key"), q1("project_id") or None,
@@ -328,6 +332,8 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("type", "")), str(body.get("source_key", "")),
                     body.get("values") if isinstance(body.get("values"), dict) else {},
                 ))
+            elif path == "/api/object/effect/save":
+                self.send_json(wb.object_effect_save(body))
             elif path == "/api/object/change":
                 self.send_json(wb.object_field_change(
                     body.get("project_id") or None, body.get("layer_id"),

@@ -229,6 +229,9 @@ class BusinessResolver:
         self._object_table_cache = None
         self._column_def_cache = {}
         self._reference_meta_cache = None
+        self._effect_editor_meta_cache = None
+        self._effect_semantic_types_cache = None
+        self._effect_carrier_types_cache = None
         self._dictionary_store = DictionaryStore()
         self._relation_store = RelationStore()
         self._dictionary_cache = {}
@@ -603,6 +606,220 @@ class BusinessResolver:
         if str(raw) not in label:
             result["value"] = "%s（%s）" % (label, raw)
             result["reference_display"] = True
+
+    def _column_reference_target(self, table: str, column: str):
+        override = self._reference_source(table, column)
+        if override:
+            return override
+        coldef = self._table_columns(table).get(column)
+        if not coldef:
+            return None
+        ref = coldef.get("is_reference")
+        if isinstance(ref, list) and len(ref) >= 2:
+            return str(ref[0]), str(ref[1])
+        return None
+
+    def _column_value_display(self, table: str, column: str, value) -> str:
+        if value is None or value == "":
+            return ""
+        target = self._column_reference_target(table, column)
+        if target:
+            label = self._reference_label(target[0], target[1], value)
+            if label and str(label) != str(value):
+                return "%s（%s）" % (label, value)
+        return str(value)
+
+    def _effect_editor_meta(self) -> dict:
+        if self._effect_editor_meta_cache is None:
+            data = read_json(cfgmod.META_DIR / "effect_editor.json", {})
+            self._effect_editor_meta_cache = data if isinstance(data, dict) else {}
+        return self._effect_editor_meta_cache
+
+    def _effect_column_label(self, table: str, column: str) -> str:
+        labels = self._effect_editor_meta().get("column_labels") or {}
+        label = labels.get(column) if isinstance(labels, dict) else None
+        if label:
+            return str(label)
+        label = self._dictionary_column_label(table, column)
+        if label:
+            return label
+        return column
+
+    def _effect_semantic_types(self) -> list[dict]:
+        if self._effect_semantic_types_cache is not None:
+            return self._effect_semantic_types_cache
+        meta = self._effect_editor_meta().get("semantic_tables") or {}
+        rows = self.conn.execute(
+            "SELECT name FROM tables WHERE name LIKE 'effect_bonus_value_%' ORDER BY name"
+        ).fetchall()
+        out = []
+        for row in rows:
+            table = str(row["name"])
+            columns = self._table_columns(table)
+            if not columns or "bonus_value_id" not in columns:
+                continue
+            effect_column = ""
+            if "effect" in columns:
+                effect_column = "effect"
+            elif "effect_key" in columns:
+                effect_column = "effect_key"
+            else:
+                for cname, coldef in columns.items():
+                    ref = coldef.get("is_reference")
+                    if isinstance(ref, list) and len(ref) >= 2 and ref[0] == "effects":
+                        effect_column = cname
+                        break
+            if not effect_column:
+                continue
+            target_columns = [cname for cname in columns
+                              if cname not in (effect_column, "bonus_value_id")]
+            fields = []
+            for cname in ["bonus_value_id"] + target_columns:
+                coldef = columns[cname]
+                fields.append({
+                    "column": cname,
+                    "label": self._effect_column_label(table, cname),
+                    "input": self._input_spec(table, cname),
+                    "required": bool(coldef.get("is_key")) and not str(
+                        coldef.get("field_type") or ""
+                    ).startswith("Optional"),
+                    "is_key": bool(coldef.get("is_key")),
+                })
+            label_meta = meta.get(table) if isinstance(meta.get(table), dict) else {}
+            out.append({
+                "table": table,
+                "name_zh": label_meta.get("name_zh") or table,
+                "order": label_meta.get("order", 9999),
+                "effect_column": effect_column,
+                "bonus_column": "bonus_value_id",
+                "target_columns": target_columns,
+                "key_columns": self._table_keys(table),
+                "fields": fields,
+            })
+        out.sort(key=lambda item: (int(item.get("order") or 9999), item.get("name_zh") or item["table"]))
+        self._effect_semantic_types_cache = out
+        return out
+
+    def _effect_carrier_types(self) -> list[dict]:
+        if self._effect_carrier_types_cache is not None:
+            return self._effect_carrier_types_cache
+        meta = self._effect_editor_meta().get("carriers") or []
+        out = []
+        for index, item in enumerate(meta):
+            if not isinstance(item, dict):
+                continue
+            table = str(item.get("table") or "")
+            columns = self._table_columns(table)
+            if not table or not columns:
+                continue
+            target_column = str(item.get("target_column") or "")
+            effect_column = str(item.get("effect_column") or "")
+            if not effect_column:
+                effect_column = "effect" if "effect" in columns else "effect_key"
+            if not target_column or target_column not in columns or effect_column not in columns:
+                continue
+            fields = []
+            for field in item.get("fields") or []:
+                if isinstance(field, str):
+                    cname, override = field, {}
+                elif isinstance(field, dict):
+                    cname = field.get("column") or ""
+                    override = field
+                else:
+                    continue
+                if not cname or cname not in columns:
+                    continue
+                fields.append({
+                    "column": cname,
+                    "label": override.get("label") or self._effect_column_label(table, cname),
+                    "input": self._input_spec(table, cname),
+                    "required": bool(override.get("required")),
+                })
+            out.append({
+                "table": table,
+                "name_zh": item.get("name_zh") or table,
+                "order": item.get("order", index + 1),
+                "effect_column": effect_column,
+                "target_column": target_column,
+                "target_label": item.get("target_label") or self._effect_column_label(table, target_column),
+                "target_input": self._input_spec(table, target_column),
+                "key_columns": self._table_keys(table),
+                "fields": fields,
+            })
+        out.sort(key=lambda entry: int(entry.get("order") or 9999))
+        self._effect_carrier_types_cache = out
+        return out
+
+    def effect_definition(self, effect_key: str) -> dict:
+        effect_key = str(effect_key or "")
+        semantic_types = self._effect_semantic_types()
+        carrier_types = self._effect_carrier_types()
+        semantics = []
+        carriers = []
+        if effect_key:
+            for spec in semantic_types:
+                table = spec["table"]
+                bonus_column = spec["bonus_column"]
+                for row in self._rows(table, spec["effect_column"], effect_key):
+                    data = row["data"]
+                    targets = []
+                    for cname in spec["target_columns"]:
+                        value = data.get(cname)
+                        targets.append({
+                            "column": cname,
+                            "label": self._effect_column_label(table, cname),
+                            "value": value,
+                            "display": self._column_value_display(table, cname, value),
+                        })
+                    bonus = data.get(bonus_column)
+                    semantics.append({
+                        "table": table,
+                        "type_name_zh": spec["name_zh"],
+                        "row_key": row["row_key"],
+                        "effect_column": spec["effect_column"],
+                        "bonus_column": bonus_column,
+                        "bonus_value_id": bonus,
+                        "bonus_display": self._column_value_display(table, bonus_column, bonus),
+                        "targets": targets,
+                        "data": data,
+                        "source": row["source"],
+                    })
+            for spec in carrier_types:
+                table = spec["table"]
+                for row in self._rows(table, spec["effect_column"], effect_key):
+                    data = row["data"]
+                    target_value = data.get(spec["target_column"])
+                    fields = []
+                    for field in spec["fields"]:
+                        value = data.get(field["column"])
+                        fields.append({
+                            "column": field["column"],
+                            "label": field["label"],
+                            "value": value,
+                            "display": self._column_value_display(table, field["column"], value),
+                        })
+                    carriers.append({
+                        "table": table,
+                        "name_zh": spec["name_zh"],
+                        "row_key": row["row_key"],
+                        "effect_column": spec["effect_column"],
+                        "target_column": spec["target_column"],
+                        "target_label": spec["target_label"],
+                        "target_value": target_value,
+                        "target_display": self._column_value_display(
+                            table, spec["target_column"], target_value
+                        ),
+                        "fields": fields,
+                        "data": data,
+                        "source": row["source"],
+                    })
+        return {
+            "effect_key": effect_key,
+            "semantics": semantics,
+            "carriers": carriers,
+            "semantic_types": semantic_types,
+            "carrier_types": carrier_types,
+        }
 
     @staticmethod
     def _default_column_value(coldef: dict):
@@ -2864,6 +3081,8 @@ class BusinessResolver:
             "source": row["source"], "fields": fields, "sections": sections,
             "raw": row["data"],
         }
+        if obj.get("id") == "effects":
+            result["effect_definition"] = self.effect_definition(key)
         if obj.get("derived_sections"):
             result["campaign"] = campaign
             result["campaigns"] = campaigns

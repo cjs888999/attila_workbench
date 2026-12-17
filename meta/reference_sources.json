@@ -8,6 +8,7 @@
   },
   "loc_templates": {
     "land_units.key": {"templates": ["land_units_onscreen_name_{value}"]},
+    "main_units.unit": {"templates": ["land_units_onscreen_name_{value}"]},
     "campaigns.campaign_name": {"templates": ["campaigns_onscreen_name_{value}"]},
     "religions.religion_key": {"templates": ["religions_onscreen_{value}"]},
     "resources.key": {"templates": ["resources_onscreen_text_{value}"]},

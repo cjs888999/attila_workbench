@@ -176,7 +176,7 @@
         <input id="biz-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
         <span class="spacer"></span>
         <span id="biz-total" class="muted small"></span>
-        <button class="btn btn-sm btn-primary" id="biz-add" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '新增一条主表记录' : '请先在工程页开启工程并选择当前编辑层'}">新增</button>
+        <button class="btn btn-sm btn-primary" id="biz-add" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? (b.typeId === 'effects' ? '新增效果及实际效果' : '新增一条主表记录') : '请先在工程页开启工程并选择当前编辑层'}">新增</button>
         <button class="btn btn-sm" id="biz-export-list" title="按当前搜索条件导出全部匹配记录">导出 Excel</button>
       </div>
       <div id="biz-list"></div>`;
@@ -269,7 +269,7 @@
       <td>${esc(item.display)}</td>
       <td class="mono small" style="word-break:break-word">${esc(item.key)}</td>
       <td>${AP.renderSource(item.source)}</td>
-      <td><button class="btn btn-sm btn-ghost" data-biz-clone="${esc(item.key)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '克隆这一行（只复制主表）' : '请先在工程页开启工程并选择当前编辑层'}">克隆</button></td>
+      <td><button class="btn btn-sm btn-ghost" data-biz-clone="${esc(item.key)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? (b.typeId === 'effects' ? '克隆这个效果（含语义和数值）' : '克隆这一行（只复制主表）') : '请先在工程页开启工程并选择当前编辑层'}">克隆</button></td>
     </tr>`).join('');
     holder.innerHTML = `<div class="table-wrap"><table class="sys-table">
       <thead><tr><th>显示名</th><th>key</th><th>来源</th><th>操作</th></tr></thead>
@@ -357,6 +357,51 @@
         <tbody>${rows}</tbody>
       </table></div>` : '<div class="muted small">没有关联行。</div>'}
       ${s.truncated ? `<div class="faint small" style="margin-top:8px">只显示前 ${AP.fmtCount(s.items.length)} 条，共 ${AP.fmtCount(s.total)} 条。</div>` : ''}
+    </div>`;
+  }
+
+  function effectDefinitionHtml(detail) {
+    const definition = detail.effect_definition;
+    if (!definition) return '';
+    const sessionReady = !!(S.session && S.session.edit_ready);
+    const semantics = definition.semantics || [];
+    const carriers = definition.carriers || [];
+    const semanticRows = semantics.map((row) => {
+      const targets = (row.targets || []).map((target) => target.display || target.value || '').filter(Boolean).join('；');
+      return `<tr>
+        <td>${esc(row.type_name_zh || row.table)} <span class="faint mono small">${esc(row.table)}</span></td>
+        <td class="mono small">${esc(row.bonus_display || row.bonus_value_id || '')}</td>
+        <td class="small" style="word-break:break-word">${esc(targets)}</td>
+        <td>${AP.renderSource(row.source)}</td>
+      </tr>`;
+    }).join('');
+    const carrierRows = carriers.map((row) => {
+      const fields = (row.fields || []).map((field) => (
+        `${field.label || field.column}：${field.display || field.value || ''}`
+      )).join('；');
+      return `<tr>
+        <td>${esc(row.name_zh || row.table)} <span class="faint mono small">${esc(row.table)}</span></td>
+        <td class="small" style="word-break:break-word">${esc(row.target_display || row.target_value || '')}</td>
+        <td class="small" style="word-break:break-word">${esc(fields)}</td>
+        <td>${AP.renderSource(row.source)}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="card panel" id="biz-effect-definition" style="margin-top:14px">
+      <div class="section-head">
+        <div><h3 class="section-title">实际效果 <span class="muted small">${AP.fmtCount(semantics.length)} 条语义 · ${AP.fmtCount(carriers.length)} 条数值</span></h3>
+          <div class="section-sub">语义来自 effect_bonus_value_* 表；数值来自建筑、效果包、科技的使用行。这里显示的是实际游戏效果的组成。</div></div>
+        <button class="btn btn-sm btn-primary" id="biz-edit-effect" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '新增、修改或删除效果语义和数值' : '请先在工程页开启工程并选择当前编辑层'}">编辑实际效果</button>
+      </div>
+      <div class="small muted" style="margin-bottom:6px">语义定义</div>
+      ${semantics.length ? `<div class="table-wrap"><table class="sys-table">
+        <thead><tr><th>语义类型</th><th>加成值 ID</th><th>作用对象</th><th>来源</th></tr></thead>
+        <tbody>${semanticRows}</tbody>
+      </table></div>` : '<div class="faint small">尚未配置语义定义。</div>'}
+      <div class="small muted" style="margin-top:12px;margin-bottom:6px">数值载体</div>
+      ${carriers.length ? `<div class="table-wrap"><table class="sys-table">
+        <thead><tr><th>载体</th><th>目标</th><th>数值字段</th><th>来源</th></tr></thead>
+        <tbody>${carrierRows}</tbody>
+      </table></div>` : '<div class="faint small">尚未配置数值行。</div>'}
     </div>`;
   }
 
@@ -486,6 +531,7 @@
         ${sourceSummaryHtml(fieldSources, '字段来源汇总')}
         <div class="object-fields">${(detail.fields || []).map(fieldHtml).join('')}</div>
       </div>
+      ${effectDefinitionHtml(detail)}
       <div class="stack" style="margin-top:14px">
         ${(detail.sections || []).map(sectionHtml).join('')}
       </div>
@@ -503,6 +549,8 @@
     });
     const exportDetail = root.querySelector('#biz-export-detail');
     if (exportDetail) exportDetail.addEventListener('click', () => openBusinessExportModal(detail));
+    const editEffect = root.querySelector('#biz-edit-effect');
+    if (editEffect) editEffect.addEventListener('click', () => openEffectEditorModal('effects', detail.key, 'edit'));
     bindCampaignSelect(root, b);
     const techTreeBtn = root.querySelector('#biz-tech-tree');
     if (techTreeBtn) {
@@ -819,7 +867,392 @@
     return '';
   }
 
+  async function openEffectEditorModal(typeId, sourceKey, mode) {
+    const blocker = businessEditBlocker();
+    if (blocker) {
+      AP.toast(blocker, 'error', {
+        ms: 8000,
+        action: { label: '去工程页', onClick: () => { AP.go('projects'); } },
+      });
+      return;
+    }
+    let editor;
+    try {
+      editor = await AP.get('/api/object/effect-editor' + AP.query({
+        type: typeId, source_key: sourceKey || '',
+      }));
+    } catch (e) {
+      AP.toast(e.message, 'error');
+      return;
+    }
+    const form = editor.form || {};
+    const definition = editor.definition || {};
+    const semanticTypes = definition.semantic_types || [];
+    const carrierTypes = definition.carrier_types || [];
+    const semanticMap = new Map(semanticTypes.map((item) => [item.table, item]));
+    const carrierMap = new Map(carrierTypes.map((item) => [item.table, item]));
+    const isEdit = mode === 'edit';
+    const isClone = mode === 'clone';
+    let uidSeq = 0;
+    let stateSemantics = (definition.semantics || []).map((row) => ({
+      uid: 's' + (++uidSeq), table: row.table,
+      row_key: isEdit ? row.row_key : '', data: Object.assign({}, row.data || {}),
+    }));
+    let stateCarriers = (definition.carriers || []).map((row) => ({
+      uid: 'c' + (++uidSeq), table: row.table,
+      row_key: isEdit ? row.row_key : '', data: Object.assign({}, row.data || {}),
+    }));
+
+    async function baseFieldHtml(col) {
+      const current = col.value === null || col.value === undefined ? '' : col.value;
+      const input = await renderEditInput(col.input || { kind: 'text' }, current, `biz-row-${col.column}`);
+      const tags = [];
+      if (col.is_key) tags.push('<span class="tag">主键</span>');
+      if (col.optional) tags.push('<span class="tag">可选</span>');
+      return `<div class="field">
+        <label class="field-label">${esc(col.label || col.column)} ${tags.join(' ')}</label>
+        ${input}
+        ${col.description ? `<div class="field-hint">${esc(col.description)}</div>` : ''}
+      </div>`;
+    }
+    const keyFields = isEdit ? [] : (form.columns || []).filter((col) => col.is_key);
+    const otherFields = isEdit ? [] : (form.columns || []).filter((col) => !col.is_key);
+    const keyHtml = (await Promise.all(keyFields.map(baseFieldHtml))).join('');
+    const otherHtml = (await Promise.all(otherFields.map(baseFieldHtml))).join('');
+    const title = isEdit ? '编辑实际效果：效果' : (isClone ? '克隆：效果' : '新增：效果');
+    const subtitle = isEdit
+      ? `effects · ${sourceKey}`
+      : (isClone
+        ? `源：${form.source_display || form.source_key} · ${form.source_key} → ${form.table || 'effects'}`
+        : (form.table || 'effects'));
+    const note = isEdit
+      ? '这里只修改实际效果（语义和数值）；名称、图标、优先级等主表字段仍用详情页的字段编辑。'
+      : (isClone
+        ? '克隆会复制源效果的语义和数值，可删除或调整；提交后写入当前工程当前编辑层。'
+        : '可同时配置效果语义和数值；也可先只建效果，之后再补。');
+    const semanticOptions = semanticTypes.map((item) => (
+      `<option value="${esc(item.table)}">${esc(item.name_zh || item.table)} · ${esc(item.table)}</option>`
+    )).join('');
+    const carrierOptions = carrierTypes.map((item) => (
+      `<option value="${esc(item.table)}">${esc(item.name_zh || item.table)} · ${esc(item.table)}</option>`
+    )).join('');
+
+    const modal = AP.showModal({
+      title, subtitle, wide: true,
+      html: `
+        <div class="notice" style="margin-bottom:12px">${esc(note)}</div>
+        ${keyFields.length ? `<div class="card panel" style="margin-bottom:12px">
+          <div class="section-head"><div><h3 class="section-title">主键</h3><div class="section-sub">必须填写；克隆会预填并建议新 key。</div></div></div>
+          <div class="form-grid">${keyHtml}</div>
+        </div>` : ''}
+        ${otherFields.length ? `<div class="card panel" style="margin-bottom:12px">
+          <div class="section-head"><div><h3 class="section-title">主表字段</h3><div class="section-sub">${AP.fmtCount(otherFields.length)} 个字段；未修改的字段按当前值/默认值写入 effects 表。</div></div></div>
+          <div class="form-grid">${otherHtml}</div>
+        </div>` : ''}
+        <div class="card panel" style="margin-bottom:12px">
+          <div class="section-head">
+            <div><h3 class="section-title">效果语义 <span class="muted small" id="effect-semantic-count"></span></h3>
+              <div class="section-sub">决定效果属于哪种加成值及作用对象，例如 conversion + 宗教。支持全部已加载的 effect_bonus_value_* 表。</div></div>
+          </div>
+          <div id="effect-semantic-list" class="stack"></div>
+          <div class="card panel" style="margin-top:10px">
+            <div class="section-head"><div><h4 class="section-title" style="font-size:14px">添加语义行</h4></div></div>
+            <div class="field">
+              <label class="field-label">语义类型</label>
+              <select id="effect-semantic-add-type" class="input">${semanticOptions}</select>
+            </div>
+            <div id="effect-semantic-add-fields" class="form-grid" style="margin-top:8px"></div>
+            <div style="margin-top:8px"><button class="btn btn-sm" id="effect-semantic-add-btn" type="button">加入语义</button></div>
+          </div>
+        </div>
+        <div class="card panel">
+          <div class="section-head">
+            <div><h3 class="section-title">数值载体 <span class="muted small" id="effect-carrier-count"></span></h3>
+              <div class="section-sub">决定效果用在哪里、数值多少。当前支持建筑、效果包、科技。</div></div>
+          </div>
+          <div id="effect-carrier-list" class="stack"></div>
+          <div class="card panel" style="margin-top:10px">
+            <div class="section-head"><div><h4 class="section-title" style="font-size:14px">添加数值行</h4></div></div>
+            <div class="field">
+              <label class="field-label">载体类型</label>
+              <select id="effect-carrier-add-type" class="input">${carrierOptions}</select>
+            </div>
+            <div id="effect-carrier-add-fields" class="form-grid" style="margin-top:8px"></div>
+            <div style="margin-top:8px"><button class="btn btn-sm" id="effect-carrier-add-btn" type="button">加入数值行</button></div>
+          </div>
+        </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: isEdit ? '保存实际效果' : (isClone ? '保存克隆' : '保存新增'), primary: true,
+          onClick: async (close) => {
+            captureSemanticRows();
+            captureCarrierRows();
+            const values = {};
+            if (!isEdit) {
+              let missingKey = null;
+              for (const col of form.columns || []) {
+                const el = modal.body.querySelector(`#biz-row-${col.column}`);
+                if (!el) continue;
+                const value = el.value;
+                values[col.column] = value;
+                if (col.is_key && String(value).trim() === '' && !col.optional && !missingKey) missingKey = col;
+              }
+              if (missingKey) throw new Error(`请填写主键：${missingKey.label || missingKey.column}`);
+            }
+            const data = {
+              type: 'effects', mode,
+              source_key: sourceKey || '',
+              values,
+              semantics: stateSemantics.map((row) => ({ table: row.table, data: row.data })),
+              carriers: stateCarriers.map((row) => ({ table: row.table, data: row.data })),
+            };
+            const result = await AP.post('/api/object/effect/save', data);
+            close();
+            try { await AP.refreshProjectSession(); } catch (_) { /* optional */ }
+            try { await AP.refreshOverview(); } catch (_) { /* optional */ }
+            AP.toast(isEdit ? '已保存实际效果' : (isClone ? `已克隆：${result.row_key}` : `已新增：${result.row_key}`), 'success', { ms: 7000 });
+            if (isEdit) {
+              await refreshAfterBusinessEdit();
+            } else {
+              await openBusinessObject('effects', result.row_key);
+            }
+          },
+        },
+      ],
+    });
+
+    function semanticFields(type) {
+      return (type && type.fields) || [];
+    }
+
+    async function renderSemanticRows() {
+      const holder = modal.body.querySelector('#effect-semantic-list');
+      const count = modal.body.querySelector('#effect-semantic-count');
+      if (count) count.textContent = stateSemantics.length ? `· ${AP.fmtCount(stateSemantics.length)} 条` : '';
+      if (!holder) return;
+      if (!stateSemantics.length) {
+        holder.innerHTML = '<div class="faint small">未配置语义行。</div>';
+        return;
+      }
+      const cards = [];
+      for (const row of stateSemantics) {
+        const type = semanticMap.get(row.table);
+        if (!type) continue;
+        const fields = [];
+        for (const field of semanticFields(type)) {
+          const id = `effect-sem-${row.uid}-${field.column}`;
+          const input = await renderEditInput(field.input || { kind: 'text' }, row.data[field.column], id);
+          fields.push(`<div class="field"><label class="field-label">${esc(field.label || field.column)}${field.required ? ' *' : ''}</label>${input}</div>`);
+        }
+        cards.push(`<div class="card panel" data-effect-semantic-row="1" data-row-uid="${esc(row.uid)}" data-row-table="${esc(row.table)}" data-row-key="${esc(row.row_key || '')}">
+          <div class="section-head">
+            <div><h4 class="section-title" style="font-size:14px">${esc(type.name_zh || row.table)} <span class="faint mono small">${esc(row.table)}</span></h4></div>
+            <button class="btn btn-sm btn-danger" type="button" data-effect-remove-semantic="${esc(row.uid)}">删除</button>
+          </div>
+          <div class="form-grid">${fields.join('')}</div>
+        </div>`);
+      }
+      holder.innerHTML = cards.join('');
+    }
+
+    async function renderCarrierRows() {
+      const holder = modal.body.querySelector('#effect-carrier-list');
+      const count = modal.body.querySelector('#effect-carrier-count');
+      if (count) count.textContent = stateCarriers.length ? `· ${AP.fmtCount(stateCarriers.length)} 条` : '';
+      if (!holder) return;
+      if (!stateCarriers.length) {
+        holder.innerHTML = '<div class="faint small">未配置数值行。</div>';
+        return;
+      }
+      const cards = [];
+      for (const row of stateCarriers) {
+        const type = carrierMap.get(row.table);
+        if (!type) continue;
+        const specs = [
+          { column: type.target_column, label: type.target_label, input: type.target_input, required: true },
+          ...(type.fields || []),
+        ];
+        const fields = [];
+        for (const field of specs) {
+          const id = `effect-car-${row.uid}-${field.column}`;
+          const input = await renderEditInput(field.input || { kind: 'text' }, row.data[field.column], id);
+          fields.push(`<div class="field"><label class="field-label">${esc(field.label || field.column)}${field.required ? ' *' : ''}</label>${input}</div>`);
+        }
+        cards.push(`<div class="card panel" data-effect-carrier-row="1" data-row-uid="${esc(row.uid)}" data-row-table="${esc(row.table)}" data-row-key="${esc(row.row_key || '')}">
+          <div class="section-head">
+            <div><h4 class="section-title" style="font-size:14px">${esc(type.name_zh || row.table)} <span class="faint mono small">${esc(row.table)}</span></h4></div>
+            <button class="btn btn-sm btn-danger" type="button" data-effect-remove-carrier="${esc(row.uid)}">删除</button>
+          </div>
+          <div class="form-grid">${fields.join('')}</div>
+        </div>`);
+      }
+      holder.innerHTML = cards.join('');
+    }
+
+    function captureSemanticRows() {
+      const byUid = new Map(stateSemantics.map((row) => [row.uid, row]));
+      const rows = [];
+      modal.body.querySelectorAll('[data-effect-semantic-row]').forEach((card) => {
+        const uid = card.dataset.rowUid;
+        const table = card.dataset.rowTable;
+        const type = semanticMap.get(table);
+        const old = byUid.get(uid) || { uid, table, row_key: card.dataset.rowKey || '', data: {} };
+        const data = Object.assign({}, old.data || {});
+        for (const field of semanticFields(type)) {
+          const el = card.querySelector(`#effect-sem-${uid}-${field.column}`);
+          if (el) data[field.column] = el.value;
+        }
+        rows.push({ uid, table, row_key: card.dataset.rowKey || '', data });
+      });
+      stateSemantics = rows;
+    }
+
+    function captureCarrierRows() {
+      const byUid = new Map(stateCarriers.map((row) => [row.uid, row]));
+      const rows = [];
+      modal.body.querySelectorAll('[data-effect-carrier-row]').forEach((card) => {
+        const uid = card.dataset.rowUid;
+        const table = card.dataset.rowTable;
+        const type = carrierMap.get(table);
+        const old = byUid.get(uid) || { uid, table, row_key: card.dataset.rowKey || '', data: {} };
+        const data = Object.assign({}, old.data || {});
+        const specs = [];
+        if (type) specs.push({ column: type.target_column }, ...(type.fields || []));
+        for (const field of specs) {
+          const el = card.querySelector(`#effect-car-${uid}-${field.column}`);
+          if (el) data[field.column] = el.value;
+        }
+        rows.push({ uid, table, row_key: card.dataset.rowKey || '', data });
+      });
+      stateCarriers = rows;
+    }
+
+    async function renderSemanticAddFields() {
+      const holder = modal.body.querySelector('#effect-semantic-add-fields');
+      const select = modal.body.querySelector('#effect-semantic-add-type');
+      if (!holder || !select) return;
+      const type = semanticMap.get(select.value);
+      if (!type) {
+        holder.innerHTML = '';
+        return;
+      }
+      const fields = [];
+      for (const field of semanticFields(type)) {
+        const id = `effect-sem-add-${field.column}`;
+        const input = await renderEditInput(field.input || { kind: 'text' }, '', id);
+        fields.push(`<div class="field"><label class="field-label">${esc(field.label || field.column)}${field.required ? ' *' : ''}</label>${input}</div>`);
+      }
+      holder.innerHTML = fields.join('');
+    }
+
+    async function renderCarrierAddFields() {
+      const holder = modal.body.querySelector('#effect-carrier-add-fields');
+      const select = modal.body.querySelector('#effect-carrier-add-type');
+      if (!holder || !select) return;
+      const type = carrierMap.get(select.value);
+      if (!type) {
+        holder.innerHTML = '';
+        return;
+      }
+      const specs = [
+        { column: type.target_column, label: type.target_label, input: type.target_input, required: true },
+        ...(type.fields || []),
+      ];
+      const fields = [];
+      for (const field of specs) {
+        const id = `effect-car-add-${field.column}`;
+        const input = await renderEditInput(field.input || { kind: 'text' }, '', id);
+        fields.push(`<div class="field"><label class="field-label">${esc(field.label || field.column)}${field.required ? ' *' : ''}</label>${input}</div>`);
+      }
+      holder.innerHTML = fields.join('');
+    }
+
+    async function addSemanticRow() {
+      try {
+        captureSemanticRows();
+        const select = modal.body.querySelector('#effect-semantic-add-type');
+        const type = select ? semanticMap.get(select.value) : null;
+        if (!type) throw new Error('请选择语义类型');
+        const data = {};
+        for (const field of semanticFields(type)) {
+          const el = modal.body.querySelector(`#effect-sem-add-${field.column}`);
+          const value = el ? el.value : '';
+          if (field.required && String(value).trim() === '') throw new Error(`请填写：${field.label || field.column}`);
+          data[field.column] = value;
+        }
+        stateSemantics.push({ uid: 's' + (++uidSeq), table: type.table, row_key: '', data });
+        await renderSemanticRows();
+        await renderSemanticAddFields();
+      } catch (e) {
+        AP.toast(e.message, 'error');
+      }
+    }
+
+    async function addCarrierRow() {
+      try {
+        captureCarrierRows();
+        const select = modal.body.querySelector('#effect-carrier-add-type');
+        const type = select ? carrierMap.get(select.value) : null;
+        if (!type) throw new Error('请选择数值载体类型');
+        const data = {};
+        const specs = [
+          { column: type.target_column, label: type.target_label, required: true },
+          ...(type.fields || []),
+        ];
+        for (const field of specs) {
+          const el = modal.body.querySelector(`#effect-car-add-${field.column}`);
+          const value = el ? el.value : '';
+          if (field.required && String(value).trim() === '') throw new Error(`请填写：${field.label || field.column}`);
+          data[field.column] = value;
+        }
+        stateCarriers.push({ uid: 'c' + (++uidSeq), table: type.table, row_key: '', data });
+        await renderCarrierRows();
+        await renderCarrierAddFields();
+      } catch (e) {
+        AP.toast(e.message, 'error');
+      }
+    }
+
+    const semanticList = modal.body.querySelector('#effect-semantic-list');
+    if (semanticList) {
+      semanticList.addEventListener('click', (ev) => {
+        const remove = ev.target.closest && ev.target.closest('[data-effect-remove-semantic]');
+        if (!remove) return;
+        captureSemanticRows();
+        stateSemantics = stateSemantics.filter((row) => row.uid !== remove.dataset.effectRemoveSemantic);
+        renderSemanticRows();
+      });
+    }
+    const carrierList = modal.body.querySelector('#effect-carrier-list');
+    if (carrierList) {
+      carrierList.addEventListener('click', (ev) => {
+        const remove = ev.target.closest && ev.target.closest('[data-effect-remove-carrier]');
+        if (!remove) return;
+        captureCarrierRows();
+        stateCarriers = stateCarriers.filter((row) => row.uid !== remove.dataset.effectRemoveCarrier);
+        renderCarrierRows();
+      });
+    }
+    const semanticTypeSelect = modal.body.querySelector('#effect-semantic-add-type');
+    if (semanticTypeSelect) semanticTypeSelect.addEventListener('change', () => { renderSemanticAddFields(); });
+    const semanticAddBtn = modal.body.querySelector('#effect-semantic-add-btn');
+    if (semanticAddBtn) semanticAddBtn.addEventListener('click', () => { addSemanticRow(); });
+    const carrierTypeSelect = modal.body.querySelector('#effect-carrier-add-type');
+    if (carrierTypeSelect) carrierTypeSelect.addEventListener('change', () => { renderCarrierAddFields(); });
+    const carrierAddBtn = modal.body.querySelector('#effect-carrier-add-btn');
+    if (carrierAddBtn) carrierAddBtn.addEventListener('click', () => { addCarrierRow(); });
+    await renderSemanticRows();
+    await renderCarrierRows();
+    await renderSemanticAddFields();
+    await renderCarrierAddFields();
+  }
+
   async function openRowFormModal(typeId, sourceKey, mode) {
+    if (typeId === 'effects') {
+      await openEffectEditorModal(typeId, sourceKey, mode);
+      return;
+    }
     const blocker = businessEditBlocker();
     if (blocker) {
       AP.toast(blocker, 'error', {

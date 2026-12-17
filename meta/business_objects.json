@@ -285,7 +285,7 @@
       "id": "effects",
       "name_zh": "效果",
       "name_en": "Effects",
-      "description": "以 effects 为主表；关系展示建筑、效果包和科技对效果的引用。",
+      "description": "以 effects 为主表；详情展示并编辑实际效果：effect_bonus_value_* 语义定义，以及建筑、效果包、科技的数值行；新增/克隆效果时可一并配置。",
       "primary_table": "effects",
       "primary_key": "effect",
       "display_field": "display_name",
