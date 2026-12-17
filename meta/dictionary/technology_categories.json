@@ -1,0 +1,51 @@
+{
+  "table": "technology_categories",
+  "table_doc": {
+    "name_zh": {
+      "text": "科技分类",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "科技树顶层分类：民政 / 军事。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "科技",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "科技分类 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "technology_node_sets.technology_category 的引用值；中文为工作台 AI 初稿。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "rom_roman_civ_top",
+          "zh": {
+            "text": "民政",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "rom_roman_mil_top",
+          "zh": {
+            "text": "军事",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T17:29:25+08:00"
+}

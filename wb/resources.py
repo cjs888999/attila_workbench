@@ -36,6 +36,14 @@ def file_ext(path: str) -> str:
     return Path(str(path or "")).suffix.lower()
 
 
+def is_ui_layout(path: str) -> bool:
+    """ATTILA 的 UI 布局文件通常没有扩展名（如 ui/campaign ui/character_panel）。"""
+    lower = str(path or "").replace("\\", "/").casefold()
+    if lower.endswith(".ui"):
+        return True
+    return lower.startswith("ui/") and file_ext(lower) == ""
+
+
 def is_resource_file(path: str) -> bool:
     lower = str(path or "").replace("\\", "/").casefold()
     if not lower or lower.startswith("db/"):
@@ -88,9 +96,10 @@ def _decode_text(content: bytes) -> tuple[str, str]:
 def build_preview(path: str, content: bytes) -> dict:
     info = resource_type(path)
     ext = file_ext(path)
+    ui_layout = is_ui_layout(path)
     result = {
         "preview": info["preview"], "resource_type": info["key"],
-        "resource_type_label": info["label"],
+        "resource_type_label": info["label"], "ui_layout": ui_layout,
     }
     if info["preview"] == "image":
         if not Image or not content:
@@ -125,7 +134,7 @@ def build_preview(path: str, content: bytes) -> dict:
     if content:
         sample = content[:256]
         result["hex_preview"] = sample.hex(" ")
-    if ext == ".ui":
+    if ui_layout:
         result["ui_binary"] = True
     if ext in MODEL_EXTS and ext != ".variantmeshdefinition":
         result["model_binary"] = True

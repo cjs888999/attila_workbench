@@ -1,0 +1,216 @@
+{
+  "table": "cdir_events_categories",
+  "table_doc": {
+    "name_zh": {
+      "text": "事件分类",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "Cdir 事件/任务/抉择的分类。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "战役事件",
+  "columns": {
+    "category_key": {
+      "name_zh": {
+        "text": "事件分类 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "missions/dilemmas/incidents.event_category 的引用值；中文为工作台 AI 初稿映射。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "Diplomatic",
+          "zh": {
+            "text": "外交",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Disaster",
+          "zh": {
+            "text": "灾难",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Domestic",
+          "zh": {
+            "text": "内政",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Event",
+          "zh": {
+            "text": "事件",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Faction",
+          "zh": {
+            "text": "派系",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Family",
+          "zh": {
+            "text": "家族",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Historical",
+          "zh": {
+            "text": "历史",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Military",
+          "zh": {
+            "text": "军事",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Political",
+          "zh": {
+            "text": "政治",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Religious",
+          "zh": {
+            "text": "宗教",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Resolution",
+          "zh": {
+            "text": "决议",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Sands",
+          "zh": {
+            "text": "沙盒",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Setback",
+          "zh": {
+            "text": "挫折",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "Ybor",
+          "zh": {
+            "text": "伊博尔",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "placeholder",
+          "zh": {
+            "text": "占位",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "political_action_outcome",
+          "zh": {
+            "text": "政治行动结果",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "political_intrigue",
+          "zh": {
+            "text": "政治阴谋",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T17:25:20+08:00"
+}

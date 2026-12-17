@@ -1,0 +1,216 @@
+{
+  "table": "mission_types",
+  "table_doc": {
+    "name_zh": {
+      "text": "任务类型",
+      "status": "ai_draft"
+    },
+    "description_zh": {
+      "text": "战役任务类型。",
+      "status": "ai_draft"
+    }
+  },
+  "domain": "战役事件",
+  "columns": {
+    "key": {
+      "name_zh": {
+        "text": "任务类型 key",
+        "status": "ai_draft"
+      },
+      "description_zh": {
+        "text": "missions.mission_type 的取值；mission_types 表当前未加载，中文为工作台 AI 初稿映射。",
+        "status": "ai_draft"
+      },
+      "values": [
+        {
+          "value": "ASSASSINATE_CHARACTER",
+          "zh": {
+            "text": "刺杀人物",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "BLOCKADE_PORT",
+          "zh": {
+            "text": "封锁港口",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "CAPTURE_REGIONS",
+          "zh": {
+            "text": "占领地区",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "CONSTRUCT_N_BUILDINGS_INCLUDING",
+          "zh": {
+            "text": "建造建筑（含指定建筑）",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "CONVERT_REGION",
+          "zh": {
+            "text": "改变地区归属",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "DECLARE_WAR",
+          "zh": {
+            "text": "宣战",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "ENGAGE_FORCE",
+          "zh": {
+            "text": "与军队交战",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "LIFT_BLOCKADE",
+          "zh": {
+            "text": "解除封锁",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "MAKE_ALLIANCE",
+          "zh": {
+            "text": "结盟",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "MAKE_TRADE_AGREEMENT",
+          "zh": {
+            "text": "签订贸易协定",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "POLITICAL_ASSASSINATE_CHARACTER",
+          "zh": {
+            "text": "政治刺杀人物",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "RAID_REGION",
+          "zh": {
+            "text": "劫掠地区",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "RAISE_FORCE",
+          "zh": {
+            "text": "集结军队",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "RECRUIT_AGENT",
+          "zh": {
+            "text": "招募事务官",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "RECRUIT_UNIT",
+          "zh": {
+            "text": "招募兵种",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "RESEARCH_TECHNOLOGY",
+          "zh": {
+            "text": "研究科技",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        },
+        {
+          "value": "SANDS_DUMMY_MISSION",
+          "zh": {
+            "text": "沙盒测试任务",
+            "status": "ai_draft"
+          },
+          "en": {
+            "text": "",
+            "status": "todo"
+          }
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-17T17:25:20+08:00"
+}

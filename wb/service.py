@@ -24,6 +24,7 @@ from .pack_merge import inspect_pack, merge_packs
 from .rpfm import RpfmError, RpfmExternalStop, get_manager
 from .resources import ResourceCatalog, build_preview, resource_type
 from .snapshot import SnapshotRegistry, meta_dict
+from . import ui_tools
 from .util import key_text
 
 
@@ -756,6 +757,30 @@ class Workbench:
         project_id, sid, conns, svc, meta = self._business_context()
         try:
             data = {"snapshot": sid, "items": svc.object_types()}
+            if meta is not None:
+                data["project"] = {
+                    "id": project_id, "name": meta.get("name", ""),
+                    "revision": int(meta.get("revision", "0") or 0),
+                    "baseline_snapshot_id": meta.get("baseline_snapshot_id", ""),
+                }
+            return data
+        finally:
+            for conn in conns:
+                conn.close()
+
+    def campaigns(self) -> dict:
+        _project_id, sid, conns, svc, _meta = self._business_context()
+        try:
+            return {"snapshot": sid, "items": svc.campaigns()}
+        finally:
+            for conn in conns:
+                conn.close()
+
+    def technology_tree(self, campaign: str = "", faction: str = "") -> dict:
+        project_id, sid, conns, svc, meta = self._business_context()
+        try:
+            data = svc.technology_tree(campaign=campaign, faction=faction)
+            data["snapshot"] = sid
             if meta is not None:
                 data["project"] = {
                     "id": project_id, "name": meta.get("name", ""),
@@ -1610,6 +1635,39 @@ class Workbench:
             if record:
                 return self.resources.read_base_file(sid, path), Path(path).name
         raise KeyError("资源不存在：%s" % path)
+
+    # ---------- UI 布局（twuiplug） ----------
+
+    def ui_status(self) -> dict:
+        return ui_tools.status(cfgmod.load_config())
+
+    def ui_to_xml(self, path: str) -> dict:
+        path = str(path or "").replace("\\", "/").lstrip("/")
+        if not ui_tools.is_ui_layout(path):
+            raise ValueError("只能编辑 UI 布局文件（ui/ 下无扩展名文件或 .ui）：%s" % path)
+        content, _name = self.resource_raw(path)
+        xml = ui_tools.ui_to_xml(content, cfgmod.load_config())
+        return {"path": path, "size": len(content), "xml": xml}
+
+    def ui_save(self, path: str, xml: str) -> dict:
+        path = str(path or "").replace("\\", "/").lstrip("/")
+        if not ui_tools.is_ui_layout(path):
+            raise ValueError("只能保存 UI 布局文件（ui/ 下无扩展名文件或 .ui）：%s" % path)
+        session = self._edit_session()
+        data = ui_tools.xml_to_ui(str(xml or ""), cfgmod.load_config())
+        result = self.projects.add_file_changes(
+            session["open_project_id"], int(session["current_layer_id"]),
+            [{"path": path, "operation": "replace", "content": data}],
+            operation={
+                "kind": "ui_edit", "name": "保存 UI：%s" % path,
+                "source_detail": "twuiplug UI 编辑",
+            },
+        )
+        return {
+            "path": path, "size": len(data), "project_id": session["open_project_id"],
+            "layer_id": int(session["current_layer_id"]),
+            "operation_id": result.get("operation_id"), "revision": result.get("revision"),
+        }
 
     # ---------- 图层 / 快照 ----------
 

@@ -340,6 +340,123 @@
       ]
     },
     {
+      "id": "missions",
+      "name_zh": "战役任务",
+      "name_en": "Missions",
+      "description": "以 missions 为主表；包含任务发布者、Cdir 事件载荷/条件、后续抉择/后续任务和触发事件。missions.txt/Lua 任务脚本在「资源」页搜索 campaigns/<战役>/missions.txt 编辑。",
+      "primary_table": "missions",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id":"display_name","name_zh":"标题","name_en":"Title","binding":{"kind":"loc","candidates":[{"template":"missions_localised_title_{key}"}]}},
+        {"id":"description","name_zh":"说明","name_en":"Description","binding":{"kind":"loc","candidates":[{"template":"missions_localised_description_{key}"}]}},
+        {"id":"key","name_zh":"任务 key","name_en":"Key","binding":{"kind":"column","column":"key"}},
+        {"id":"mission_type","name_zh":"任务类型","name_en":"Mission type","binding":{"kind":"labeled","base":{"kind":"column","column":"mission_type"},"display":{"kind":"dictionary","table":"mission_types","column":"key"}}},
+        {"id":"event_category","name_zh":"事件分类","name_en":"Event category","binding":{"kind":"labeled","base":{"kind":"column","column":"event_category"},"display":{"kind":"dictionary","table":"cdir_events_categories","column":"category_key"}}},
+        {"id":"ui_icon","name_zh":"UI 图标","name_en":"UI icon","binding":{"kind":"column","column":"ui_icon"}},
+        {"id":"ui_image","name_zh":"UI 图片","name_en":"UI image","binding":{"kind":"column","column":"ui_image"}},
+        {"id":"prioritised","name_zh":"优先显示","name_en":"Prioritised","binding":{"kind":"column","column":"prioritised"}},
+        {"id":"generate","name_zh":"自动生成","name_en":"Generate","binding":{"kind":"column","column":"generate"}}
+      ],
+      "sections": [
+        {"id":"payloads","name_zh":"Cdir 事件载荷","name_en":"Cdir event payloads","relation":"cdir_events_mission_payloads.mission_key->missions.key","table":"cdir_events_mission_payloads","match":{"column":"mission_key","source":{"kind":"column","column":"key"}},"columns":["payload_key","status_key","value"],"display":{"kind":"column","column":"payload_key"}},
+        {"id":"options","name_zh":"Cdir 条件/选项","name_en":"Cdir conditions/options","relation":"cdir_events_mission_option_junctions.mission_key->missions.key","table":"cdir_events_mission_option_junctions","match":{"column":"mission_key","source":{"kind":"column","column":"key"}},"columns":["option_key","value"],"display":{"kind":"column","column":"option_key"}},
+        {"id":"issuers","name_zh":"任务发布者","name_en":"Mission issuers","relation":"cdir_events_mission_issuer_junctions.mission_key->missions.key","table":"cdir_events_mission_issuer_junctions","match":{"column":"mission_key","source":{"kind":"column","column":"key"}},"columns":["issuer_key"],"display":{"kind":"column","column":"issuer_key"}},
+        {"id":"followup_dilemmas","name_zh":"后续抉择","name_en":"Follow-up dilemmas","relation":"cdir_events_mission_followup_dilemmas.mission_key->missions.key","table":"cdir_events_mission_followup_dilemmas","match":{"column":"mission_key","source":{"kind":"column","column":"key"}},"columns":["status_key","followup_dilemma_key"],"display":{"kind":"loc","candidates":[{"template":"dilemmas_localised_title_{followup_dilemma_key}"}]},"target_object":"dilemmas","target_key_column":"followup_dilemma_key"},
+        {"id":"followup_missions","name_zh":"后续任务","name_en":"Follow-up missions","relation":"cdir_events_mission_followup_missions.mission_key->missions.key","table":"cdir_events_mission_followup_missions","match":{"column":"mission_key","source":{"kind":"column","column":"key"}},"columns":["status_key","followup_mission_key"],"display":{"kind":"loc","candidates":[{"template":"missions_localised_title_{followup_mission_key}"}]},"target_object":"missions","target_key_column":"followup_mission_key"},
+        {"id":"incidents","name_zh":"任务触发事件","name_en":"Triggered incidents","relation":"cdir_events_mission_incidents.mission_key->missions.key","table":"cdir_events_mission_incidents","match":{"column":"mission_key","source":{"kind":"column","column":"key"}},"columns":["status_key","incident_key"],"display":{"kind":"loc","candidates":[{"template":"incidents_localised_title_{incident_key}"}]},"target_object":"incidents","target_key_column":"incident_key"}
+      ]
+    },
+    {
+      "id": "dilemmas",
+      "name_zh": "抉择",
+      "name_en": "Dilemmas",
+      "description": "以 dilemmas 为主表；包含选项、Cdir 事件载荷/条件、后续抉择/后续任务和触发事件。",
+      "primary_table": "dilemmas",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id":"display_name","name_zh":"标题","name_en":"Title","binding":{"kind":"loc","candidates":[{"template":"dilemmas_localised_title_{key}"}]}},
+        {"id":"description","name_zh":"说明","name_en":"Description","binding":{"kind":"loc","candidates":[{"template":"dilemmas_localised_description_{key}"}]}},
+        {"id":"key","name_zh":"抉择 key","name_en":"Key","binding":{"kind":"column","column":"key"}},
+        {"id":"event_category","name_zh":"事件分类","name_en":"Event category","binding":{"kind":"labeled","base":{"kind":"column","column":"event_category"},"display":{"kind":"dictionary","table":"cdir_events_categories","column":"category_key"}}},
+        {"id":"ui_icon","name_zh":"UI 图标","name_en":"UI icon","binding":{"kind":"column","column":"ui_icon"}},
+        {"id":"ui_image","name_zh":"UI 图片","name_en":"UI image","binding":{"kind":"column","column":"ui_image"}},
+        {"id":"prioritized","name_zh":"优先显示","name_en":"Prioritized","binding":{"kind":"column","column":"prioritized"}},
+        {"id":"generate","name_zh":"自动生成","name_en":"Generate","binding":{"kind":"column","column":"generate"}}
+      ],
+      "sections": [
+        {"id":"choices","name_zh":"抉择选项","name_en":"Choices","relation":"cdir_events_dilemma_choice_details.dilemma_key->dilemmas.key","table":"cdir_events_dilemma_choice_details","match":{"column":"dilemma_key","source":{"kind":"column","column":"key"}},"columns":["choice_key"],"display":{"kind":"loc","candidates":[{"template":"cdir_events_dilemma_choice_details_localised_choice_label_{dilemma_key}{choice_key}"},{"template":"cdir_events_dilemma_choice_details_localised_choice_title_{dilemma_key}{choice_key}"}]}},
+        {"id":"payloads","name_zh":"Cdir 事件载荷","name_en":"Cdir event payloads","relation":"cdir_events_dilemma_payloads.dilemma_key->dilemmas.key","table":"cdir_events_dilemma_payloads","match":{"column":"dilemma_key","source":{"kind":"column","column":"key"}},"columns":["choice_key","payload_key","value"],"display":{"kind":"column","column":"payload_key"}},
+        {"id":"options","name_zh":"Cdir 条件/选项","name_en":"Cdir conditions/options","relation":"cdir_events_dilemma_option_junctions.dilemma_key->dilemmas.key","table":"cdir_events_dilemma_option_junctions","match":{"column":"dilemma_key","source":{"kind":"column","column":"key"}},"columns":["option_key","value"],"display":{"kind":"column","column":"option_key"}},
+        {"id":"followup_dilemmas","name_zh":"后续抉择","name_en":"Follow-up dilemmas","relation":"cdir_events_dilemma_followup_dilemmas.dilemma_key->dilemmas.key","table":"cdir_events_dilemma_followup_dilemmas","match":{"column":"dilemma_key","source":{"kind":"column","column":"key"}},"columns":["choice_key","followup_dilemma_key"],"display":{"kind":"loc","candidates":[{"template":"dilemmas_localised_title_{followup_dilemma_key}"}]},"target_object":"dilemmas","target_key_column":"followup_dilemma_key"},
+        {"id":"followup_missions","name_zh":"后续任务","name_en":"Follow-up missions","relation":"cdir_events_dilemma_followup_missions.dilemma_key->dilemmas.key","table":"cdir_events_dilemma_followup_missions","match":{"column":"dilemma_key","source":{"kind":"column","column":"key"}},"columns":["choice_key","followup_mission_key"],"display":{"kind":"loc","candidates":[{"template":"missions_localised_title_{followup_mission_key}"}]},"target_object":"missions","target_key_column":"followup_mission_key"},
+        {"id":"incidents","name_zh":"抉择触发事件","name_en":"Triggered incidents","relation":"cdir_events_dilemma_incidents.dilemma_key->dilemmas.key","table":"cdir_events_dilemma_incidents","match":{"column":"dilemma_key","source":{"kind":"column","column":"key"}},"columns":["choice_key","incident_key"],"display":{"kind":"loc","candidates":[{"template":"incidents_localised_title_{incident_key}"}]},"target_object":"incidents","target_key_column":"incident_key"}
+      ]
+    },
+    {
+      "id": "incidents",
+      "name_zh": "事件",
+      "name_en": "Incidents",
+      "description": "以 incidents 为主表；包含 Cdir 事件载荷/条件、后续抉择/后续事件/后续任务。",
+      "primary_table": "incidents",
+      "primary_key": "key",
+      "display_field": "display_name",
+      "fields": [
+        {"id":"display_name","name_zh":"标题","name_en":"Title","binding":{"kind":"loc","candidates":[{"template":"incidents_localised_title_{key}"}]}},
+        {"id":"description","name_zh":"说明","name_en":"Description","binding":{"kind":"loc","candidates":[{"template":"incidents_localised_description_{key}"}]}},
+        {"id":"key","name_zh":"事件 key","name_en":"Key","binding":{"kind":"column","column":"key"}},
+        {"id":"event_category","name_zh":"事件分类","name_en":"Event category","binding":{"kind":"labeled","base":{"kind":"column","column":"event_category"},"display":{"kind":"dictionary","table":"cdir_events_categories","column":"category_key"}}},
+        {"id":"ui_icon","name_zh":"UI 图标","name_en":"UI icon","binding":{"kind":"column","column":"ui_icon"}},
+        {"id":"ui_image","name_zh":"UI 图片","name_en":"UI image","binding":{"kind":"column","column":"ui_image"}},
+        {"id":"prioritised","name_zh":"优先显示","name_en":"Prioritised","binding":{"kind":"column","column":"prioritised"}},
+        {"id":"generate","name_zh":"自动生成","name_en":"Generate","binding":{"kind":"column","column":"generate"}}
+      ],
+      "sections": [
+        {"id":"payloads","name_zh":"Cdir 事件载荷","name_en":"Cdir event payloads","relation":"cdir_events_incident_payloads.incident_key->incidents.key","table":"cdir_events_incident_payloads","match":{"column":"incident_key","source":{"kind":"column","column":"key"}},"columns":["payload_key","value"],"display":{"kind":"column","column":"payload_key"}},
+        {"id":"options","name_zh":"Cdir 条件/选项","name_en":"Cdir conditions/options","relation":"cdir_events_incident_option_junctions.incident_key->incidents.key","table":"cdir_events_incident_option_junctions","match":{"column":"incident_key","source":{"kind":"column","column":"key"}},"columns":["option_key","value"],"display":{"kind":"column","column":"option_key"}},
+        {"id":"followup_dilemmas","name_zh":"后续抉择","name_en":"Follow-up dilemmas","relation":"cdir_events_incident_followup_dilemmas.incident_key->incidents.key","table":"cdir_events_incident_followup_dilemmas","match":{"column":"incident_key","source":{"kind":"column","column":"key"}},"columns":["followup_dliemma_key"],"display":{"kind":"loc","candidates":[{"template":"dilemmas_localised_title_{followup_dliemma_key}"}]},"target_object":"dilemmas","target_key_column":"followup_dliemma_key"},
+        {"id":"followup_incidents","name_zh":"后续事件","name_en":"Follow-up incidents","relation":"cdir_events_incident_followup_incidents.incident_key->incidents.key","table":"cdir_events_incident_followup_incidents","match":{"column":"incident_key","source":{"kind":"column","column":"key"}},"columns":["followup_incident_key"],"display":{"kind":"loc","candidates":[{"template":"incidents_localised_title_{followup_incident_key}"}]},"target_object":"incidents","target_key_column":"followup_incident_key"},
+        {"id":"followup_missions","name_zh":"后续任务","name_en":"Follow-up missions","relation":"cdir_events_incident_followup_missions.incident_key->incidents.key","table":"cdir_events_incident_followup_missions","match":{"column":"incident_key","source":{"kind":"column","column":"key"}},"columns":["followup_mission_key"],"display":{"kind":"loc","candidates":[{"template":"missions_localised_title_{followup_mission_key}"}]},"target_object":"missions","target_key_column":"followup_mission_key"}
+      ]
+    },
+    {
+      "id": "cdir_events_payloads",
+      "name_zh": "Cdir 事件",
+      "name_en": "Cdir event payloads",
+      "description": "以 cdir_events_payloads 为主表；列出事件/任务/抉择引用的 Cdir 载荷与效果包，并可反查使用它的任务、抉择、事件。",
+      "primary_table": "cdir_events_payloads",
+      "primary_key": "payload_key",
+      "display_field": "payload_key",
+      "fields": [
+        {"id":"payload_key","name_zh":"事件载荷 key","name_en":"Payload key","binding":{"kind":"column","column":"payload_key"}},
+        {"id":"effect_bundle_key","name_zh":"效果包","name_en":"Effect bundle","binding":{"kind":"labeled","base":{"kind":"column","column":"effect_bundle_key"},"display":{"kind":"dictionary","table":"effect_bundles","column":"key"}},"link_object":"effect_bundles"}
+      ],
+      "sections": [
+        {"id":"missions","name_zh":"引用此载荷的任务","name_en":"Missions using this payload","relation":"cdir_events_mission_payloads.payload_key->cdir_events_payloads.payload_key","table":"cdir_events_mission_payloads","match":{"column":"payload_key","source":{"kind":"column","column":"payload_key"}},"columns":["mission_key","status_key","value"],"display":{"kind":"loc","candidates":[{"template":"missions_localised_title_{mission_key}"}]},"limit":1000,"target_object":"missions","target_key_column":"mission_key"},
+        {"id":"dilemmas","name_zh":"引用此载荷的抉择","name_en":"Dilemmas using this payload","relation":"cdir_events_dilemma_payloads.payload_key->cdir_events_payloads.payload_key","table":"cdir_events_dilemma_payloads","match":{"column":"payload_key","source":{"kind":"column","column":"payload_key"}},"columns":["dilemma_key","choice_key","value"],"display":{"kind":"loc","candidates":[{"template":"dilemmas_localised_title_{dilemma_key}"}]},"limit":1000,"target_object":"dilemmas","target_key_column":"dilemma_key"},
+        {"id":"incidents","name_zh":"引用此载荷的事件","name_en":"Incidents using this payload","relation":"cdir_events_incident_payloads.payload_key->cdir_events_payloads.payload_key","table":"cdir_events_incident_payloads","match":{"column":"payload_key","source":{"kind":"column","column":"payload_key"}},"columns":["incident_key","value"],"display":{"kind":"loc","candidates":[{"template":"incidents_localised_title_{incident_key}"}]},"limit":1000,"target_object":"incidents","target_key_column":"incident_key"}
+      ]
+    },
+    {
+      "id": "cdir_events_options",
+      "name_zh": "Cdir 事件条件",
+      "name_en": "Cdir event options",
+      "description": "以 cdir_events_options 为主表；条件/选项 key 及说明，并反查引用它的任务、抉择、事件。",
+      "primary_table": "cdir_events_options",
+      "primary_key": "option_key",
+      "display_field": "option_key",
+      "fields": [
+        {"id":"option_key","name_zh":"条件/选项 key","name_en":"Option key","binding":{"kind":"column","column":"option_key"}},
+        {"id":"notes","name_zh":"说明","name_en":"Notes","binding":{"kind":"column","column":"notes"}}
+      ],
+      "sections": [
+        {"id":"missions","name_zh":"引用此条件的任务","name_en":"Missions using this option","relation":"cdir_events_mission_option_junctions.option_key->cdir_events_options.option_key","table":"cdir_events_mission_option_junctions","match":{"column":"option_key","source":{"kind":"column","column":"option_key"}},"columns":["mission_key","value"],"display":{"kind":"loc","candidates":[{"template":"missions_localised_title_{mission_key}"}]},"limit":1000,"target_object":"missions","target_key_column":"mission_key"},
+        {"id":"dilemmas","name_zh":"引用此条件的抉择","name_en":"Dilemmas using this option","relation":"cdir_events_dilemma_option_junctions.option_key->cdir_events_options.option_key","table":"cdir_events_dilemma_option_junctions","match":{"column":"option_key","source":{"kind":"column","column":"option_key"}},"columns":["dilemma_key","value"],"display":{"kind":"loc","candidates":[{"template":"dilemmas_localised_title_{dilemma_key}"}]},"limit":1000,"target_object":"dilemmas","target_key_column":"dilemma_key"},
+        {"id":"incidents","name_zh":"引用此条件的事件","name_en":"Incidents using this option","relation":"cdir_events_incident_option_junctions.option_key->cdir_events_options.option_key","table":"cdir_events_incident_option_junctions","match":{"column":"option_key","source":{"kind":"column","column":"option_key"}},"columns":["incident_key","value"],"display":{"kind":"loc","candidates":[{"template":"incidents_localised_title_{incident_key}"}]},"limit":1000,"target_object":"incidents","target_key_column":"incident_key"}
+      ]
+    },
+    {
       "id": "technologies",
       "name_zh": "科技",
       "name_en": "Technologies",
@@ -365,7 +482,30 @@
       ],
       "sections": [
         {"id": "nodes", "name_zh": "科技节点", "name_en": "Technology nodes", "relation": "technology_nodes.technology_key->technologies.key", "table": "technology_nodes", "match": {"column": "technology_key", "source": {"kind": "column", "column": "key"}}, "columns": ["key", "tier", "technology_node_set", "research_points_required", "cost_per_round"], "display": {"kind": "column", "column": "key"}},
-        {"id": "effects", "name_zh": "科技效果", "name_en": "Technology effects", "relation": "technology_effects_junction.technology->technologies.key", "table": "technology_effects_junction", "match": {"column": "technology", "source": {"kind": "column", "column": "key"}}, "columns": ["effect", "value", "effect_scope"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}}
+        {"id": "effects", "name_zh": "科技效果", "name_en": "Technology effects", "relation": "technology_effects_junction.technology->technologies.key", "table": "technology_effects_junction", "match": {"column": "technology", "source": {"kind": "column", "column": "key"}}, "columns": ["effect", "value", "effect_scope"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect}"}]}, "edit": {"add": {"target_object": "effects", "key_column": "effect", "fields": [{"column": "effect_scope", "label": "效果范围", "input": {"kind": "reference", "table": "campaign_effect_scopes", "column": "key", "limit": 500}}, {"column": "value", "label": "数值", "input": {"kind": "number"}}]}, "update": [{"column": "effect_scope", "label": "效果范围", "input": {"kind": "reference", "table": "campaign_effect_scopes", "column": "key", "limit": 500}}, {"column": "value", "label": "数值", "input": {"kind": "number"}}], "delete": true}},
+        {"id": "unit_upgrades", "name_zh": "解锁/升级兵种", "name_en": "Unit upgrades", "relation": "technology_unit_upgrades.technology->technologies.key", "table": "technology_unit_upgrades", "match": {"column": "technology", "source": {"kind": "column", "column": "key"}}, "columns": ["unit", "target_unit", "cost"], "display": {"kind": "loc", "candidates": [{"template": "land_units_onscreen_name_{unit}"}]}, "edit": {"add": {"target_object": "units", "key_column": "unit", "fields": [{"column": "target_unit", "label": "升级目标兵种 key（可选）", "input": {"kind": "reference", "table": "main_units", "column": "unit", "limit": 2000, "optional": true}}, {"column": "cost", "label": "费用", "input": {"kind": "number", "integer": true}}]}, "update": [{"column": "target_unit", "label": "升级目标兵种 key", "input": {"kind": "reference", "table": "main_units", "column": "unit", "limit": 2000, "optional": true}}, {"column": "cost", "label": "费用", "input": {"kind": "number", "integer": true}}], "delete": true}},
+        {"id": "building_requirements", "name_zh": "解锁/需要建筑等级", "name_en": "Required building levels", "relation": "building_level_required_technology_junctions.technology_key->technologies.key", "table": "building_level_required_technology_junctions", "match": {"column": "technology_key", "source": {"kind": "column", "column": "key"}}, "columns": ["building_level_key"], "display": {"kind": "loc_related", "table": "building_culture_variants", "match": {"column": "building", "source_column": "building_level_key"}, "templates": ["building_culture_variants_name_{building}{culture}{subculture}{faction}", "building_culture_variants_name_{building}{culture}{subculture}"], "prefer": [{"culture": "att_cult_roman", "subculture": "att_sub_cult_roman_east"}, {"culture": "att_cult_roman"}, {"culture": "att_cult_eastern"}, {"culture": "att_cult_barbarian"}, {"culture": "att_cult_nomadic"}], "fallback": {"kind": "column", "column": "building_level_key"}}, "edit": {"add": {"target_object": "buildings", "key_column": "building_level_key", "fields": []}, "delete": true}}
+      ]
+    },
+    {
+      "id": "technology_node_sets",
+      "name_zh": "科技节点集",
+      "name_en": "Technology node sets",
+      "description": "以 technology_node_sets 为主表；节点集决定某战役/派系/文化使用哪套民政/军事科技树，以及各 tier 分类效果包。",
+      "primary_table": "technology_node_sets",
+      "primary_key": "key",
+      "display_field": "key",
+      "fields": [
+        {"id":"key","name_zh":"节点集 key","name_en":"Key","binding":{"kind":"column","column":"key"}},
+        {"id":"campaign_key","name_zh":"限定战役","name_en":"Campaign key","binding":{"kind":"column","column":"campaign_key"}},
+        {"id":"faction_key","name_zh":"限定派系","name_en":"Faction key","binding":{"kind":"column","column":"faction_key"}},
+        {"id":"culture","name_zh":"文化","name_en":"Culture","binding":{"kind":"column","column":"culture"}},
+        {"id":"subculture","name_zh":"子文化","name_en":"Subculture","binding":{"kind":"column","column":"subculture"}},
+        {"id":"technology_category","name_zh":"科技分类","name_en":"Technology category","binding":{"kind":"labeled","base":{"kind":"column","column":"technology_category"},"display":{"kind":"dictionary","table":"technology_categories","column":"key"}}}
+      ],
+      "sections": [
+        {"id":"nodes","name_zh":"节点集中的科技节点","name_en":"Technology nodes","relation":"technology_nodes.technology_node_set->technology_node_sets.key","table":"technology_nodes","match":{"column":"technology_node_set","source":{"kind":"column","column":"key"}},"columns":["technology_key","tier","indent","research_points_required","cost_per_round"],"display":{"kind":"loc","candidates":[{"template":"technologies_onscreen_name_{technology_key}"}]},"target_object":"technologies","target_key_column":"technology_key"},
+        {"id":"category_modules","name_zh":"分类 tier 效果包","name_en":"Category tier modules","relation":"technology_category_modules.technology_node_set->technology_node_sets.key","table":"technology_category_modules","match":{"column":"technology_node_set","source":{"kind":"column","column":"key"}},"columns":["min_tier","max_tier","effect_bundle"],"display":{"kind":"loc","candidates":[{"template":"effect_bundles_localised_title_{effect_bundle}"}]},"edit":{"add":{"target_object":"effect_bundles","key_column":"effect_bundle","fields":[{"column":"max_tier","label":"最大 tier","input":{"kind":"number","integer":true}},{"column":"min_tier","label":"最小 tier","input":{"kind":"number","integer":true}}]},"update":[{"column":"effect_bundle","label":"效果包","input":{"kind":"reference","table":"effect_bundles","column":"key","limit":1200}},{"column":"min_tier","label":"最小 tier","input":{"kind":"number","integer":true}}],"delete":true}}
       ]
     },
     {

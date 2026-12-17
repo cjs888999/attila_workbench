@@ -451,6 +451,7 @@
         ${campaignSelectHtml(detail)}
         <span class="faint small">${session.open_project_id ? '显示当前打开工程的叠加结果和来源；未改动字段仍显示原 pack。' : '当前未打开工程，显示快照数据；开启工程后可在此直接编辑。'}</span>
         <span class="spacer"></span>
+        ${type.id === 'factions' ? '<button class="btn btn-sm" id="biz-tech-tree">打开科技树</button>' : ''}
         <button class="btn btn-sm" id="biz-export-detail">导出 Excel</button>
         <button class="btn btn-sm" data-nav="projects">工程页</button>
       </div>
@@ -489,6 +490,18 @@
     const exportDetail = root.querySelector('#biz-export-detail');
     if (exportDetail) exportDetail.addEventListener('click', () => openBusinessExportModal(detail));
     bindCampaignSelect(root, b);
+    const techTreeBtn = root.querySelector('#biz-tech-tree');
+    if (techTreeBtn) {
+      techTreeBtn.addEventListener('click', () => {
+        if (!S.techTree) S.techTree = {};
+        S.techTree.campaign = b.campaign || detail.campaign || null;
+        S.techTree.faction = detail.key;
+        S.techTree.data = null;
+        S.techTree.category = null;
+        S.techTree.nodeDetails = {};
+        AP.go('techtree');
+      });
+    }
     AP.$$('[data-biz-edit-field]', root).forEach((btn) => {
       btn.addEventListener('click', () => {
         const field = (detail.fields || []).find((f) => f.id === btn.dataset.bizEditField);
@@ -1346,4 +1359,17 @@
       }
     }
   });
+
+  AP.openBusinessObject = async (typeId, key, campaign = null) => {
+    await AP.go('business');
+    const b = businessState();
+    b.typeId = typeId;
+    b.key = key || null;
+    b.campaign = campaign || null;
+    b.detail = null;
+    b.items = [];
+    b.total = 0;
+    b.offset = 0;
+    await AP.renderView();
+  };
 })();

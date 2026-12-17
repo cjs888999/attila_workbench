@@ -144,6 +144,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.column_values(q1("name"), q1("column"), int(q1("limit", "200") or 200)))
             elif path == "/api/object-types":
                 self.send_json(wb.object_types())
+            elif path == "/api/campaigns":
+                self.send_json(wb.campaigns())
+            elif path == "/api/technology/tree":
+                self.send_json(wb.technology_tree(q1("campaign"), q1("faction")))
             elif path == "/api/objects":
                 self.send_json(wb.object_list(
                     q1("type"), q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0),
@@ -195,6 +199,10 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/resource/raw":
                 data, filename = wb.resource_raw(q1("path"))
                 self.send_download(data, filename, mimetypes.guess_type(filename)[0] or "application/octet-stream")
+            elif path == "/api/ui/status":
+                self.send_json(wb.ui_status())
+            elif path == "/api/ui/xml":
+                self.send_json(wb.ui_to_xml(q1("path")))
             elif path == "/api/layers":
                 self.send_json(wb.layers())
             elif path == "/api/snapshots/import-options":
@@ -293,6 +301,8 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("project_id", "")), body.get("layer_id"),
                     body.get("files") if isinstance(body.get("files"), list) else [],
                     body.get("operation") if isinstance(body.get("operation"), dict) else None))
+            elif path == "/api/ui/save":
+                self.send_json(wb.ui_save(str(body.get("path", "")), str(body.get("xml", ""))))
             elif path == "/api/project/export":
                 self.send_json(wb.project_export(
                     str(body.get("project_id", "")), bool(body.get("ignore_errors", False))))

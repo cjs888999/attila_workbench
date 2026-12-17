@@ -356,7 +356,7 @@
       <div class="two-col">
         <div class="card panel">
           <div class="section-head">
-            <div><h3 class="section-title">路径设置</h3><div class="section-sub">游戏目录和 RPFM 路径保存在本机工作区 config.local.json；导出文件固定写入工作区 data/exports。</div></div>
+            <div><h3 class="section-title">路径设置</h3><div class="section-sub">游戏目录、RPFM 和 UI 工具路径保存在本机工作区 config.local.json；导出文件固定写入工作区 data/exports。</div></div>
           </div>
           <div class="form-grid">
             <div class="field" style="grid-column:1/-1">
@@ -374,6 +374,22 @@
                 <button class="btn" data-settings-action="pick-file" data-target="cfg-rpfm-exe">选择…</button>
               </div>
               <div class="field-hint">当前配置：${esc(cfg.config_path || '')}</div>
+            </div>
+            <div class="field" style="grid-column:1/-1">
+              <label class="field-label">Java 可执行文件（UI 布局编辑可选）</label>
+              <div class="form-row">
+                <input id="cfg-java-exe" class="input mono" value="${esc(cfg.java_exe || '')}" placeholder="例如 D:/tools/jdk-21/bin/java.exe" autocomplete="off">
+                <button class="btn" data-settings-action="pick-file" data-target="cfg-java-exe">选择…</button>
+              </div>
+              <div class="field-hint">twuiplug 的 .ui ↔ XML 转换需要 JDK/Java。未配置时，UI 布局编辑会提示需要工具；贴图、模型和其它资源仍可正常修改。</div>
+            </div>
+            <div class="field" style="grid-column:1/-1">
+              <label class="field-label">twuiplug 目录</label>
+              <div class="form-row">
+                <input id="cfg-twuiplug-dir" class="input mono" value="${esc(cfg.twuiplug_dir || '')}" autocomplete="off">
+                <button class="btn" data-settings-action="pick-dir" data-target="cfg-twuiplug-dir">选择…</button>
+              </div>
+              <div class="field-hint">默认使用工作区 tools/twuiplug；需要 lib/jruby-complete-*.jar、work/etwng/ui 和 work/xml2ui_driver.rb。</div>
             </div>
             <div class="field" style="grid-column:1/-1">
               <label class="field-label">导出文件夹</label>
@@ -417,6 +433,8 @@
             S.config = await AP.put('/api/config', {
               game_root: root.querySelector('#cfg-game-root').value.trim(),
               rpfm_server_exe: root.querySelector('#cfg-rpfm-exe').value.trim(),
+              java_exe: root.querySelector('#cfg-java-exe').value.trim(),
+              twuiplug_dir: root.querySelector('#cfg-twuiplug-dir').value.trim(),
               auto_start_rpfm: root.querySelector('#cfg-auto-start').checked,
             });
             AP.toast('设置已保存', 'success');

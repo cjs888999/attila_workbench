@@ -35,10 +35,14 @@ _DEFAULT_RPFM = os.environ.get(
     "RPFM_SERVER_EXE",
     r"D:\tools\rpfm-v5.3.4-x86_64-pc-windows-msvc\rpfm_server.exe",
 )
+_DEFAULT_JAVA = os.environ.get("JAVA_EXE", "")
+_DEFAULT_TWUIPLUG = os.environ.get("TWUIPLUG_DIR", str(ROOT_DIR / "tools" / "twuiplug"))
 
 DEFAULT_CONFIG = {
     "game_root": _DEFAULT_GAME_ROOT,
     "rpfm_server_exe": _DEFAULT_RPFM,
+    "java_exe": _DEFAULT_JAVA,
+    "twuiplug_dir": _DEFAULT_TWUIPLUG,
     "rpfm_port": 45127,
     "auto_start_rpfm": True,
     "mod_load_list": [],
@@ -62,6 +66,8 @@ def load_config() -> dict:
         cfg["mod_load_list"] = []
     cfg["mod_load_list"] = [str(item) for item in cfg["mod_load_list"] if str(item)]
     cfg["open_project_id"] = str(cfg.get("open_project_id") or "")
+    cfg["java_exe"] = str(cfg.get("java_exe") or "")
+    cfg["twuiplug_dir"] = str(cfg.get("twuiplug_dir") or "")
     layers = cfg.get("project_edit_layers")
     if not isinstance(layers, dict):
         layers = {}
@@ -162,6 +168,8 @@ def public_config(cfg: dict | None = None) -> dict:
     return {
         "game_root": cfg["game_root"],
         "rpfm_server_exe": cfg["rpfm_server_exe"],
+        "java_exe": cfg.get("java_exe", ""),
+        "twuiplug_dir": cfg.get("twuiplug_dir", ""),
         "rpfm_port": cfg["rpfm_port"],
         "auto_start_rpfm": cfg["auto_start_rpfm"],
         "config_path": str(CONFIG_PATH),

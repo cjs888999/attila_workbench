@@ -481,3 +481,66 @@ textarea.input { min-height: 64px; resize: vertical; line-height: 1.5; }
   .doc-edit { flex-direction: column; }
   .doc-edit select.input { width: 100%; flex-basis: auto; }
 }
+
+.tech-tree-wrap {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #0d131b;
+}
+.tech-tree-scroll {
+  overflow-x: auto;
+}
+.tech-tree-canvas {
+  position: relative;
+  margin: 0 auto;
+}
+.tech-tree-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tech-tree-edges path {
+  fill: none;
+  stroke: #3d566f;
+  stroke-width: 1.6;
+}
+.tech-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  overflow: hidden;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+.tech-node:hover {
+  z-index: 2;
+  border-color: var(--accent);
+  background: var(--panel-3);
+}
+.tech-node-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.tech-node-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+.tech-detail-section {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}

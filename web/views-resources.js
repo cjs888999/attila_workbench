@@ -194,6 +194,10 @@
       ]);
       const session = S.session || {};
       const editReady = !!(session.edit_ready && session.open_project_id);
+      let uiTool = null;
+      if (data.ui_layout) {
+        try { uiTool = await AP.get('/api/ui/status'); } catch (e) { uiTool = { available: false, reason: e.message || '无法读取 UI 工具状态' }; }
+      }
       const type = data.type || { label: '' };
       const source = data.source;
       let previewHtml = '';
@@ -234,6 +238,20 @@
       if (!editReady) {
         editHtml += `<div class="notice warn" style="margin-top:10px">当前没有可用编辑层，只能查看/下载。请先在工程页打开工程并选择当前编辑层。</div>`;
       }
+      let uiEditHtml = '';
+      if (data.ui_layout) {
+        if (!editReady) {
+          uiEditHtml = '<div class="notice" style="margin-top:10px">当前没有可用编辑层，不能保存 UI 布局修改。</div>';
+        } else if (uiTool && uiTool.available) {
+          uiEditHtml = `<div class="card panel" style="margin-top:10px">
+            <div class="section-title" style="margin-bottom:6px">UI 布局编辑（twuiplug）</div>
+            <button class="btn btn-primary" id="res-edit-ui">编辑 UI 布局（.ui ↔ XML）</button>
+            <div class="faint small" style="margin-top:6px">用 twuiplug 将 .ui 转成 XML，编辑后转回 .ui 并写入当前工程当前编辑层，随工程导出。</div>
+          </div>`;
+        } else {
+          uiEditHtml = `<div class="notice warn" style="margin-top:10px">UI 布局编辑需要 Java 和 twuiplug：${esc((uiTool && uiTool.reason) || '工具不可用')}。可以在「设置」配置 java_exe 与 twuiplug 目录；也可以用下方「替换文件」上传外部工具改好的 .ui。</div>`;
+        }
+      }
       if (source && source.kind === 'project' && editReady) {
         editHtml += `<div class="card panel" style="margin-top:10px">
           <div class="section-title" style="margin-bottom:6px">撤销工程修改</div>
@@ -250,6 +268,7 @@
           <div style="margin-top:8px"><a class="btn btn-sm" href="/api/resource/raw?path=${encodeURIComponent(path)}" download>下载原始文件</a></div>
         </div>
         ${previewHtml}
+        ${uiEditHtml}
         ${editHtml}`;
       const textSave = modal.body.querySelector('#res-text-save');
       if (textSave) {
@@ -279,6 +298,8 @@
           } finally { replaceSave.disabled = false; }
         });
       }
+      const editUiBtn = modal.body.querySelector('#res-edit-ui');
+      if (editUiBtn) editUiBtn.addEventListener('click', () => { openUiXmlEditor(path); });
       const removeBtn = modal.body.querySelector('#res-remove-change');
       if (removeBtn) {
         removeBtn.addEventListener('click', async () => {
@@ -336,5 +357,41 @@
     }
   }
 
-  AP.resourceViews = { openResourceModal, openAddResourceModal };
+  async function openUiXmlEditor(path) {
+    const modal = AP.showModal({
+      title: '编辑 UI 布局', subtitle: path, wide: true,
+      html: '<div class="empty-state">使用 twuiplug 将 .ui 转为 XML…</div>',
+    });
+    try {
+      const data = await AP.get('/api/ui/xml?path=' + AP.enc(path));
+      modal.body.innerHTML = `<div class="notice" style="margin-bottom:8px">正在编辑 <span class="mono">${esc(path)}</span>。保存后 XML 会转回 .ui，并写入当前工程当前编辑层；编辑会随工程导出。</div>
+        <textarea id="res-ui-xml" class="input mono" style="width:100%;min-height:480px" spellcheck="false">${esc(data.xml)}</textarea>
+        <div class="toolbar" style="margin-top:10px;margin-bottom:0">
+          <button class="btn btn-primary" id="res-ui-save">保存并转回 .ui</button>
+          <button class="btn" id="res-ui-cancel">取消</button>
+        </div>`;
+      modal.body.querySelector('#res-ui-cancel').addEventListener('click', () => modal.close());
+      const saveBtn = modal.body.querySelector('#res-ui-save');
+      saveBtn.addEventListener('click', async () => {
+        saveBtn.disabled = true;
+        try {
+          const xml = modal.body.querySelector('#res-ui-xml').value;
+          await AP.post('/api/ui/save', { path, xml });
+          modal.close();
+          AP.toast('UI 布局已写入当前工程', 'success', { ms: 7000 });
+          await AP.refreshProjectSession();
+          await AP.renderView();
+          AP.resourceViews.openResourceModal(path);
+        } catch (e) {
+          AP.toast(e.message || String(e), 'error');
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+    } catch (e) {
+      modal.body.innerHTML = `<div class="notice error">${esc(e.message)}</div>`;
+    }
+  }
+
+  AP.resourceViews = { openResourceModal, openAddResourceModal, openUiXmlEditor };
 })();

@@ -20,6 +20,7 @@
     relations: { q: '', table: '', kind: '', items: [], total: 0, offset: 0, loading: false },
     loc: { q: '', items: [], total: 0, offset: 0, loading: false },
     resources: { q: '', type: '', items: [], total: 0, offset: 0, loading: false },
+    techTree: { campaign: null, faction: null, data: null, campaigns: null, factions: null, loading: false, category: null, nodeDetails: {} },
     snapshots: { items: [], active: null, layers: [] },
     business: { types: null, typeId: null, key: null, q: '', items: [], total: 0, offset: 0, loading: false, detail: null, projectId: null, projects: null, projectInfo: null },
     projects: { items: null, currentId: null, detail: null, loading: false },

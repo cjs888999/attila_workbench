@@ -1253,6 +1253,158 @@ class BusinessResolver:
             "items": items[:limit], "total": total, "limit": limit,
         }
 
+    def technology_tree(self, campaign: str = "", faction: str = "") -> dict:
+        """按战役/派系解析科技节点集，返回分类、节点、依赖和分类 tier 效果包。"""
+        campaign = str(campaign or "").strip() or self.default_campaign()
+        if campaign not in {item["key"] for item in self.campaigns()}:
+            campaign = self.default_campaign()
+        faction = str(faction or "").strip()
+        if not faction:
+            raise ValueError("请选择派系")
+        faction_row = self._row("factions", faction)
+        if not faction_row:
+            raise KeyError("派系不存在：%s" % faction)
+        faction_obj = self._object_by_id("factions")
+        faction_display = self._display_for(faction_obj, faction_row) if faction_obj else faction
+        faction_data = faction_row.get("data") or {}
+        subculture = str(faction_data.get("subculture") or "")
+        culture = ""
+        if subculture:
+            sub_row = self._row("cultures_subcultures", subculture)
+            if sub_row:
+                culture = str((sub_row.get("data") or {}).get("culture") or "")
+
+        def node_set_score(data: dict):
+            if data.get("campaign_key") and data.get("campaign_key") != campaign:
+                return None
+            if data.get("faction_key") and data.get("faction_key") != faction:
+                return None
+            if data.get("culture") and data.get("culture") != culture:
+                return None
+            if data.get("subculture") and data.get("subculture") != subculture:
+                return None
+            return (
+                1 if data.get("faction_key") else 0,
+                1 if data.get("subculture") else 0,
+                1 if data.get("campaign_key") else 0,
+                1 if data.get("culture") else 0,
+            )
+
+        best_sets = {}
+        for row in self._rows("technology_node_sets"):
+            data = row.get("data") or {}
+            score = node_set_score(data)
+            if score is None:
+                continue
+            category = str(data.get("technology_category") or "")
+            if not category:
+                continue
+            current = best_sets.get(category)
+            if current is None or score > current[0] or (
+                score == current[0] and str(row["row_key"]) < str(current[1]["row_key"])
+            ):
+                best_sets[category] = (score, row)
+
+        cat_rows = {
+            str((row.get("data") or {}).get("key") or row["row_key"]): row
+            for row in self._rows("technology_categories")
+        }
+        all_nodes = self._rows("technology_nodes")
+        all_links = self._rows("technology_node_links")
+        all_modules = self._rows("technology_category_modules")
+        tech_rows = {row["row_key"]: row for row in self._rows("technologies")}
+        tech_obj = self._object_by_id("technologies")
+        categories = []
+        warnings = []
+        for category_key, (_score, set_row) in best_sets.items():
+            set_data = set_row.get("data") or {}
+            node_rows = []
+            for row in all_nodes:
+                data = row.get("data") or {}
+                if str(data.get("technology_node_set") or "") != str(set_row["row_key"]):
+                    continue
+                if data.get("campaign_key") and data.get("campaign_key") != campaign:
+                    continue
+                if data.get("faction_key") and data.get("faction_key") != faction:
+                    continue
+                node_rows.append(row)
+            node_keys = {str(row["row_key"]) for row in node_rows}
+            links = []
+            for row in all_links:
+                data = row.get("data") or {}
+                parent = str(data.get("parent_key") or "")
+                child = str(data.get("child_key") or "")
+                if parent in node_keys and child in node_keys:
+                    links.append({
+                        "row_key": row["row_key"], "parent_key": parent,
+                        "child_key": child,
+                        "initial_descent_tiers": data.get("initial_descent_tiers"),
+                        "parent_link_position": data.get("parent_link_position"),
+                        "child_link_position": data.get("child_link_position"),
+                    })
+            nodes = []
+            for row in node_rows:
+                data = row.get("data") or {}
+                technology_key = str(data.get("technology_key") or "")
+                tech_row = tech_rows.get(technology_key)
+                if tech_row and tech_obj:
+                    display = self._display_for(tech_obj, tech_row)
+                else:
+                    display = technology_key or str(row["row_key"])
+                    if not tech_row:
+                        warnings.append("节点 %s 引用的科技不存在：%s" % (row["row_key"], technology_key))
+                nodes.append({
+                    "key": row["row_key"], "technology_key": technology_key,
+                    "display": display, "tier": data.get("tier"),
+                    "indent": data.get("indent"),
+                    "research_points_required": data.get("research_points_required"),
+                    "cost_per_round": data.get("cost_per_round"),
+                })
+            nodes.sort(key=lambda item: (
+                int(item.get("tier") or 0), int(item.get("indent") or 0),
+                str(item.get("display") or item["key"]).casefold(),
+            ))
+            modules = []
+            for row in all_modules:
+                data = row.get("data") or {}
+                if str(data.get("technology_node_set") or "") != str(set_row["row_key"]):
+                    continue
+                effect_bundle = str(data.get("effect_bundle") or "")
+                title = effect_bundle
+                if effect_bundle:
+                    loc = self._loc("effect_bundles_localised_title_" + effect_bundle)
+                    if loc and isinstance(loc.get("text"), str) and loc["text"].strip():
+                        title = clean_loc_text(loc["text"])
+                modules.append({
+                    "row_key": row["row_key"], "min_tier": data.get("min_tier"),
+                    "max_tier": data.get("max_tier"), "effect_bundle": effect_bundle,
+                    "effect_bundle_title": title,
+                })
+            modules.sort(key=lambda item: (
+                int(item.get("min_tier") or 0), int(item.get("max_tier") or 0),
+                str(item.get("effect_bundle") or ""),
+            ))
+            cat_row = cat_rows.get(category_key)
+            category_position = (cat_row.get("data") or {}).get("position") if cat_row else None
+            category_label = self._dictionary_value_label("technology_categories", "key", category_key) or category_key
+            categories.append({
+                "category_key": category_key, "category_label": category_label,
+                "category_position": category_position,
+                "node_set_key": set_row["row_key"], "node_set": set_data,
+                "nodes": nodes, "links": links, "modules": modules,
+            })
+        categories.sort(key=lambda item: (
+            int(item.get("category_position") if item.get("category_position") is not None else 999),
+            str(item.get("category_label") or item.get("category_key")),
+        ))
+        return {
+            "campaign": campaign, "campaign_display": self._campaign_display(campaign),
+            "campaigns": self.campaigns(),
+            "faction": faction, "faction_display": faction_display,
+            "culture": culture, "subculture": subculture,
+            "categories": categories, "warnings": warnings,
+        }
+
     def _equipment_unit_items(self, column: str, equipment_key: str) -> tuple[list[dict], str]:
         land_keys = {
             row["row_key"] for row in self._rows("land_units")
@@ -2281,6 +2433,12 @@ class BusinessService:
 
     def object_types(self) -> list[dict]:
         return self.resolver.object_types()
+
+    def campaigns(self) -> list[dict]:
+        return self.resolver.campaigns()
+
+    def technology_tree(self, campaign: str = "", faction: str = "") -> dict:
+        return self.resolver.technology_tree(campaign=campaign, faction=faction)
 
     def list_objects(self, object_id: str, q: str, limit: int, offset: int) -> dict:
         obj = self.get_object(object_id)
