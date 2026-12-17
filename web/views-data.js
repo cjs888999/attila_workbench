@@ -638,7 +638,7 @@
             try { await AP.refreshOverview(); } catch (_) { /* keep rendering loc page */ }
             await AP.renderView();
           } catch (e) {
-            AP.toast(e.message || String(e), 'error');
+            if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
           } finally {
             saveBtn.disabled = false;
           }

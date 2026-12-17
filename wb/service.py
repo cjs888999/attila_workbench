@@ -621,12 +621,14 @@ class Workbench:
         self.projects.revert_layer(project_id, int(layer_id))
         return self.projects.project_detail(project_id)
 
-    def project_add_changes(self, project_id: str, layer_id: int, changes: list) -> dict:
-        self.projects.add_changes(project_id, int(layer_id), changes)
+    def project_add_changes(self, project_id: str, layer_id: int, changes: list,
+                            note: str | None = None) -> dict:
+        operation = {"note": str(note).strip()} if note and str(note).strip() else None
+        self.projects.add_changes(project_id, int(layer_id), changes, operation=operation)
         return self.projects.project_detail(project_id)
 
     def project_add_file_changes(self, project_id: str, layer_id: int, files: list,
-                                 operation: dict | None = None) -> dict:
+                                 operation: dict | None = None, note: str | None = None) -> dict:
         if not isinstance(files, list) or not files:
             raise ProjectError("没有提供文件改动")
         decoded = []
@@ -648,12 +650,19 @@ class Workbench:
                 "operation": raw.get("operation") or "replace",
                 "content": content,
             })
+        op = dict(operation) if isinstance(operation, dict) else {}
+        if note and str(note).strip():
+            op["note"] = str(note).strip()
         return self.projects.add_file_changes(
-            project_id, int(layer_id), decoded, operation=operation if isinstance(operation, dict) else None
+            project_id, int(layer_id), decoded, operation=op or None
         )
 
-    def project_business_operation(self, project_id: str, operation: str, params: dict) -> dict:
-        return self.projects.apply_business_operation(project_id, operation, params if isinstance(params, dict) else {})
+    def project_business_operation(self, project_id: str, operation: str, params: dict,
+                                   note: str | None = None) -> dict:
+        clean = dict(params) if isinstance(params, dict) else {}
+        if note and str(note).strip():
+            clean["note"] = str(note).strip()
+        return self.projects.apply_business_operation(project_id, operation, clean)
 
     def project_delete(self, project_id: str) -> dict:
         result = self.projects.delete_project(project_id)
@@ -933,7 +942,7 @@ class Workbench:
                 conn.close()
 
     def object_field_change(self, project_id: str | None, layer_id, object_id: str, key: str,
-                            field_id: str, new_value) -> dict:
+                            field_id: str, new_value, note: str | None = None) -> dict:
         session = self._edit_session(project_id, layer_id)
         active_id = session.get("open_project_id") or ""
         current_layer_id = session.get("current_layer_id")
@@ -974,6 +983,7 @@ class Workbench:
             "source_type": "manual",
             "source_detail": "%s / %s / %s" % (object_id, key, field_id),
             "target": target,
+            "note": str(note or "").strip(),
         }
         result = self.projects.add_changes(active_id, int(current_layer_id), [change], operation=operation)
         return {
@@ -998,15 +1008,17 @@ class Workbench:
             for conn in conns:
                 conn.close()
 
-    def object_row_add(self, object_id: str, values: dict) -> dict:
-        return self._object_row_insert(object_id, values, source_key=None)
+    def object_row_add(self, object_id: str, values: dict, note: str | None = None) -> dict:
+        return self._object_row_insert(object_id, values, source_key=None, note=note)
 
-    def object_row_clone(self, object_id: str, source_key: str, values: dict) -> dict:
+    def object_row_clone(self, object_id: str, source_key: str, values: dict,
+                         note: str | None = None) -> dict:
         if not str(source_key or "").strip():
             raise ValueError("克隆需要提供源行 key")
-        return self._object_row_insert(object_id, values, source_key=str(source_key))
+        return self._object_row_insert(object_id, values, source_key=str(source_key), note=note)
 
-    def _object_row_insert(self, object_id: str, values: dict, source_key: str | None = None) -> dict:
+    def _object_row_insert(self, object_id: str, values: dict, source_key: str | None = None,
+                           note: str | None = None) -> dict:
         session = self._edit_session()
         active_id = session.get("open_project_id") or ""
         current_layer_id = session.get("current_layer_id")
@@ -1068,6 +1080,7 @@ class Workbench:
                     "; source_key=%s" % source_key if source_key else "",
                 ),
                 "target": target,
+                "note": str(note or "").strip(),
             }
             result = self.projects.add_changes(
                 active_id, int(current_layer_id), [change], operation=operation,
@@ -1347,6 +1360,7 @@ class Workbench:
                     mode, effect_key, "; source_key=%s" % source_key if source_key else ""
                 ),
                 "target": target,
+                "note": str(payload.get("note") or "").strip(),
             }
             result = self.projects.add_changes(
                 active_id, int(current_layer_id), changes, operation=operation,
@@ -1364,7 +1378,7 @@ class Workbench:
 
     def object_section_change(self, object_id: str, key: str, section_id: str, action: str,
                               row_key: str | None = None, target_key: str | None = None,
-                              values: dict | None = None) -> dict:
+                              values: dict | None = None, note: str | None = None) -> dict:
         """Edit an editable association section; all edits go through the open project."""
         session = self._edit_session()
         active_id = session.get("open_project_id") or ""
@@ -1529,6 +1543,7 @@ class Workbench:
                 "source_type": "manual",
                 "source_detail": "%s / %s / %s / %s" % (object_id, key, section_id, action),
                 "target": target,
+                "note": str(note or "").strip(),
             }
         finally:
             for conn in conns:
@@ -2069,7 +2084,7 @@ class Workbench:
         xml = ui_tools.ui_to_xml(content, cfgmod.load_config())
         return {"path": path, "size": len(content), "xml": xml}
 
-    def ui_save(self, path: str, xml: str) -> dict:
+    def ui_save(self, path: str, xml: str, note: str | None = None) -> dict:
         path = str(path or "").replace("\\", "/").lstrip("/")
         if not ui_tools.is_ui_layout(path):
             raise ValueError("只能保存 UI 布局文件（ui/ 下无扩展名文件或 .ui）：%s" % path)
@@ -2081,6 +2096,7 @@ class Workbench:
             operation={
                 "kind": "ui_edit", "name": "保存 UI：%s" % path,
                 "source_detail": "twuiplug UI 编辑",
+                "note": str(note or "").strip(),
             },
         )
         return {

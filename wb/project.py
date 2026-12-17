@@ -78,6 +78,7 @@ CREATE TABLE operations(
     source_type TEXT,
     source_detail TEXT,
     target_json TEXT,
+    note TEXT,
     created_at TEXT
 );
 CREATE TABLE changes(
@@ -155,11 +156,16 @@ def _ensure_project_schema(conn: sqlite3.Connection) -> bool:
             "source_type TEXT,"
             "source_detail TEXT,"
             "target_json TEXT,"
+            "note TEXT,"
             "created_at TEXT"
             ")"
         )
         changed = True
     conn.execute("CREATE INDEX IF NOT EXISTS idx_project_operations_layer ON operations(layer_id, id)")
+    operation_cols = {r[1] for r in conn.execute("PRAGMA table_info(operations)")}
+    if "note" not in operation_cols:
+        conn.execute("ALTER TABLE operations ADD COLUMN note TEXT")
+        changed = True
     file_tables_existed = bool(conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_changes'"
     ).fetchone()) and bool(conn.execute(
@@ -1236,6 +1242,7 @@ class ProjectManager:
                     "source_type": op.get("source_type") or "",
                     "source_type_label": SOURCE_TYPES.get(op.get("source_type"), op.get("source_type") or ""),
                     "source_detail": op.get("source_detail") or "",
+                    "note": op.get("note") or "",
                     "target": target, "created_at": op.get("created_at") or "",
                     "rows": row_list,
                     "files": files_by_operation.get(op["id"], []),
@@ -2323,12 +2330,14 @@ class ProjectManager:
                 conn, layer_id, "business_operation", layer_name, "business_operation",
                 source_detail,
                 {"operation": "batch_unlock_units", "layer_name": layer_name},
+                str(params.get("note") or ""),
             )
             added = self._apply_changes_to_layer(
                 conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
             revision = self._bump_revision(conn, "business_operation", {
                 "operation": "batch_unlock_units", "layer_id": layer_id, "operation_id": operation_id,
                 "inserted": len(added), "skipped_existing": skipped,
+                "note": str(params.get("note") or ""),
                 "params": {
                     "units": units, "building_levels": resolved_levels,
                     "building_chains": chains, "faction": faction, "XP": xp,
@@ -2556,6 +2565,7 @@ class ProjectManager:
                 conn, layer_id, "business_operation", layer_name, "business_operation",
                 source_detail,
                 {"operation": "clone_unit", "layer_name": layer_name},
+                str(params.get("note") or ""),
             )
             added = self._apply_changes_to_layer(
                 conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
@@ -2563,6 +2573,7 @@ class ProjectManager:
                 "operation": "clone_unit", "layer_id": layer_id, "operation_id": operation_id,
                 "inserted": len(added),
                 "table_counts": counts, "loc_keys": loc_keys, "warnings": warnings,
+                "note": str(params.get("note") or ""),
                 "params": {
                     "source_unit": source_unit, "new_unit": new_unit,
                     "new_land_unit": new_land, "display_name": display_name,
@@ -2724,12 +2735,14 @@ class ProjectManager:
                 conn, layer_id, "business_operation", layer_name, "business_operation",
                 source_detail,
                 {"operation": "batch_unit_abilities", "layer_name": layer_name},
+                str(params.get("note") or ""),
             )
             added = self._apply_changes_to_layer(
                 conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
             revision = self._bump_revision(conn, "business_operation", {
                 "operation": "batch_unit_abilities", "layer_id": layer_id, "operation_id": operation_id,
                 "inserted": inserted, "deleted": deleted, "skipped": skipped,
+                "note": str(params.get("note") or ""),
                 "params": {
                     "units": units, "abilities": abilities, "mode": mode,
                     "land_units": land_units,
@@ -2857,6 +2870,7 @@ class ProjectManager:
                 conn, layer_id, "business_operation", layer_name, "business_operation",
                 source_detail,
                 {"operation": "batch_set_turns", "type": turn_type, "layer_name": layer_name},
+                str(params.get("note") or ""),
             )
             added = self._apply_changes_to_layer(
                 conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
@@ -2864,6 +2878,7 @@ class ProjectManager:
                 "operation": "batch_set_turns", "type": turn_type, "layer_id": layer_id,
                 "operation_id": operation_id, "turns": turns,
                 "updated": len(added), "skipped": skipped,
+                "note": str(params.get("note") or ""),
                 "params": {"keys": keys, "turns": turns, "type": turn_type},
             })
             conn.commit()
@@ -2883,14 +2898,14 @@ class ProjectManager:
 
     def _create_operation(self, conn: sqlite3.Connection, layer_id: int, kind: str, name: str,
                           source_type: str = "manual", source_detail: str = "",
-                          target: dict | None = None) -> int:
+                          target: dict | None = None, note: str = "") -> int:
         cur = conn.execute(
-            "INSERT INTO operations(layer_id,kind,name,source_type,source_detail,target_json,created_at) "
-            "VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO operations(layer_id,kind,name,source_type,source_detail,target_json,note,created_at) "
+            "VALUES(?,?,?,?,?,?,?,?)",
             (
                 layer_id, kind or "manual_changes", name or "手动改动",
                 source_type or "manual", source_detail or "",
-                compact_json(target or {}), now_iso(),
+                compact_json(target or {}), str(note or "").strip(), now_iso(),
             ),
         )
         return cur.lastrowid
@@ -2920,12 +2935,14 @@ class ProjectManager:
                 str(operation.get("source_type") or layer["source_type"] or "manual"),
                 str(operation.get("source_detail") or layer["source_detail"] or ""),
                 operation.get("target") if isinstance(operation.get("target"), dict) else {},
+                str(operation.get("note") or ""),
             )
             added = self._apply_changes_to_layer(
                 conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
             self._bump_revision(conn, "changes_added", {
                 "layer_id": layer_id, "operation_id": operation_id,
                 "change_ids": [c["id"] for c in added],
+                "note": str(operation.get("note") or ""),
             })
             conn.commit()
             return {
@@ -2985,6 +3002,7 @@ class ProjectManager:
                 str(operation.get("source_type") or layer["source_type"] or "manual"),
                 str(operation.get("source_detail") or layer["source_detail"] or ""),
                 {"paths": [item["path"] for item in normalized_files]},
+                str(operation.get("note") or ""),
             )
             added = []
             for item in normalized_files:
@@ -3007,6 +3025,7 @@ class ProjectManager:
                 "layer_id": layer_id, "operation_id": operation_id,
                 "file_change_ids": [item["id"] for item in added],
                 "paths": [item["path"] for item in added],
+                "note": str(operation.get("note") or ""),
             })
             conn.commit()
             return {
@@ -3056,6 +3075,7 @@ class ProjectManager:
                 str(operation.get("name") or "导入已有 pack"),
                 source_type, source_detail or "",
                 operation.get("target") if isinstance(operation.get("target"), dict) else {},
+                str(operation.get("note") or ""),
             )
             added = self._apply_changes_to_layer(
                 conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)

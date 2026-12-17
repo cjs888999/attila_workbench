@@ -279,7 +279,7 @@
             await writeFile(path, 'replace', textToBase64(text), `保存文本：${path}`);
             await afterWrite(modal, '文本已写入当前工程');
           } catch (e) {
-            AP.toast(e.message || String(e), 'error');
+            if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
           } finally { textSave.disabled = false; }
         });
       }
@@ -294,7 +294,7 @@
             await writeFile(path, 'replace', base64, `替换资源：${path}`);
             await afterWrite(modal, '资源已写入当前工程');
           } catch (e) {
-            AP.toast(e.message || String(e), 'error');
+            if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
           } finally { replaceSave.disabled = false; }
         });
       }
@@ -308,7 +308,7 @@
             await writeFile(path, 'delete', '', `移除工程文件改动：${path}`);
             await afterWrite(modal, '已从当前工程移除该文件改动');
           } catch (e) {
-            AP.toast(e.message || String(e), 'error');
+            if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
           } finally { removeBtn.disabled = false; }
         });
       }
@@ -383,7 +383,7 @@
           await AP.renderView();
           AP.resourceViews.openResourceModal(path);
         } catch (e) {
-          AP.toast(e.message || String(e), 'error');
+          if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
         } finally {
           saveBtn.disabled = false;
         }

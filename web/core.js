@@ -189,7 +189,7 @@
             const result = action.onClick ? await action.onClick(close) : undefined;
             if (result !== false) close();
           } catch (e) {
-            AP.toast(e.message || String(e), 'error');
+            if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
           } finally {
             btn.disabled = false;
           }
@@ -201,6 +201,50 @@
     AP.state.modal = { overlay, body, close };
     return AP.state.modal;
   };
+
+  AP.promptChangeNote = ({ title = '修改说明（可选）', subtitle = '' } = {}) => new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.style.zIndex = '60';
+    overlay.innerHTML = `
+      <div class="modal" style="width:min(620px,100%)">
+        <div class="modal-head">
+          <div><h2 class="modal-title">${AP.esc(title)}</h2>${subtitle ? `<div class="modal-sub">${AP.esc(subtitle)}</div>` : ''}</div>
+          <button class="btn btn-sm btn-ghost" data-note-cancel>取消</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label class="field-label" for="change-note-input">修改说明</label>
+            <textarea id="change-note-input" class="input" rows="3" placeholder="可选：这次改了什么、为什么改"></textarea>
+            <div class="field-hint">说明只记录在工程这次操作里，不影响游戏数据；留空直接提交。</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn" data-note-cancel>取消</button>
+          <button class="btn btn-primary" data-note-submit>提交</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const input = overlay.querySelector('#change-note-input');
+    const finish = (value) => {
+      overlay.remove();
+      resolve(value);
+    };
+    overlay.querySelectorAll('[data-note-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => finish(null));
+    });
+    overlay.querySelector('[data-note-submit]').addEventListener('click', () => finish(input.value.trim()));
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+        ev.preventDefault();
+        finish(input.value.trim());
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        finish(null);
+      }
+    });
+    setTimeout(() => { try { input.focus(); } catch (_) { /* optional */ } }, 0);
+  });
 
   AP.api = async (method, path, body) => {
     const opts = { method, headers: { Accept: 'application/json' } };
@@ -225,7 +269,37 @@
     return data;
   };
   AP.get = (path) => AP.api('GET', path);
-  AP.post = (path, body = {}) => AP.api('POST', path, body);
+  const NOTE_POST_PATHS = new Set([
+    '/api/project/changes', '/api/project/file-changes',
+    '/api/object/change', '/api/object/section/change',
+    '/api/object/row/add', '/api/object/row/clone',
+    '/api/object/effect/save', '/api/project/business-operation',
+    '/api/ui/save',
+  ]);
+  const NOTE_POST_LABELS = {
+    '/api/project/changes': '写入工程改动',
+    '/api/project/file-changes': '写入资源文件改动',
+    '/api/object/change': '编辑业务字段',
+    '/api/object/section/change': '编辑关联区',
+    '/api/object/row/add': '新增业务对象',
+    '/api/object/row/clone': '克隆业务对象',
+    '/api/object/effect/save': '保存效果语义/数值',
+    '/api/project/business-operation': '批量/业务操作',
+    '/api/ui/save': '保存 UI 布局',
+  };
+  AP.post = async (path, body = {}) => {
+    let payload = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+    if (NOTE_POST_PATHS.has(path) && !Object.prototype.hasOwnProperty.call(payload, 'note')) {
+      const note = await AP.promptChangeNote({ subtitle: NOTE_POST_LABELS[path] || '' });
+      if (note === null) {
+        const err = new Error('已取消提交');
+        err.canceled = true;
+        throw err;
+      }
+      payload = Object.assign({}, payload, { note });
+    }
+    return AP.api('POST', path, payload);
+  };
   AP.put = (path, body = {}) => AP.api('PUT', path, body);
   AP.del = (path) => AP.api('DELETE', path);
 

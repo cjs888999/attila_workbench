@@ -321,13 +321,16 @@
 
   function eventSummary(ev) {
     const d = parseJson(ev.detail_json, {}) || {};
+    const note = d.note ? ` · 说明：${d.note}` : '';
     switch (ev.event) {
       case 'created':
         return `基线快照 ${d.baseline_snapshot_id || '—'}`;
       case 'layer_added':
         return `层 #${d.layer_id || '—'} · ${d.name || ''} · ${d.source_type || ''}`;
       case 'changes_added':
-        return `层 #${d.layer_id || '—'} · ${(d.change_ids || []).length} 条改动`;
+        return `层 #${d.layer_id || '—'} · ${(d.change_ids || []).length} 条改动${note}`;
+      case 'files_changed':
+        return `层 #${d.layer_id || '—'} · ${AP.fmtCount((d.paths || []).length)} 个文件${note}`;
       case 'change_removed':
         return `层 #${d.layer_id || '—'} · 移除改动 #${d.change_id || '—'}${d.removed_operation ? ' · 空操作已移除' : ''}`;
       case 'operation_removed':
@@ -339,13 +342,13 @@
       case 'business_operation':
         if (d.operation === 'clone_unit') {
           const p = d.params || {};
-          return `层 #${d.layer_id || '—'} · 克隆 ${p.source_unit || '?'} → ${p.new_unit || '?'} · 插入 ${AP.fmtCount(d.inserted || 0)}`;
+          return `层 #${d.layer_id || '—'} · 克隆 ${p.source_unit || '?'} → ${p.new_unit || '?'} · 插入 ${AP.fmtCount(d.inserted || 0)}${note}`;
         }
         if (d.operation === 'batch_unit_abilities') {
           const p = d.params || {};
-          return `层 #${d.layer_id || '—'} · 兵种技能${p.mode === 'remove' ? '移除' : '添加'} · 插入 ${AP.fmtCount(d.inserted || 0)} / 删除 ${AP.fmtCount(d.deleted || 0)} / 跳过 ${AP.fmtCount(d.skipped || 0)}`;
+          return `层 #${d.layer_id || '—'} · 兵种技能${p.mode === 'remove' ? '移除' : '添加'} · 插入 ${AP.fmtCount(d.inserted || 0)} / 删除 ${AP.fmtCount(d.deleted || 0)} / 跳过 ${AP.fmtCount(d.skipped || 0)}${note}`;
         }
-        return `层 #${d.layer_id || '—'} · ${d.operation || ''} · 插入 ${AP.fmtCount(d.inserted || 0)} / 跳过 ${AP.fmtCount(d.skipped_existing || 0)}`;
+        return `层 #${d.layer_id || '—'} · ${d.operation || ''} · 插入 ${AP.fmtCount(d.inserted || 0)} / 跳过 ${AP.fmtCount(d.skipped_existing || 0)}${note}`;
       case 'baseline_rebased':
         return `基线 ${d.from_snapshot_id || '—'} → ${d.to_snapshot_id || '—'}`;
       case 'project_copied':
@@ -420,6 +423,7 @@
         </div>
       </div>
       ${op.source_detail ? `<div class="faint small" style="margin-top:4px" title="${esc(op.source_detail)}">${esc(shortText(op.source_detail, 180))}</div>` : ''}
+      ${op.note ? `<div class="small" style="margin-top:6px;white-space:pre-wrap"><span class="faint">说明：</span>${esc(op.note)}</div>` : ''}
       <details class="small" style="margin-top:6px"><summary class="muted" style="cursor:pointer">展开 ${AP.fmtCount(op.row_count || 0)} 条行改动${op.file_count ? ' / ' + AP.fmtCount(op.file_count) + ' 个文件' : ''}</summary>${rows}${fileRows ? `<div style="margin-top:6px">${fileRows}</div>` : ''}</details>
     </div>`;
   }

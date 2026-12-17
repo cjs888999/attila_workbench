@@ -303,7 +303,8 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("project_id", "")), body.get("layer_id")))
             elif path == "/api/project/changes":
                 self.send_json(wb.project_add_changes(
-                    str(body.get("project_id", "")), body.get("layer_id"), body.get("changes")))
+                    str(body.get("project_id", "")), body.get("layer_id"), body.get("changes"),
+                    note=body.get("note")))
             elif path == "/api/project/changes/remove":
                 self.send_json(wb.project_remove_change(
                     str(body.get("project_id", "")), body.get("change_id")))
@@ -314,9 +315,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.project_add_file_changes(
                     str(body.get("project_id", "")), body.get("layer_id"),
                     body.get("files") if isinstance(body.get("files"), list) else [],
-                    body.get("operation") if isinstance(body.get("operation"), dict) else None))
+                    body.get("operation") if isinstance(body.get("operation"), dict) else None,
+                    note=body.get("note")))
             elif path == "/api/ui/save":
-                self.send_json(wb.ui_save(str(body.get("path", "")), str(body.get("xml", ""))))
+                self.send_json(wb.ui_save(
+                    str(body.get("path", "")), str(body.get("xml", "")), note=body.get("note")))
             elif path == "/api/project/export":
                 self.send_json(wb.project_export(
                     str(body.get("project_id", "")), bool(body.get("ignore_errors", False))))
@@ -332,11 +335,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.object_row_add(
                     str(body.get("type", "")),
                     body.get("values") if isinstance(body.get("values"), dict) else {},
+                    note=body.get("note"),
                 ))
             elif path == "/api/object/row/clone":
                 self.send_json(wb.object_row_clone(
                     str(body.get("type", "")), str(body.get("source_key", "")),
                     body.get("values") if isinstance(body.get("values"), dict) else {},
+                    note=body.get("note"),
                 ))
             elif path == "/api/object/effect/save":
                 self.send_json(wb.object_effect_save(body))
@@ -344,13 +349,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.object_field_change(
                     body.get("project_id") or None, body.get("layer_id"),
                     str(body.get("type", "")), str(body.get("key", "")),
-                    str(body.get("field_id", "")), body.get("new_value")))
+                    str(body.get("field_id", "")), body.get("new_value"),
+                    note=body.get("note")))
             elif path == "/api/object/section/change":
                 self.send_json(wb.object_section_change(
                     str(body.get("type", "")), str(body.get("key", "")),
                     str(body.get("section_id", "")), str(body.get("action", "")),
                     body.get("row_key"), body.get("target_key"),
                     body.get("values") if isinstance(body.get("values"), dict) else {},
+                    note=body.get("note"),
                 ))
             elif path == "/api/object/export":
                 filename, data = wb.object_export_xlsx(
@@ -365,7 +372,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/project/business-operation":
                 self.send_json(wb.project_business_operation(
                     str(body.get("project_id", "")), str(body.get("operation", "")),
-                    body.get("params") if isinstance(body.get("params"), dict) else {}))
+                    body.get("params") if isinstance(body.get("params"), dict) else {},
+                    note=body.get("note")))
             elif path == "/api/project/rebase":
                 self.send_json(wb.project_rebase(
                     str(body.get("project_id", "")), body.get("snapshot_id") or None))
