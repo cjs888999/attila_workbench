@@ -567,11 +567,29 @@
   async function openLocModal(key) {
     const modal = AP.showModal({ title: '本地化条目', subtitle: key, wide: true, html: '<div class="empty-state">加载历史…</div>' });
     try {
-      const data = await AP.get('/api/loc/history?key=' + AP.enc(key));
+      const [data] = await Promise.all([
+        AP.get('/api/loc/history?key=' + AP.enc(key)),
+        AP.refreshProjectSession().catch(() => S.session || {}),
+      ]);
       const versions = data.versions || [];
       const projectCurrent = data.project_current || null;
       const hasProjectCurrent = Boolean(projectCurrent);
       const currentText = data.current && data.current.text != null ? data.current.text : '';
+      const session = S.session || {};
+      const layer = session.open_project_id && session.layers
+        ? (session.layers.find((item) => item.id === session.current_layer_id) || null)
+        : null;
+      const editReady = !!(session.edit_ready && session.open_project_id && session.current_layer_id);
+      const blocker = (session.blocking_reasons || []).join('；');
+      const editCard = editReady ? `<div class="card panel" style="margin-bottom:12px">
+        <div class="section-title" style="margin-bottom:8px">编辑并写入当前工程</div>
+        <div class="faint small" style="margin-bottom:6px">工程：${esc(session.project ? session.project.name : session.open_project_id)} · 当前编辑层：${esc(layer ? layer.name : session.current_layer_id)}。保存后写入当前编辑层，并随工程导出；游戏内语言文本仍按这个 key 生效。</div>
+        <textarea id="loc-edit-text" class="input" style="min-height:110px;width:100%">${esc(currentText)}</textarea>
+        <div style="margin-top:8px"><button class="btn btn-primary" id="loc-save-project">保存到当前工程</button></div>
+      </div>` : `<div class="notice warn" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;justify-content:space-between">
+        <span>${esc(session.open_project_id ? ('当前工程还没有可用的编辑层，无法保存。' + (blocker ? '原因：' + blocker : '请先在工程页选择当前编辑层。')) : '当前未打开工程，无法保存到工程。请先在工程页打开工程并选择编辑层。')}</span>
+        <button class="btn btn-sm" data-nav="projects">去工程页</button>
+      </div>`;
       const projectCard = projectCurrent ? `<div class="card relation-card" style="margin-bottom:8px">
         <div class="relation-head">
           <div class="source-line">${projectCurrent.source ? AP.renderSource(projectCurrent.source, { layer: true }) : '<span class="pack-badge pack-project">工程文件</span> <span class="faint small">工程修改</span>'}</div>
@@ -581,6 +599,7 @@
         ${projectCurrent.present ? `<div style="white-space:pre-wrap;margin-top:6px">${esc(projectCurrent.text || '')}</div>` : ''}
       </div>` : '';
       modal.body.innerHTML = `
+        ${editCard}
         <div class="card panel" style="margin-bottom:12px">
           <div class="kv"><div class="kv-key">key</div><div class="kv-val mono">${esc(key)}</div></div>
           <div class="kv"><div class="kv-key">生效文本</div><div class="kv-val" style="white-space:pre-wrap">${esc(currentText)}</div></div>
@@ -594,6 +613,35 @@
           </div>
           <div style="white-space:pre-wrap">${esc(v.text || '')}</div>
         </div>`).join('') || (projectCurrent ? '' : '<div class="notice">没有历史版本。</div>')}`;
+      const saveBtn = modal.body.querySelector('#loc-save-project');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', async () => {
+          saveBtn.disabled = true;
+          try {
+            const fresh = await AP.refreshProjectSession();
+            if (!fresh || !fresh.edit_ready) throw new Error('当前工程没有可用编辑层，请重新打开工程');
+            const textarea = modal.body.querySelector('#loc-edit-text');
+            const newText = textarea ? textarea.value : '';
+            await AP.post('/api/project/changes', {
+              project_id: fresh.open_project_id,
+              layer_id: fresh.current_layer_id,
+              changes: [{ kind: 'loc', operation: 'update', key, new_text: newText }],
+            });
+            modal.close();
+            AP.toast('已写入当前工程，可到工程页导出 pack', 'success', {
+              ms: 7000,
+              action: { label: '打开工程', onClick: () => { AP.openProject(fresh.open_project_id); } },
+            });
+            await AP.refreshProjectSession();
+            try { await AP.refreshOverview(); } catch (_) { /* keep rendering loc page */ }
+            await AP.renderView();
+          } catch (e) {
+            AP.toast(e.message || String(e), 'error');
+          } finally {
+            saveBtn.disabled = false;
+          }
+        });
+      }
     } catch (e) {
       modal.body.innerHTML = `<div class="notice error">${esc(e.message)}</div>`;
     }
