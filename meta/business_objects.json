@@ -109,7 +109,7 @@
       "id": "factions",
       "name_zh": "派系",
       "name_en": "Factions",
-      "description": "以 factions 为主表；显示派系名称、子文化、军事组与组/党派关联。",
+      "description": "以 factions 为主表；显示派系名称、子文化/文化、派系特性、派系组/文化特性、军事组与组/党派关联。",
       "primary_table": "factions",
       "primary_key": "key",
       "display_field": "display_name",
@@ -118,6 +118,8 @@
         {"id": "key", "name_zh": "派系 key", "name_en": "Faction key", "binding": {"kind": "column", "column": "key"}},
         {"id": "subculture", "name_zh": "子文化", "name_en": "Subculture", "binding": {"kind": "column", "column": "subculture"}},
         {"id": "culture", "name_zh": "文化", "name_en": "Culture", "binding": {"kind": "follow", "relation": "factions.subculture->cultures_subcultures.subculture", "column": "culture"}},
+        {"id": "faction_trait", "name_zh": "派系特性", "name_en": "Faction trait", "binding": {"kind": "faction_trait"}, "link_object": "effect_bundles"},
+        {"id": "faction_group_trait", "name_zh": "文化/派系组特性", "name_en": "Culture / faction group trait", "binding": {"kind": "faction_group_trait"}, "link_object": "effect_bundles"},
         {"id": "category", "name_zh": "派系类别", "name_en": "Category", "binding": {"kind": "column", "column": "category"}},
         {"id": "military_group", "name_zh": "军事组", "name_en": "Military group", "binding": {"kind": "column", "column": "military_group"}},
         {"id": "is_rebel", "name_zh": "是否叛军", "name_en": "Is rebel", "binding": {"kind": "column", "column": "is_rebel"}},
@@ -132,6 +134,8 @@
         {"id": "political_parties", "name_zh": "政治党派", "name_en": "Political parties", "relation": "faction_political_parties_junctions.faction_key->factions.key", "table": "faction_political_parties_junctions", "match": {"column": "faction_key", "source": {"kind": "column", "column": "key"}}, "columns": ["political_party_key"], "display": {"kind": "loc", "candidates": [{"template": "political_parties_name_localised_{political_party_key}"}]}}
       ],
       "derived_sections": [
+        {"id": "faction_trait_effects", "name_zh": "派系特性效果", "name_en": "Faction trait effects", "resolver": "faction_trait_effects", "target_object": "effects", "table": "effect_bundles_to_effects_junctions", "columns": ["effect_key", "effect_scope", "value", "advancement_stage"]},
+        {"id": "faction_group_trait_effects", "name_zh": "文化/派系组特性效果", "name_en": "Culture / faction group trait effects", "resolver": "faction_group_trait_effects", "target_object": "effects", "table": "effect_bundles_to_effects_junctions", "columns": ["effect_key", "effect_scope", "value", "advancement_stage"]},
         {"id": "available_building_chains", "name_zh": "可用建筑链", "name_en": "Available building chains", "resolver": "faction_chains", "target_object": "building_chains", "columns": ["chain_category", "building_superchain"]}
       ]
     },
@@ -282,7 +286,7 @@
       "id": "effect_bundles",
       "name_zh": "效果包",
       "name_en": "Effect bundles",
-      "description": "以 effect_bundles 为主表；展开后列出包内效果。",
+      "description": "以 effect_bundles 为主表；展开后列出可编辑的包内效果。",
       "primary_table": "effect_bundles",
       "primary_key": "key",
       "display_field": "display_name",
@@ -294,7 +298,7 @@
         {"id": "ui_icon", "name_zh": "UI 图标", "name_en": "UI icon", "binding": {"kind": "column", "column": "ui_icon"}}
       ],
       "sections": [
-        {"id": "effects", "name_zh": "包内效果", "name_en": "Effects", "relation": "effect_bundles_to_effects_junctions.effect_bundle_key->effect_bundles.key", "table": "effect_bundles_to_effects_junctions", "match": {"column": "effect_bundle_key", "source": {"kind": "column", "column": "key"}}, "columns": ["effect_key", "effect_scope", "value"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect_key}"}]}}
+        {"id": "effects", "name_zh": "包内效果", "name_en": "Effects", "relation": "effect_bundles_to_effects_junctions.effect_bundle_key->effect_bundles.key", "table": "effect_bundles_to_effects_junctions", "match": {"column": "effect_bundle_key", "source": {"kind": "column", "column": "key"}}, "columns": ["effect_key", "effect_scope", "value", "advancement_stage"], "display": {"kind": "loc", "candidates": [{"template": "effects_description_{effect_key}"}]}, "edit": {"add": {"target_object": "effects", "key_column": "effect_key", "fields": [{"column": "effect_scope", "label": "效果范围"}, {"column": "value", "label": "数值"}, {"column": "advancement_stage", "label": "进度阶段"}]}, "update": [{"column": "effect_scope", "label": "效果范围"}, {"column": "value", "label": "数值"}, {"column": "advancement_stage", "label": "进度阶段"}], "delete": true}}
       ]
     },
     {

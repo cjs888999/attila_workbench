@@ -895,9 +895,9 @@ class Workbench:
                     return False
                 if "F32" in ftype or "F64" in ftype:
                     return 0.0
-                if ftype and (ftype.endswith("I8") or ftype.endswith("I16") or ftype.endswith("I32")
-                              or ftype.endswith("I64") or ftype.endswith("U8") or ftype.endswith("U16")
-                              or ftype.endswith("U32") or ftype.endswith("U64")):
+                integer_types = ("I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64")
+                numeric_type = ftype[len("Optional"):] if ftype.startswith("Optional") else ftype
+                if numeric_type in integer_types:
                     return 0
                 return ""
 
@@ -1239,7 +1239,7 @@ class Workbench:
                     raise
                 except Exception:
                     pass
-            limit = max(1, min(int(limit), 1000))
+            limit = max(1, min(int(limit), 2000))
             counts = {}
             if overlay is not None and name in view["touched_tables"]:
                 effective_rows, _warnings = overlay.effective_table(name)

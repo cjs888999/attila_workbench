@@ -269,7 +269,7 @@
       ? esc(AP.fmtVal(f.value))
       : '<span class="null">—</span>';
     const valHtml = f.link_object && f.found && f.value !== null && f.value !== undefined && f.value !== ''
-      ? `<button class="btn btn-sm btn-ghost" data-biz-field-link-object="${esc(f.link_object)}" data-biz-field-link-key="${esc(AP.fmtVal(f.value))}" title="打开 ${esc(f.link_object)}">${val}</button>`
+      ? `<button class="btn btn-sm btn-ghost" data-biz-field-link-object="${esc(f.link_object)}" data-biz-field-link-key="${esc(AP.fmtVal(f.link_key || f.value))}" title="打开 ${esc(f.link_object)}">${val}</button>`
       : val;
     const extras = [];
     if (f.source) extras.push(`<div class="object-field-source">${AP.renderSource(f.source)}</div>`);
@@ -637,7 +637,7 @@
       let values = [];
       try {
         const data = await AP.get('/api/table/column-values' + AP.query({
-          name: spec.table, column: spec.column, limit: 1000,
+          name: spec.table, column: spec.column, limit: spec.limit || 1000,
         }));
         values = (data.values || []).map((item) => ({
           value: String(item.value),
@@ -904,11 +904,13 @@
       return;
     }
     const layer = (session.layers || []).find((item) => item.id === session.current_layer_id);
+    const initialValue = edit.initial_value !== undefined ? edit.initial_value : field.value;
     const valueInput = await renderEditInput(
-      edit.input || { kind: 'text' }, field.value, 'biz-edit-value',
+      edit.input || { kind: 'text' }, initialValue, 'biz-edit-value',
       { textarea: edit.kind === 'loc' },
     );
     const mapping = mappingText(edit);
+    const editHint = mapping + (edit.note ? '。' + edit.note : '');
     const modal = AP.showModal({
       title: '编辑业务字段到工程',
       subtitle: `${detail.type.name_zh || detail.type.id} · ${detail.key} · ${field.name_zh || field.id}`,
@@ -916,7 +918,7 @@
       html: `<div class="notice" style="margin-bottom:12px">当前工程：${esc(session.project ? session.project.name : '')} · 当前编辑层：${esc(layer ? layer.name : '未选择')}。保存后只写入工程，页面立即按「快照 + 工程」重新计算。</div>
         <div class="form-grid">
           <div class="field wide"><label class="field-label">新值</label>${valueInput}
-            <div class="field-hint">${esc(mapping)}</div>
+            <div class="field-hint">${esc(editHint)}</div>
           </div>
         </div>`,
       actions: [

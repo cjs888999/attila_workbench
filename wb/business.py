@@ -624,6 +624,112 @@ class BusinessResolver:
             "target_object": object_id, "target_key": row["row_key"],
         }
 
+    def _faction_ruler_party(self, faction_key: str):
+        rows = self._rows("faction_political_parties_junctions", "faction_key", faction_key)
+        parties = []
+        for junction in rows:
+            party_key = (junction.get("data") or {}).get("political_party_key")
+            if not party_key:
+                continue
+            row = self._row("political_parties", str(party_key))
+            if row:
+                parties.append(row)
+        if not parties:
+            return None
+
+        def score(row):
+            data = row.get("data") or {}
+            key = str(row.get("row_key") or "").casefold()
+            bundle = data.get("effect_bundle")
+            return (
+                0 if key.endswith("_ruler") else 1,
+                0 if data.get("playable") else 1,
+                0 if bundle not in (None, "", "att_bundle_dummy") else 1,
+            )
+
+        parties.sort(key=lambda row: (score(row), str(row.get("row_key") or "")))
+        return parties[0]
+
+    def _faction_group_row(self, faction_key: str):
+        rows = self._rows("faction_to_faction_groups_junctions", "faction_key", faction_key, limit=1)
+        if not rows:
+            return None
+        group_key = (rows[0].get("data") or {}).get("faction_group_key")
+        if not group_key:
+            return None
+        return self._row("faction_groups", str(group_key))
+
+    def _effect_bundle_title(self, bundle_key: str):
+        if not bundle_key:
+            return "", None
+        obj = self._object_by_id("effect_bundles")
+        row = self._row("effect_bundles", str(bundle_key))
+        if not row:
+            return str(bundle_key), None
+        return (self._display_for(obj, row) if obj else str(bundle_key)), row
+
+    def _faction_trait_binding(self, faction_key: str, group: bool = False) -> dict:
+        assignment = self._faction_group_row(faction_key) if group else self._faction_ruler_party(faction_key)
+        if not assignment:
+            return {"value": None, "raw": None, "found": False, "source": None}
+        data = assignment.get("data") or {}
+        bundle_key = str(data.get("effect_bundle") or "")
+        if not bundle_key:
+            return {
+                "value": None, "raw": None, "found": False, "source": assignment.get("source"),
+                "error": "派系组没有 effect_bundle" if group else "统治政党没有 effect_bundle",
+            }
+        title, bundle_row = self._effect_bundle_title(bundle_key)
+        result = {
+            "value": title or bundle_key, "raw": bundle_key, "found": True,
+            "source": assignment.get("source"),
+            "target_key": bundle_key, "link_key": bundle_key,
+            "related_source": (bundle_row or {}).get("source"),
+            "relation": "派系组 effect_bundle" if group else "统治政党 effect_bundle",
+        }
+        if group:
+            result["group_key"] = assignment["row_key"]
+        else:
+            result["party_key"] = assignment["row_key"]
+        if bundle_row is None:
+            result["error"] = "效果包不存在：%s" % bundle_key
+        return result
+
+    def _faction_trait_effect_items(self, faction_key: str, group: bool = False):
+        assignment = self._faction_group_row(faction_key) if group else self._faction_ruler_party(faction_key)
+        role = "派系组" if group else "统治政党"
+        if not assignment:
+            return [], "没有找到%s。" % role
+        bundle_key = str((assignment.get("data") or {}).get("effect_bundle") or "")
+        if not bundle_key:
+            return [], "%s没有 effect_bundle。" % role
+        title, bundle_row = self._effect_bundle_title(bundle_key)
+        description = ""
+        loc = self._loc("effect_bundles_localised_description_%s" % bundle_key)
+        if loc and loc.get("text"):
+            description = clean_loc_text(loc["text"])
+        items = []
+        effects_obj = self._object_by_id("effects")
+        for row in self._rows("effect_bundles_to_effects_junctions", "effect_bundle_key", bundle_key):
+            data = row.get("data") or {}
+            effect_key = str(data.get("effect_key") or "")
+            effect_row = self._row("effects", effect_key) if effect_key else None
+            display = (
+                self._display_for(effects_obj, effect_row)
+                if effects_obj and effect_row else effect_key
+            )
+            items.append({
+                "key": row["row_key"], "display": display, "data": data,
+                "source": row["source"], "target_object": "effects",
+                "target_key": effect_key,
+            })
+        note = "%s：%s（%s）" % (role, title or bundle_key, bundle_key)
+        if description:
+            note += " · " + description
+        if bundle_row is None:
+            note += " · 效果包不存在"
+        return items, note
+
     def _equipment_unit_items(self, column: str, equipment_key: str) -> tuple[list[dict], str]:
         land_keys = {
             row["row_key"] for row in self._rows("land_units")
@@ -670,7 +776,7 @@ class BusinessResolver:
             sec = {
                 "id": spec.get("id", ""), "name_zh": spec.get("name_zh", ""),
                 "name_en": spec.get("name_en", ""),
-                "table": target_obj.get("primary_table", ""),
+                "table": spec.get("table") or target_obj.get("primary_table", ""),
                 "columns": spec.get("columns") or [],
                 "items": [], "total": 0, "truncated": False,
                 "relation": spec.get("relation", ""), "error": None,
@@ -678,7 +784,13 @@ class BusinessResolver:
             }
             try:
                 resolver = spec.get("resolver")
-                if resolver == "faction_chains":
+                if resolver == "faction_trait_effects":
+                    faction_key = (row["data"] or {}).get("key") or row["row_key"]
+                    items, note = self._faction_trait_effect_items(str(faction_key), group=False)
+                elif resolver == "faction_group_trait_effects":
+                    faction_key = (row["data"] or {}).get("key") or row["row_key"]
+                    items, note = self._faction_trait_effect_items(str(faction_key), group=True)
+                elif resolver == "faction_chains":
                     items, note = self._faction_available_chain_items(row, campaign)
                 elif resolver == "chain_factions":
                     items, note = self._chain_available_faction_items(row["row_key"], campaign)
@@ -812,6 +924,19 @@ class BusinessResolver:
                 }
             return {"value": None, "raw": None, "found": False, "source": target["source"],
                     "relation": rid, "target_key": target["row_key"], "error": "目标列不存在：%s" % col}
+
+        if kind in ("faction_trait", "faction_group_trait"):
+            if table_name != "factions":
+                return {
+                    "value": None, "raw": None, "found": False, "source": row_source,
+                    "error": "派系特性只能从 factions 主行读取",
+                }
+            faction_key = str((data or {}).get("key") or "")
+            if not faction_key:
+                return {"value": None, "raw": None, "found": False, "source": row_source}
+            return self._faction_trait_binding(
+                faction_key, group=(kind == "faction_group_trait")
+            )
 
         if kind == "loc":
             candidates = []
@@ -1410,6 +1535,7 @@ class BusinessResolver:
                 "related_source": result.get("related_source"),
                 "relation": result.get("relation"),
                 "target_key": result.get("target_key"),
+                "link_key": result.get("link_key"),
                 "related_key": result.get("related_key"),
                 "inputs": result.get("inputs") or [],
                 "items": result.get("items") or [],
@@ -1492,6 +1618,28 @@ class BusinessResolver:
                 "kind": "db", "table": (rel or {}).get("to_table"),
                 "column": binding.get("column"), "relation": binding.get("relation"),
                 "editable": False, "reason": "目标行不可用",
+            }
+        if kind in ("faction_trait", "faction_group_trait"):
+            group = kind == "faction_group_trait"
+            target_table = "faction_groups" if group else "political_parties"
+            target_row = result.get("group_key" if group else "party_key")
+            if not target_row:
+                return {
+                    "kind": "db", "table": target_table, "column": "effect_bundle",
+                    "editable": False,
+                    "reason": "没有找到派系组" if group else "没有找到统治政党",
+                }
+            input_spec = self._input_spec(target_table, "effect_bundle")
+            input_spec["limit"] = 2000
+            return {
+                "kind": "db", "table": target_table, "row_key": target_row,
+                "column": "effect_bundle", "editable": True, "input": input_spec,
+                "initial_value": result.get("raw") or "",
+                "note": (
+                    "修改派系组的 effect_bundle 会影响同一组所有派系。"
+                    if group else
+                    "界面显示的派系特性来自统治政党的 effect_bundle；修改会影响使用该政党的派系。"
+                ),
             }
         if kind == "loc":
             spec = {
