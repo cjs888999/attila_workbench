@@ -662,6 +662,16 @@ class Workbench:
             cfgmod.save_project_edit_layer(project_id, None)
         return result
 
+    def project_remove_change(self, project_id: str, change_id) -> dict:
+        if not str(project_id or "").strip():
+            raise ValueError("缺少工程 ID")
+        return self.projects.remove_change(project_id, int(change_id))
+
+    def project_remove_operation(self, project_id: str, operation_id) -> dict:
+        if not str(project_id or "").strip():
+            raise ValueError("缺少工程 ID")
+        return self.projects.remove_operation(project_id, int(operation_id))
+
     def project_rebase(self, project_id: str, snapshot_id: str | None = None) -> dict:
         if self.jobs.busy():
             raise ValueError("有导入任务正在运行，请等待任务结束再重新对齐基线")

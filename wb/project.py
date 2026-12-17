@@ -2012,6 +2012,74 @@ class ProjectManager:
         finally:
             conn.close()
 
+    def remove_change(self, project_id: str, change_id: int) -> dict:
+        conn = self._open(project_id, readonly=False)
+        try:
+            row = conn.execute("SELECT * FROM changes WHERE id=?", (int(change_id),)).fetchone()
+            if not row:
+                raise ProjectError("找不到改动：%s" % change_id)
+            operation_id = row["operation_id"]
+            conn.execute("DELETE FROM changes WHERE id=?", (int(change_id),))
+            removed_operation = False
+            if operation_id:
+                remaining = conn.execute(
+                    "SELECT COUNT(*) FROM changes WHERE operation_id=?", (operation_id,)
+                ).fetchone()[0]
+                remaining += conn.execute(
+                    "SELECT COUNT(*) FROM file_changes WHERE operation_id=?", (operation_id,)
+                ).fetchone()[0]
+                if remaining == 0:
+                    conn.execute("DELETE FROM operations WHERE id=?", (operation_id,))
+                    removed_operation = True
+            revision = self._bump_revision(conn, "change_removed", {
+                "change_id": int(change_id), "layer_id": row["layer_id"],
+                "operation_id": operation_id, "table_name": row["table_name"],
+                "row_key": row["row_key"], "column_name": row["column_name"],
+                "removed_operation": removed_operation,
+            })
+            conn.commit()
+            return {
+                "change_id": int(change_id), "operation_id": operation_id,
+                "removed_operation": removed_operation, "revision": revision,
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def remove_operation(self, project_id: str, operation_id: int) -> dict:
+        conn = self._open(project_id, readonly=False)
+        try:
+            operation_id = int(operation_id)
+            op = conn.execute(
+                "SELECT * FROM operations WHERE id=?", (operation_id,)
+            ).fetchone()
+            if not op:
+                raise ProjectError("找不到操作：%s" % operation_id)
+            change_count = conn.execute(
+                "DELETE FROM changes WHERE operation_id=?", (operation_id,)
+            ).rowcount
+            file_count = conn.execute(
+                "DELETE FROM file_changes WHERE operation_id=?", (operation_id,)
+            ).rowcount
+            conn.execute("DELETE FROM operations WHERE id=?", (operation_id,))
+            revision = self._bump_revision(conn, "operation_removed", {
+                "operation_id": operation_id, "layer_id": op["layer_id"],
+                "name": op["name"] or "", "change_count": change_count,
+                "file_count": file_count,
+            })
+            conn.commit()
+            return {
+                "operation_id": operation_id, "earlier_change_count": change_count,
+                "file_count": file_count, "revision": revision,
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
     def _coerce(self, field_type: str, value):
         if value is None:
             return None

@@ -12,6 +12,8 @@
     layer_toggled: '开关变更层',
     layer_reverted: '撤回变更层',
     changes_added: '新增改动',
+    change_removed: '移除改动',
+    operation_removed: '移除操作',
     files_changed: '新增文件改动',
     import_pack_added: '导入 pack',
     business_operation: '业务操作',
@@ -326,6 +328,10 @@
         return `层 #${d.layer_id || '—'} · ${d.name || ''} · ${d.source_type || ''}`;
       case 'changes_added':
         return `层 #${d.layer_id || '—'} · ${(d.change_ids || []).length} 条改动`;
+      case 'change_removed':
+        return `层 #${d.layer_id || '—'} · 移除改动 #${d.change_id || '—'}${d.removed_operation ? ' · 空操作已移除' : ''}`;
+      case 'operation_removed':
+        return `层 #${d.layer_id || '—'} · 移除操作 #${d.operation_id || '—'} · ${d.name || ''} · 字段 ${AP.fmtCount(d.change_count || 0)} / 文件 ${AP.fmtCount(d.file_count || 0)}`;
       case 'layer_toggled':
         return `层 #${d.layer_id || '—'} · ${d.enabled ? '启用' : '停用'}`;
       case 'layer_reverted':
@@ -398,7 +404,7 @@
         const oldVal = parseJson(c.old_value_json, null);
         const newVal = parseJson(c.new_value_json, null);
         const column = c.column_name && c.column_name !== '*' ? c.column_name : '整行';
-        return `<div class="diff-line"><span class="mono">${esc(column)}</span>: ${esc(shortText(oldVal, 80))} → ${esc(shortText(newVal, 80))}</div>`;
+        return `<div class="diff-line"><span class="mono">${esc(column)}</span>: ${esc(shortText(oldVal, 80))} → ${esc(shortText(newVal, 80))} <button class="btn btn-sm btn-ghost" data-proj-remove-change="${esc(c.id)}" title="只移除这条字段改动">移除</button></div>`;
       }).join('');
       return `<details class="relation-card" style="margin-top:6px">
         <summary class="small" style="cursor:pointer"><span class="tag modified">${esc(action)}</span> ${target} <span class="faint">${AP.fmtCount(row.change_count || 0)} 个字段</span></summary>
@@ -408,7 +414,10 @@
     return `<div class="card relation-card operation-card" style="margin-bottom:8px">
       <div class="relation-head">
         <div><span class="tag">${esc(sourceLabel)}</span> <b>${esc(op.name || op.kind || '操作')}</b></div>
-        <div class="faint small">${AP.fmtCount(op.row_count || 0)} 行 · ${AP.fmtCount(op.change_count || 0)} 个字段${op.file_count ? ' · ' + AP.fmtCount(op.file_count) + ' 个文件' : ''} · ${esc(AP.fmtDate(op.created_at))}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="faint small">${AP.fmtCount(op.row_count || 0)} 行 · ${AP.fmtCount(op.change_count || 0)} 个字段${op.file_count ? ' · ' + AP.fmtCount(op.file_count) + ' 个文件' : ''} · ${esc(AP.fmtDate(op.created_at))}</div>
+          <button class="btn btn-sm btn-danger" data-proj-remove-operation="${esc(op.id)}" title="移除整个操作，包括其中所有字段和文件改动">移除操作</button>
+        </div>
       </div>
       ${op.source_detail ? `<div class="faint small" style="margin-top:4px" title="${esc(op.source_detail)}">${esc(shortText(op.source_detail, 180))}</div>` : ''}
       <details class="small" style="margin-top:6px"><summary class="muted" style="cursor:pointer">展开 ${AP.fmtCount(op.row_count || 0)} 条行改动${op.file_count ? ' / ' + AP.fmtCount(op.file_count) + ' 个文件' : ''}</summary>${rows}${fileRows ? `<div style="margin-top:6px">${fileRows}</div>` : ''}</details>
@@ -890,6 +899,16 @@
     AP.$$('[data-verify-export]', root).forEach((btn) => btn.addEventListener('click', () => {
       verifyExportRecord(s, Number(btn.dataset.verifyExport), btn);
     }));
+    AP.$$('[data-proj-remove-change]', root).forEach((btn) => btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      confirmRemoveProjectChange(detail, Number(btn.dataset.projRemoveChange), s);
+    }));
+    AP.$$('[data-proj-remove-operation]', root).forEach((btn) => btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      confirmRemoveProjectOperation(detail, Number(btn.dataset.projRemoveOperation), s);
+    }));
     AP.$$('[data-proj-action]', root).forEach((btn) => btn.addEventListener('click', async () => {
       const action = btn.dataset.projAction;
       const layerId = Number(btn.dataset.layerId);
@@ -1272,6 +1291,71 @@
             close();
             AP.toast('变更层已撤回', 'success');
             await refreshAfterSessionChange();
+            await AP.renderView();
+          },
+        },
+      ],
+    });
+  }
+
+  function confirmRemoveProjectChange(detail, changeId, s) {
+    const change = (detail.changes || []).find((item) => Number(item.id) === Number(changeId));
+    if (!change) {
+      AP.toast('找不到这条改动，可能已经被刷新', 'error');
+      return;
+    }
+    const oldVal = parseJson(change.old_value_json, null);
+    const newVal = parseJson(change.new_value_json, null);
+    const target = change.kind === 'loc'
+      ? `loc ${change.row_key}`
+      : `${change.table_name} / ${change.row_key}${change.column_name && change.column_name !== '*' ? ' / ' + change.column_name : ''}`;
+    const operation = (detail.operations || []).find((op) => Number(op.id) === Number(change.operation_id));
+    AP.showModal({
+      title: '移除这条改动？',
+      subtitle: `改动 #${change.id} · ${target}`,
+      html: `<div class="notice warn">只会从工程里删除这条改动记录，不会修改游戏文件。${operation ? `它属于操作「${esc(operation.name || operation.kind || '')}」（#${operation.id}）；如果这是该操作最后一条改动，操作记录也会一并移除。` : ''}移除后预览和导出会按新状态重新计算。</div>
+        <div class="small" style="margin-top:8px"><div>原值：<span class="mono">${esc(shortText(oldVal, 120))}</span></div><div>新值：<span class="mono">${esc(shortText(newVal, 120))}</span></div></div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '移除', danger: true,
+          onClick: async (close) => {
+            const result = await AP.post('/api/project/changes/remove', {
+              project_id: s.currentId, change_id: change.id,
+            });
+            close();
+            AP.toast(result.removed_operation ? '改动已移除，空操作也已移除' : '改动已移除', 'success');
+            await refreshAfterSessionChange();
+            s.detail = null;
+            await AP.renderView();
+          },
+        },
+      ],
+    });
+  }
+
+  function confirmRemoveProjectOperation(detail, operationId, s) {
+    const op = (detail.operations || []).find((item) => Number(item.id) === Number(operationId));
+    if (!op) {
+      AP.toast('找不到这个操作，可能已经被刷新', 'error');
+      return;
+    }
+    AP.showModal({
+      title: '移除整个操作？',
+      subtitle: `操作 #${op.id} · ${op.name || op.kind || '未命名操作'}`,
+      html: `<div class="notice warn">只会从工程里删除这个操作及其 ${AP.fmtCount(op.change_count || 0)} 条字段改动${op.file_count ? '、' + AP.fmtCount(op.file_count) + ' 个文件改动' : ''}，不会修改游戏文件。移除后预览和导出会按新状态重新计算；操作中的改动记录不会保留。</div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '移除操作', danger: true,
+          onClick: async (close) => {
+            await AP.post('/api/project/operations/remove', {
+              project_id: s.currentId, operation_id: op.id,
+            });
+            close();
+            AP.toast('操作已移除', 'success');
+            await refreshAfterSessionChange();
+            s.detail = null;
             await AP.renderView();
           },
         },

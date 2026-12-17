@@ -304,6 +304,12 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/project/changes":
                 self.send_json(wb.project_add_changes(
                     str(body.get("project_id", "")), body.get("layer_id"), body.get("changes")))
+            elif path == "/api/project/changes/remove":
+                self.send_json(wb.project_remove_change(
+                    str(body.get("project_id", "")), body.get("change_id")))
+            elif path == "/api/project/operations/remove":
+                self.send_json(wb.project_remove_operation(
+                    str(body.get("project_id", "")), body.get("operation_id")))
             elif path == "/api/project/file-changes":
                 self.send_json(wb.project_add_file_changes(
                     str(body.get("project_id", "")), body.get("layer_id"),
