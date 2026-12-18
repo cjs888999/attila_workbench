@@ -3155,13 +3155,17 @@ class ProjectManager:
                 baseline_conn.close()
 
     def add_import_pack_layer(self, project_id: str, name: str, source_detail: str,
-                              changes: list[dict], operation: dict | None = None,
+                              changes: list[dict] | None = None,
+                              files: list[dict] | None = None,
+                              operation: dict | None = None,
                               description: str = "") -> dict:
         """在一个事务里创建导入层、操作和全部差异改动，失败时整体回滚。"""
         name = (name or "").strip()
         if not name:
             raise ProjectError("变更层名称不能为空")
-        if not isinstance(changes, list) or not changes:
+        changes = changes if isinstance(changes, list) else []
+        files = files if isinstance(files, list) else []
+        if not changes and not files:
             raise ProjectError("没有可导入的改动")
         source_type = "import_pack"
         if source_type not in SOURCE_TYPES:
@@ -3195,9 +3199,48 @@ class ProjectManager:
             )
             added = self._apply_changes_to_layer(
                 conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id)
+            added_files = []
+            now = now_iso()
+            for raw in files:
+                if not isinstance(raw, dict):
+                    raise ProjectError("文件改动必须是对象")
+                path = normalize_file_path(raw.get("path"))
+                op = str(raw.get("operation") or "replace").strip().lower()
+                if op not in ("add", "replace", "delete"):
+                    raise ProjectError("文件改动只支持 add / replace / delete：%s" % op)
+                content = raw.get("content")
+                if op == "delete":
+                    content = None
+                    size = 0
+                    sha = None
+                else:
+                    if content is None:
+                        raise ProjectError("文件内容不能为空：%s" % path)
+                    if isinstance(content, str):
+                        content = content.encode("utf-8")
+                    content = bytes(content)
+                    size = len(content)
+                    sha = hashlib.sha256(content).hexdigest()
+                if content is not None and sha:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO file_blobs(sha256,content,size,created_at) VALUES(?,?,?,?)",
+                        (sha, sqlite3.Binary(content), size, now),
+                    )
+                cur = conn.execute(
+                    "INSERT INTO file_changes(layer_id,operation_id,path,operation,content_sha256,size,created_at) "
+                    "VALUES(?,?,?,?,?,?,?)",
+                    (layer_id, operation_id, path, op, sha, size, now),
+                )
+                added_files.append({
+                    "id": cur.lastrowid, "path": path, "operation": op,
+                    "size": size, "sha256": sha,
+                })
             self._bump_revision(conn, "import_pack_added", {
                 "layer_id": layer_id, "operation_id": operation_id,
                 "change_ids": [c["id"] for c in added],
+                "file_change_ids": [f["id"] for f in added_files],
+                "file_count": len(added_files),
+                "paths": [f["path"] for f in added_files],
                 "source_detail": source_detail or "",
             })
             conn.commit()
@@ -3205,6 +3248,7 @@ class ProjectManager:
                 "layer": dict(self._layer(conn, layer_id)),
                 "operation_id": operation_id,
                 "changes": added,
+                "files": added_files,
                 "revision": int(_meta_get(conn, "revision", "0")),
             }
         except Exception:

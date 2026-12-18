@@ -6,7 +6,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from .ingest import _pack_file_inventory, _read_pack_into_cache
+from .ingest import _pack_file_inventory, _read_pack_into_cache, read_index
 from .ingest_cache import CacheStore
 from .project import ProjectError, ProjectOverlay, _meta_all
 from .util import make_row_key, sha256_file, sha256_text
@@ -19,14 +19,47 @@ def _unsupported_message(unsupported: list[str]) -> str:
 
 
 def _validate_inventory(inventory: dict) -> None:
-    unsupported = list(inventory.get("other_files") or []) + list(inventory.get("unparsed_db") or [])
+    unsupported = list(inventory.get("unparsed_db") or [])
     if unsupported:
         raise ProjectError(
-            "导入 pack 目前只支持只包含 DB 表和 text/db/*.loc 的包；"
-            "发现其他资源，已拒绝导入：%s" % _unsupported_message(unsupported)
+            "导入 pack 目前支持 DB 表、text/db/*.loc 和其他资源文件；"
+            "以下 db/ 文件无法解析，仍拒绝导入：%s" % _unsupported_message(unsupported)
         )
-    if not inventory.get("db_files") and not inventory.get("loc_files"):
-        raise ProjectError("pack 中没有 DB 表或 loc 文件，无法导入")
+    if (not inventory.get("db_files") and not inventory.get("loc_files")
+            and not inventory.get("other_files")):
+        raise ProjectError("pack 中没有 DB 表、loc 或其他资源文件，无法导入")
+
+
+def _read_pack_resource_files(pack_path: Path, paths: list[str]) -> list[dict]:
+    """读取 pack 中非 DB/loc 资源；当前只支持未设置压缩/特殊标记的 pack。"""
+    if not paths:
+        return []
+    try:
+        idx = read_index(str(pack_path))
+    except Exception as exc:
+        raise ProjectError("无法读取资源文件索引：%s" % exc)
+    flags = int(idx.get("flags") or 0)
+    if flags:
+        raise ProjectError("资源文件导入暂不支持带压缩/特殊标记的 pack（flags=0x%X）" % flags)
+    offsets: dict[str, tuple[int, int]] = {}
+    offset = int(idx.get("data_start") or 0)
+    for size, inner in idx.get("entries") or []:
+        offsets[str(inner).replace("\\", "/").casefold()] = (offset, int(size))
+        offset += int(size)
+    files = []
+    with pack_path.open("rb") as handle:
+        for raw_path in paths:
+            path = str(raw_path).replace("\\", "/")
+            item = offsets.get(path.casefold())
+            if item is None:
+                raise ProjectError("pack 中找不到资源文件：%s" % path)
+            start, size = item
+            handle.seek(start)
+            content = handle.read(size)
+            if len(content) != size:
+                raise ProjectError("资源文件读取不完整：%s" % path)
+            files.append({"path": path, "operation": "replace", "content": content})
+    return files
 
 
 def _file_rows(cache: CacheStore, cache_key: str, table: str, file_path: str) -> dict[str, dict]:
@@ -129,6 +162,9 @@ def import_pack(manager, project_id: str, pack_path: str | Path) -> dict:
     except Exception as exc:
         raise ProjectError("无法读取 pack 索引：%s" % exc)
     _validate_inventory(inventory)
+    resource_files = _read_pack_resource_files(
+        pack_path, list(inventory.get("other_files") or [])
+    )
 
     from .reimport import _build_defs
 
@@ -161,6 +197,7 @@ def import_pack(manager, project_id: str, pack_path: str | Path) -> dict:
             "pack_type": inventory.get("pack_type"), "pack_magic": inventory.get("magic"),
             "file_count": inventory.get("file_count"), "size": inventory.get("size"),
             "db_files": inventory.get("db_files", []), "loc_files": inventory.get("loc_files", []),
+            "resource_files": [f["path"] for f in resource_files],
             "resource_only": 0, "sha256": actual_sha, "schema_fingerprint": schema_fp,
         }
         cache_key = sha256_text("%s|%s|%s|v1" % (actual_sha, schema_fp, rpfm_version))
@@ -215,13 +252,14 @@ def import_pack(manager, project_id: str, pack_path: str | Path) -> dict:
         loc_changes, loc_key_count = _build_loc_changes(overlay, cache, cache_key, loc_files)
         changes.extend(loc_changes)
 
-        if not changes:
+        if not changes and not resource_files:
             raise ProjectError("pack 与当前工程生效数据没有差异，未创建变更层")
 
         name = "导入：%s" % pack_path.name
         target_meta = {
             "pack_path": str(pack_path), "sha256": actual_sha,
             "tables": len(db_tables), "loc_files": len(loc_files), "loc_keys": loc_key_count,
+            "resource_files": len(resource_files),
         }
         operation = {
             "kind": "import_pack", "name": name, "source_type": "import_pack",
@@ -229,11 +267,14 @@ def import_pack(manager, project_id: str, pack_path: str | Path) -> dict:
         }
         result = manager.add_import_pack_layer(
             project_id, name, str(pack_path), changes, operation=operation,
-            description="由已有 pack 导入；仅接受 DB 表和 loc 的 pack。"
-                        "fragment 按行覆盖，datacore 按整表替换；差异基于导入时工程生效数据生成。",
+            files=resource_files,
+            description="由已有 pack 导入；支持 DB 表、text/db/*.loc 和其他资源文件。"
+                        "fragment 按行覆盖，datacore 按整表替换；资源文件按内部路径写入文件改动；"
+                        "差异基于导入时工程生效数据生成。",
         )
         stats = {
             "tables": len(db_tables), "loc_files": len(loc_files), "loc_keys": loc_key_count,
+            "resource_files": len(resource_files),
             "changes": len(changes),
             "insert": sum(1 for c in changes if c.get("operation") == "insert"),
             "update": sum(1 for c in changes if c.get("operation") == "update"),

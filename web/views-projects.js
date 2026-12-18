@@ -329,6 +329,10 @@
         return `层 #${d.layer_id || '—'} · ${d.name || ''} · ${d.source_type || ''}`;
       case 'changes_added':
         return `层 #${d.layer_id || '—'} · ${(d.change_ids || []).length} 条改动${(d.file_change_ids || d.paths || []).length ? ' · ' + AP.fmtCount((d.file_change_ids || d.paths || []).length) + ' 个文件' : ''}${note}`;
+      case 'import_pack_added': {
+        const files = (d.file_change_ids || d.paths || []).length;
+        return `层 #${d.layer_id || '—'} · ${(d.change_ids || []).length} 条改动${files ? ' · ' + AP.fmtCount(files) + ' 个文件' : ''}${note}`;
+      }
       case 'files_changed':
         return `层 #${d.layer_id || '—'} · ${AP.fmtCount((d.paths || []).length)} 个文件${note}`;
       case 'change_removed':
@@ -996,9 +1000,9 @@
         <div class="field">
           <label class="field-label">pack 文件</label>
           <input id="import-pack-path" class="input mono" value="${esc(selectedPath || '')}" autocomplete="off">
-          <div class="field-hint">只接受只包含 DB 表和 text/db/*.loc 的 pack；包含 startpos、模型、variantmesh、UI、脚本等其他文件时会拒绝导入。</div>
+          <div class="field-hint">支持 DB 表、text/db/*.loc，以及 startpos、脚本、VMD、模型、UI 等其他资源；资源文件按内部路径写入导入层；无法解析的 db/ 文件和带压缩/特殊标记 pack 的资源文件仍会拒绝。</div>
         </div>
-        <div class="notice">导入后会新增一个来源为「导入已有 pack」的变更层，并设为当前编辑层；原 pack 不会被修改，现有工程层保留。fragment 按行覆盖，datacore 按整表替换，差异基于导入时工程生效数据生成。</div>
+        <div class="notice">导入后会新增一个来源为「导入已有 pack」的变更层，并设为当前编辑层；原 pack 不会被修改，现有工程层保留。fragment 按行覆盖，datacore 按整表替换，差异基于导入时工程生效数据生成；其他资源文件按内部路径写入文件改动。</div>
       </div>`,
       actions: [
         { label: '取消' },
@@ -1011,7 +1015,7 @@
             const result = await AP.post('/api/project/import-pack', { project_id: s.currentId, path });
             close();
             const st = result.stats || {};
-            AP.toast(`已导入：表 ${AP.fmtCount(st.tables || 0)}，loc key ${AP.fmtCount(st.loc_keys || 0)}，改动 ${AP.fmtCount(st.changes || 0)}（新增 ${AP.fmtCount(st.insert || 0)} / 修改 ${AP.fmtCount(st.update || 0)} / 删除 ${AP.fmtCount(st.delete || 0)}）`, 'success', { ms: 7000 });
+            AP.toast(`已导入：表 ${AP.fmtCount(st.tables || 0)}，loc key ${AP.fmtCount(st.loc_keys || 0)}，资源文件 ${AP.fmtCount(st.resource_files || 0)}，改动 ${AP.fmtCount(st.changes || 0)}（新增 ${AP.fmtCount(st.insert || 0)} / 修改 ${AP.fmtCount(st.update || 0)} / 删除 ${AP.fmtCount(st.delete || 0)}）`, 'success', { ms: 7000 });
             await refreshAfterSessionChange();
             s.detail = null;
             await AP.renderView();

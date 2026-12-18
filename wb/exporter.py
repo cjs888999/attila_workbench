@@ -11,8 +11,10 @@ import hashlib
 import json
 import re
 import sqlite3
+import tempfile
 from pathlib import Path
 
+from . import config as cfgmod
 from .project import ProjectError, ProjectOverlay, _meta_all, _meta_get, _set_meta
 from .util import compact_json, make_row_key, now_iso, sha256_file
 
@@ -266,7 +268,10 @@ def export_project(manager, project_id: str, ignore_errors: bool = False) -> dic
                         "pack": pack_key, "path": loc_path,
                         "edits": [{"op": "insert", "values": {"key": row["key"], "text": row["text"]}}],
                     }, timeout=900)
+            large_plans = [plan for plan in file_plans if len(plan["content"]) > 512 * 1024]
             for plan in file_plans:
+                if len(plan["content"]) > 512 * 1024:
+                    continue
                 _call(session, "write_file", {
                     "pack": pack_key,
                     "path": plan["path"],
@@ -275,6 +280,20 @@ def export_project(manager, project_id: str, ignore_errors: bool = False) -> dic
                         "base64": base64.b64encode(plan["content"]).decode("ascii"),
                     },
                 }, timeout=1800)
+            if large_plans:
+                # RPFM MCP 的 HTTP 请求有体积上限，6-7MB 的 startpos 用 base64 直接
+                # write_file 会得到 413。大文件先落到工作区临时文件，再让 RPFM 从磁盘读入。
+                with tempfile.TemporaryDirectory(prefix="export_files_", dir=str(cfgmod.CACHE_DIR)) as tmpdir:
+                    paths = []
+                    pack_paths = []
+                    for index, plan in enumerate(large_plans):
+                        staged = Path(tmpdir) / ("%06d.bin" % index)
+                        staged.write_bytes(plan["content"])
+                        paths.append(str(staged))
+                        pack_paths.append(plan["path"])
+                    _call(session, "add_files_from_disk", {
+                        "pack": pack_key, "paths": paths, "pack_paths": pack_paths,
+                    }, timeout=1800)
             save = _call(session, "save_pack", {"pack": pack_key, "path": str(final_path)}, timeout=1800)
             _call(session, "close_pack", {"pack": pack_key}, timeout=900)
 
