@@ -500,12 +500,35 @@
       const truncated = group.truncated
         ? `<div class="faint small" style="margin-top:6px">只显示前 ${AP.fmtCount((group.items || []).length)} 行，共 ${AP.fmtCount(group.total || 0)} 行。</div>`
         : '';
+      const assets = [];
+      const seenAssets = new Set();
+      for (const item of group.items || []) {
+        for (const match of item.resource_matches || []) {
+          for (const asset of match.assets || []) {
+            if (!asset.path || seenAssets.has(asset.path)) continue;
+            seenAssets.add(asset.path);
+            assets.push({ ...asset, field: match.label || match.column || '', value: match.value || '' });
+          }
+        }
+      }
+      const assetsHtml = assets.length
+        ? `<div class="model-field-assets"><span class="faint small">模型资源匹配：</span>${assets.slice(0, 30).map((asset) => {
+          const preview = (asset.kind === 'rigid' || asset.kind === 'component')
+            ? `<button class="btn btn-sm" title="3D 预览" data-model-field-preview
+                data-model-field-preview-path="${esc(asset.path)}"
+                data-model-field-preview-kind="${esc(asset.kind)}"
+                data-model-field-preview-title="${esc(asset.name || asset.path)}">3D</button>`
+            : '';
+          return `<span class="model-field-asset"><span class="faint small">${esc(asset.field)}：</span>
+            <button class="btn btn-sm btn-ghost" data-model-field-asset="${esc(asset.path)}">${esc(asset.name || asset.path)}</button>${preview}</span>`;
+        }).join('')}${assets.length > 30 ? '<span class="faint small">…</span>' : ''}</div>`
+        : '';
       return `<div class="model-field-group">
         <div class="section-head" style="margin-bottom:6px">
           <div><h3 class="section-title" style="font-size:14px">${esc(group.name_zh || group.table || '模型字段')}</h3>
             <div class="section-sub">${esc(group.table || '')}${group.match_column ? ' · ' + esc(group.match_column) + ' = ' + esc(group.match_value || '') : ''}</div></div>
         </div>
-        ${table}${truncated}
+        ${table}${assetsHtml}${truncated}
       </div>`;
     }).join('');
   }
@@ -601,6 +624,22 @@
       btn.addEventListener('click', () => {
         if (btn.dataset.modelOpenObject && btn.dataset.modelObjectKey) {
           openBusinessObject(btn.dataset.modelOpenObject, btn.dataset.modelObjectKey);
+        }
+      });
+    });
+    card.querySelectorAll('[data-model-field-asset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (AP.modelViews && AP.modelViews.openAsset) AP.modelViews.openAsset(btn.dataset.modelFieldAsset);
+      });
+    });
+    card.querySelectorAll('[data-model-field-preview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (AP.modelPreview && AP.modelPreview.open) {
+          AP.modelPreview.open(
+            btn.dataset.modelFieldPreviewPath,
+            btn.dataset.modelFieldPreviewKind,
+            btn.dataset.modelFieldPreviewTitle,
+          );
         }
       });
     });

@@ -673,6 +673,19 @@ textarea.input { min-height: 64px; resize: vertical; line-height: 1.5; }
 .model-field-group:last-child {
   margin-bottom: 0;
 }
+.model-field-assets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.model-field-asset {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
 .model-preview-wrap {
   display: grid;
   gap: 8px;

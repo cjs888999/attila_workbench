@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import bisect
 import json
 import os
 import sqlite3
@@ -3174,8 +3175,55 @@ class Workbench:
             })
         return warnings
 
+    def _model_field_asset_index(self, view) -> tuple[list, list[str]]:
+        entries = self._model_asset_entries(view)
+        ordered = sorted(
+            (((entry.get("name") or "").casefold(), entry) for entry in entries),
+            key=lambda item: item[0],
+        )
+        return ordered, [item[0] for item in ordered]
+
+    def _model_field_asset_matches(self, ordered: list, names: list[str],
+                                   value, limit: int = 6) -> list[dict]:
+        text = str(value or "").strip().casefold()
+        if len(text) < 3:
+            return []
+        index = bisect.bisect_left(names, text)
+        matches = []
+        seen = set()
+        while index < len(names) and names[index].startswith(text):
+            entry = ordered[index][1]
+            path = str(entry.get("path") or "")
+            if path and path not in seen:
+                seen.add(path)
+                matches.append({
+                    "path": path, "name": entry.get("name") or "",
+                    "kind": entry.get("kind") or "",
+                })
+                if len(matches) >= limit:
+                    break
+            index += 1
+        return matches
+
     def _model_field_groups(self, view, object_id: str, key: str, binding: dict) -> list[dict]:
         groups = []
+        asset_ordered, asset_names = self._model_field_asset_index(view)
+
+        def matches_for(data, fields):
+            matches = []
+            for field in fields:
+                column = str(field.get("column") or "")
+                raw = data.get(column)
+                if raw is None or raw == "":
+                    continue
+                found = self._model_field_asset_matches(asset_ordered, asset_names, raw)
+                if found:
+                    matches.append({
+                        "column": column, "label": field.get("label") or column,
+                        "value": raw, "assets": found,
+                    })
+            return matches
+
         for section in binding.get("sections") or []:
             if not isinstance(section, dict):
                 continue
@@ -3209,6 +3257,7 @@ class Workbench:
                     "row_key": row_key,
                     "values": values,
                     "source": source_row.get("source"),
+                    "resource_matches": matches_for(data, fields),
                 })
             items.sort(key=lambda item: tuple(str(item["values"].get(c) or "") for c in label_columns))
             groups.append({
@@ -3257,6 +3306,7 @@ class Workbench:
                 "label_columns": [],
                 "items": ([{
                     "row_key": str(key), "values": values, "source": row.get("source"),
+                    "resource_matches": matches_for(data, fields),
                 }] if row.get("present") else []),
                 "total": 1 if row.get("present") else 0,
                 "truncated": False,
