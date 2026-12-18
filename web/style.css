@@ -695,6 +695,27 @@ textarea.input { min-height: 64px; resize: vertical; line-height: 1.5; }
 .startpos-cleanup-item:last-child {
   border-bottom: none;
 }
+
+/* ---------- 动作 ---------- */
+.action-tag-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.action-fragment-list {
+  display: grid;
+  gap: 4px;
+}
+.action-fragment-item {
+  min-width: 0;
+}
+.action-fragment-item .tag {
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+  word-break: break-all;
+}
 .model-slot-table td {
   vertical-align: top;
 }

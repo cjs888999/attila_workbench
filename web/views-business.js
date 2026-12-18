@@ -376,10 +376,12 @@
   function modelContextHtml(info) {
     const fields = ((info.context || {}).fields) || [];
     if (!fields.length) return '';
-    return `<div class="model-context">${fields.map((field) => (
-      `<span class="model-context-item"><span class="faint small">${esc(field.label || field.column || '')}</span>
-        <span class="mono small">${esc(AP.fmtVal(field.display !== undefined ? field.display : field.value))}</span></span>`
-    )).join('')}</div>`;
+    return `<div class="model-context">${fields.map((field) => {
+      const actionName = field.column === 'man_animation' ? String(field.value || '') : '';
+      return `<span class="model-context-item"><span class="faint small">${esc(field.label || field.column || '')}</span>
+        <span class="mono small">${esc(AP.fmtVal(field.display !== undefined ? field.display : field.value))}</span>
+        ${actionName ? `<button class="btn btn-sm btn-ghost" data-action-open="${esc(actionName)}" title="打开动作详情">动作页</button>` : ''}</span>`;
+    }).join('')}</div>`;
   }
 
   function modelWarningsHtml(warnings) {
@@ -721,6 +723,13 @@
       btn.addEventListener('click', () => {
         if (btn.dataset.modelOpenObject && btn.dataset.modelObjectKey) {
           openBusinessObject(btn.dataset.modelOpenObject, btn.dataset.modelObjectKey);
+        }
+      });
+    });
+    card.querySelectorAll('[data-action-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (AP.actionViews && AP.actionViews.openAction) {
+          AP.actionViews.openAction(btn.dataset.actionOpen);
         }
       });
     });

@@ -30,6 +30,7 @@ from .resources import ResourceCatalog, build_preview, resource_type
 from .snapshot import SnapshotRegistry, meta_dict
 from . import ui_tools
 from . import models as model_tools
+from . import actions as action_tools
 from . import model_preview as model_preview_tools
 from .util import key_text, make_row_key
 
@@ -45,6 +46,7 @@ def _json_path_for(column: str) -> str:
 
 STARTPOS_CAMPAIGNS = ("main_attila", "bel_attila", "cha_attila", "pro_attila")
 STARTPOS_MIN_MAIN_BYTES = 5_000_000
+ANIMATION_TABLES_PATH = "animations/animation_tables/animation_tables.txt"
 
 
 class Workbench:
@@ -2545,6 +2547,131 @@ class Workbench:
                 "rigid_count": len(rigid_paths), "gltf": gltf,
                 "snapshot": view["sid"], "project_id": view.get("project_id"),
                 "cached": False,
+            }
+
+    # ---------- 动作表 ----------
+
+    def _animation_tables_in_view(self, view):
+        content, source, change = self._view_resource_content(view, ANIMATION_TABLES_PATH)
+        if content is None:
+            raise ValueError("当前快照/工程缺少动作表文件：%s" % ANIMATION_TABLES_PATH)
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = content.decode("utf-8", errors="replace")
+        tables = action_tools.parse_animation_tables(text)
+        if not tables:
+            raise ValueError("动作表文件没有解析到 animation_table：%s" % ANIMATION_TABLES_PATH)
+        return tables, source, change
+
+    def _animation_tables_payload(self, view, q: str = ""):
+        tables, source, change = self._animation_tables_in_view(view)
+        land_rows = self._view_table_rows(view, "land_units")
+        main_rows = self._view_table_rows(view, "main_units")
+        usage = action_tools.group_usage(land_rows, main_rows)
+        query = str(q or "").strip().casefold()
+        items = []
+        for table in tables:
+            name = str(table.get("name") or "")
+            fragments = table.get("fragments") or []
+            units = usage.get(name, [])
+            unit_keys = []
+            for unit in units:
+                unit_keys.append(str(unit.get("land_unit") or ""))
+                if unit.get("unit_key"):
+                    unit_keys.append(str(unit.get("unit_key") or ""))
+            haystack = " ".join([
+                name, str(table.get("skeleton_type") or ""),
+                str(table.get("skeleton_type_cinematic") or ""),
+                str(table.get("mount_table") or ""),
+                " ".join(str(fragment) for fragment in fragments),
+                " ".join(unit_keys),
+            ]).casefold()
+            if query and query not in haystack:
+                continue
+            items.append({
+                "name": name,
+                "skeleton_type": str(table.get("skeleton_type") or ""),
+                "skeleton_type_cinematic": str(table.get("skeleton_type_cinematic") or ""),
+                "mount_table": str(table.get("mount_table") or ""),
+                "fragments": [str(fragment) for fragment in fragments],
+                "fragment_count": len(fragments),
+                "fragment_tags": action_tools.fragment_tags(fragments),
+                "unit_count": len(units),
+            })
+        items.sort(key=lambda item: (-int(item.get("unit_count") or 0), item.get("name") or ""))
+        return {
+            "path": ANIMATION_TABLES_PATH,
+            "source": source,
+            "operation": change.get("operation") if isinstance(change, dict) else None,
+            "items": items,
+        }
+
+    def action_list(self, q: str = "", limit: int = 100, offset: int = 0) -> dict:
+        limit = max(1, min(int(limit or 100), 500))
+        offset = max(0, int(offset or 0))
+        with self._data_view() as view:
+            payload = self._animation_tables_payload(view, q)
+            snapshot = view.get("sid")
+            project_id = view.get("project_id")
+        items = payload.pop("items")
+        total = len(items)
+        payload.update({
+            "snapshot": snapshot, "project_id": project_id,
+            "total": total, "limit": limit, "offset": offset,
+            "items": items[offset:offset + limit],
+        })
+        return payload
+
+    def action_detail(self, name: str) -> dict:
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("缺少动作 key")
+        with self._data_view() as view:
+            tables, source, change = self._animation_tables_in_view(view)
+            table = next((
+                item for item in tables
+                if str(item.get("name") or "").casefold() == name.casefold()
+            ), None)
+            if table is None:
+                raise ValueError("动作表不存在：%s" % name)
+            land_rows = self._view_table_rows(view, "land_units")
+            main_rows = self._view_table_rows(view, "main_units")
+            usage = action_tools.group_usage(land_rows, main_rows)
+            classifier = self._model_weapon_classifier(view)
+            fragments = [str(fragment) for fragment in (table.get("fragments") or [])]
+            units = []
+            for unit in usage.get(str(table.get("name") or ""), []):
+                melee_key = str(unit.get("primary_melee_weapon") or "")
+                missile_key = str(unit.get("primary_missile_weapon") or "")
+                melee = classifier.classify_weapon_key(melee_key) if melee_key else {}
+                missile = classifier.classify_weapon_key(missile_key) if missile_key else {}
+                units.append({
+                    **unit,
+                    "melee_type_key": melee.get("type_key") or "",
+                    "melee_type_label": melee.get("type_label") or "",
+                    "missile_type_key": missile.get("type_key") or "",
+                    "missile_type_label": missile.get("type_label") or "",
+                })
+            units.sort(key=lambda item: (
+                str(item.get("unit_key") or item.get("land_unit") or "").casefold(),
+                str(item.get("land_unit") or "").casefold(),
+            ))
+            return {
+                "snapshot": view.get("sid"),
+                "project_id": view.get("project_id"),
+                "path": ANIMATION_TABLES_PATH,
+                "name": str(table.get("name") or ""),
+                "skeleton_type": str(table.get("skeleton_type") or ""),
+                "skeleton_type_cinematic": str(table.get("skeleton_type_cinematic") or ""),
+                "mount_table": str(table.get("mount_table") or ""),
+                "fragments": fragments,
+                "fragment_count": len(fragments),
+                "fragment_tags": action_tools.fragment_tags(fragments),
+                "units": units,
+                "unit_count": len(units),
+                "source": source,
+                "operation": change.get("operation") if isinstance(change, dict) else None,
             }
 
     # ---------- Startpos 生成 ----------

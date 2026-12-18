@@ -196,6 +196,12 @@ class Handler(BaseHTTPRequestHandler):
                     q1("q"), q1("kind") or "", int(q1("limit", "100") or 100),
                     int(q1("offset", "0") or 0),
                 ))
+            elif path == "/api/actions":
+                self.send_json(wb.action_list(
+                    q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0),
+                ))
+            elif path == "/api/action":
+                self.send_json(wb.action_detail(q1("name")))
             elif path == "/api/startpos":
                 self.send_json(wb.startpos_status(q1("campaign") or "main_attila"))
             elif path == "/api/model":
