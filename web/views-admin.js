@@ -392,6 +392,14 @@
               <div class="field-hint">默认使用工作区 tools/twuiplug；需要 lib/jruby-complete-*.jar、work/etwng/ui 和 work/xml2ui_driver.rb。</div>
             </div>
             <div class="field" style="grid-column:1/-1">
+              <label class="field-label">Blender 可执行文件（单位卡高质量渲染可选）</label>
+              <div class="form-row">
+                <input id="cfg-blender-path" class="input mono" value="${esc(cfg.blender_path || '')}" placeholder="例如 D:/work/.../data/tools/blender-4.5.15-windows-x64/blender.exe" autocomplete="off">
+                <button class="btn" data-settings-action="pick-file" data-target="cfg-blender-path">选择…</button>
+              </div>
+              <div class="field-hint">用于 Blender headless 单位卡渲染；未配置或不可用时仍可交互预览和 Three.js 快速拍照。当前检测：${esc(cfg.blender_effective_path || '未找到')}${cfg.blender_available ? '（可用）' : '（不可用）'}。</div>
+            </div>
+            <div class="field" style="grid-column:1/-1">
               <label class="field-label">导出文件夹</label>
               <div class="form-row">
                 <input id="cfg-export-dir" class="input mono" value="${esc(cfg.export_dir || '')}" readonly>
@@ -435,6 +443,7 @@
               rpfm_server_exe: root.querySelector('#cfg-rpfm-exe').value.trim(),
               java_exe: root.querySelector('#cfg-java-exe').value.trim(),
               twuiplug_dir: root.querySelector('#cfg-twuiplug-dir').value.trim(),
+              blender_path: root.querySelector('#cfg-blender-path').value.trim(),
               auto_start_rpfm: root.querySelector('#cfg-auto-start').checked,
             });
             AP.toast('设置已保存', 'success');

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 from .util import atomic_write_json
@@ -37,12 +38,17 @@ _DEFAULT_RPFM = os.environ.get(
 )
 _DEFAULT_JAVA = os.environ.get("JAVA_EXE", "")
 _DEFAULT_TWUIPLUG = os.environ.get("TWUIPLUG_DIR", str(ROOT_DIR / "tools" / "twuiplug"))
+_DEFAULT_BLENDER = os.environ.get(
+    "BLENDER_EXE",
+    str(WORKBENCH_DIR / "data" / "tools" / "blender-4.5.15-windows-x64" / "blender.exe"),
+)
 
 DEFAULT_CONFIG = {
     "game_root": _DEFAULT_GAME_ROOT,
     "rpfm_server_exe": _DEFAULT_RPFM,
     "java_exe": _DEFAULT_JAVA,
     "twuiplug_dir": _DEFAULT_TWUIPLUG,
+    "blender_path": _DEFAULT_BLENDER,
     "rpfm_port": 45127,
     "auto_start_rpfm": True,
     "mod_load_list": [],
@@ -68,6 +74,7 @@ def load_config() -> dict:
     cfg["open_project_id"] = str(cfg.get("open_project_id") or "")
     cfg["java_exe"] = str(cfg.get("java_exe") or "")
     cfg["twuiplug_dir"] = str(cfg.get("twuiplug_dir") or "")
+    cfg["blender_path"] = str(cfg.get("blender_path") or "")
     layers = cfg.get("project_edit_layers")
     if not isinstance(layers, dict):
         layers = {}
@@ -163,13 +170,32 @@ def save_config(patch: dict) -> dict:
     return cfg
 
 
+def resolve_blender(cfg: dict | None = None) -> str:
+    cfg = cfg or load_config()
+    candidates = [str(cfg.get("blender_path") or "").strip()]
+    tools_dir = DATA_DIR / "tools"
+    if tools_dir.is_dir():
+        candidates.extend(str(path) for path in sorted(tools_dir.glob("blender*/blender.exe")))
+    which = shutil.which("blender")
+    if which:
+        candidates.append(which)
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return candidate
+    return candidates[0] if candidates else ""
+
+
 def public_config(cfg: dict | None = None) -> dict:
     cfg = cfg or load_config()
+    resolved_blender = resolve_blender(cfg)
     return {
         "game_root": cfg["game_root"],
         "rpfm_server_exe": cfg["rpfm_server_exe"],
         "java_exe": cfg.get("java_exe", ""),
         "twuiplug_dir": cfg.get("twuiplug_dir", ""),
+        "blender_path": cfg.get("blender_path", ""),
+        "blender_effective_path": resolved_blender,
+        "blender_available": bool(resolved_blender and Path(resolved_blender).is_file()),
         "rpfm_port": cfg["rpfm_port"],
         "auto_start_rpfm": cfg["auto_start_rpfm"],
         "config_path": str(CONFIG_PATH),

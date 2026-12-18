@@ -849,6 +849,15 @@ textarea.input { min-height: 64px; resize: vertical; line-height: 1.5; }
   float: left;
   margin-right: 8px;
 }
+.unitcard-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 2px;
+  vertical-align: -2px;
+  margin-right: 3px;
+}
 .unitcard-output-row {
   display: flex;
   align-items: flex-end;

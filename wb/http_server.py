@@ -454,6 +454,14 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("png_base64", "")), bool(body.get("apply_all", False)),
                     note=body.get("note"),
                 ))
+            elif path == "/api/unitcard/render":
+                self.send_json(wb.unit_card_render(
+                    str(body.get("glb_base64", "")), str(body.get("unit_key", "")),
+                    str(body.get("row_key", "")) or None,
+                    int(body.get("width", 512) or 512),
+                    int(body.get("samples", 48) or 48),
+                    bool(body.get("use_masks", True)),
+                ))
             elif path == "/api/action/unit/apply":
                 self.send_json(wb.action_assign(
                     str(body.get("land_unit", "")), str(body.get("new_animation", "")),

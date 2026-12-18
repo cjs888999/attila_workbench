@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -2496,7 +2497,7 @@ class Workbench:
                                official: bool = False) -> dict | None:
         """读取 RigidModel 的 LOD0 顶点骨骼索引/权重，供单位卡静态摆姿使用。"""
         cache_key = model_tools.sha256_text("|".join([
-            "v1", pack_path, rigid_path, "official" if official else "pack",
+            "v2", pack_path, rigid_path, "official" if official else "pack",
         ]))
         cache_dir = cfgmod.CACHE_DIR / "model_skin"
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -2557,6 +2558,7 @@ class Workbench:
         blocks = []
         for mesh_block in (lods[0].get("mesh_blocks") or []):
             vertices = (mesh_block.get("mesh") or {}).get("vertices") or []
+            material = mesh_block.get("material") or {}
             joints = []
             weights = []
             for vertex in vertices:
@@ -2570,6 +2572,11 @@ class Workbench:
                 "vertex_count": len(vertices),
                 "joints": joints,
                 "weights": weights,
+                "material_name": str(material.get("name") or ""),
+                "texture_types": [
+                    str(item.get("tex_type") or "")
+                    for item in (material.get("textures") or [])
+                ],
             })
         result_data = {
             "path": rigid_path,
@@ -4161,6 +4168,54 @@ class Workbench:
         process_vmd(vmd_path, [], "")
         return parts
 
+    def _unit_card_colors(self, view, faction: str, variant: str,
+                          unit_key: str) -> dict:
+        faction = str(faction or "").strip()
+        variant = str(variant or "").strip()
+        unit_key = str(unit_key or "").strip()
+
+        def clean(value):
+            text = str(value or "").strip().lstrip("#").upper()
+            return text if len(text) == 6 else ""
+
+        def row_colors(data):
+            data = data if isinstance(data, dict) else {}
+            return {
+                "primary": clean(data.get("primary_colour_hex")),
+                "secondary": clean(data.get("secondary_colour_hex")),
+                "tertiary": clean(data.get("tertiary_colour_hex")),
+            }
+
+        if faction:
+            for row in (self._view_table_rows(view, "unit_variants_colours") or {}).values():
+                data = row if isinstance(row, dict) else {}
+                if str(data.get("faction") or "") != faction:
+                    continue
+                if str(data.get("soldier_type") or "soldier").casefold() not in ("soldier", ""):
+                    continue
+                if str(data.get("unit_variant") or "") not in (variant, unit_key):
+                    continue
+                colors = row_colors(data)
+                if colors["primary"]:
+                    colors["source"] = "unit_variants_colours"
+                    return colors
+            for row in (self._view_table_rows(view, "faction_uniform_colours") or {}).values():
+                data = row if isinstance(row, dict) else {}
+                if str(data.get("faction_name") or "") != faction:
+                    continue
+                colors = row_colors(data)
+                if colors["primary"]:
+                    colors["source"] = "faction_uniform_colours"
+                    return colors
+            faction_row = (self._view_table_rows(view, "factions") or {}).get(faction) or {}
+            colors = row_colors(faction_row)
+            if colors["primary"]:
+                if not colors["tertiary"]:
+                    colors["tertiary"] = colors["secondary"] or colors["primary"]
+                colors["source"] = "factions"
+                return colors
+        return {}
+
     def unit_card_preview(self, object_type: str, key: str,
                           row_key: str | None = None) -> dict:
         object_type = str(object_type or "")
@@ -4232,6 +4287,15 @@ class Workbench:
                     [matrix[r][c] for r in range(4) for c in range(4)]
                     if matrix else list(identity)
                 )
+            selected_row = next((
+                row for row in (info.get("variant_rows") or [])
+                if row.get("row_key") == info.get("selected_row_key")
+            ), {})
+            colors = self._unit_card_colors(
+                view, selected_row.get("faction") or "",
+                selected_row.get("variant") or variant, key,
+            )
+        blender_path = cfgmod.resolve_blender()
         return {
             "object_type": object_type,
             "unit_key": key,
@@ -4253,6 +4317,11 @@ class Workbench:
             "warnings": info.get("warnings") or [],
             "variant_rows": info.get("variant_rows") or [],
             "can_generate": not bool(action.get("mount_type")),
+            "colors": colors,
+            "blender": {
+                "available": bool(blender_path and Path(blender_path).is_file()),
+                "path": blender_path,
+            },
         }
 
     def unit_card_save(self, object_type: str, key: str, row_key: str,
@@ -4347,6 +4416,154 @@ class Workbench:
             "operation_id": result.get("operation_id"),
             "revision": result.get("revision"),
         }
+
+    def _unit_card_mask_allowed(self, part: dict) -> bool:
+        path = " ".join(str(item) for item in (part.get("slot_path") or [])).casefold()
+        if any(token in path for token in ("skin", "hair", "beard", "eye", "teeth", "tongue")):
+            return False
+        return any(token in path for token in (
+            "clothing", "cloaks", "helmets", "shield", "weapons", "vambraces", "greaves",
+        ))
+
+    def _unit_card_gltf_image_bytes(self, gltf: dict, image_index: int) -> bytes | None:
+        images = gltf.get("images") or []
+        if image_index is None or not (0 <= int(image_index) < len(images)):
+            return None
+        image = images[int(image_index)]
+        view_index = image.get("bufferView")
+        if view_index is None:
+            return None
+        views = gltf.get("bufferViews") or []
+        buffers = gltf.get("buffers") or []
+        if not (0 <= int(view_index) < len(views)):
+            return None
+        view = views[int(view_index)]
+        buffer_index = view.get("buffer")
+        if buffer_index is None or not (0 <= int(buffer_index) < len(buffers)):
+            return None
+        uri = str((buffers[int(buffer_index)] or {}).get("uri") or "")
+        if not uri.startswith("data:"):
+            return None
+        raw = base64.b64decode(uri.split(",", 1)[1])
+        start = int(view.get("byteOffset") or 0)
+        length = int(view.get("byteLength") or 0)
+        return raw[start:start + length]
+
+    def _unit_card_prepare_masks(self, parts: list[dict], job_dir: Path) -> dict:
+        masks = {}
+        for part_index, part in enumerate(parts):
+            if not self._unit_card_mask_allowed(part):
+                continue
+            try:
+                data = self.model_preview(part.get("path") or "", "rigid", include_skin=True)
+            except Exception:
+                continue
+            gltf = data.get("gltf") if isinstance(data, dict) else None
+            skin = data.get("skin") if isinstance(data, dict) else None
+            if not isinstance(gltf, dict) or not isinstance(skin, dict):
+                continue
+            meshes = gltf.get("meshes") or []
+            materials = gltf.get("materials") or []
+            textures = gltf.get("textures") or []
+            blocks = skin.get("mesh_blocks") or []
+            for block_index, block in enumerate(blocks):
+                types = block.get("texture_types") or []
+                if "Mask" not in types:
+                    continue
+                if block_index >= len(meshes):
+                    continue
+                primitives = meshes[block_index].get("primitives") or []
+                if not primitives:
+                    continue
+                material_index = primitives[0].get("material")
+                if material_index is None or not (0 <= int(material_index) < len(materials)):
+                    continue
+                material = materials[int(material_index)] or {}
+                pbr = material.get("pbrMetallicRoughness") or {}
+                base_texture = pbr.get("baseColorTexture") or {}
+                texture_index = base_texture.get("index")
+                if texture_index is None or not (0 <= int(texture_index) < len(textures)):
+                    continue
+                base_image = (textures[int(texture_index)] or {}).get("source")
+                if base_image is None:
+                    continue
+                mask_offset = types.index("Mask")
+                mask_image = int(base_image) + int(mask_offset)
+                content = self._unit_card_gltf_image_bytes(gltf, mask_image)
+                if not content:
+                    continue
+                path = job_dir / ("mask_%s_%s.png" % (part_index, block_index))
+                path.write_bytes(content)
+                masks["uc_%s_%s" % (part_index, block_index)] = str(path)
+        return masks
+
+    def unit_card_render(self, glb_base64: str, unit_key: str,
+                         row_key: str | None = None, width: int = 512,
+                         samples: int = 48, use_masks: bool = True) -> dict:
+        blob = str(glb_base64 or "").strip()
+        if blob.startswith("data:") and "," in blob:
+            blob = blob.split(",", 1)[1]
+        if not blob:
+            raise ValueError("缺少 GLB 数据")
+        try:
+            glb = base64.b64decode(blob)
+        except Exception as exc:
+            raise ValueError("GLB 数据无效：%s" % exc)
+        if glb[:4] != b"glTF":
+            raise ValueError("不是有效的 GLB 文件")
+        if len(glb) > 64 * 1024 * 1024:
+            raise ValueError("GLB 文件太大，不能执行 Blender 渲染")
+        blender_path = cfgmod.resolve_blender()
+        if not blender_path or not Path(blender_path).is_file():
+            raise ValueError("未找到 Blender，请在设置页配置 blender_path")
+        preview = self.unit_card_preview("units", unit_key, row_key or None)
+        parts = preview.get("parts") or []
+        width = max(64, min(int(width or 512), 1536))
+        height = int(round(width * 152 / 64))
+        samples = max(8, min(int(samples or 48), 256))
+        job_dir = cfgmod.CACHE_DIR / "unitcard_blender" / os.urandom(8).hex()
+        job_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            glb_path = job_dir / "scene.glb"
+            glb_path.write_bytes(glb)
+            masks = self._unit_card_prepare_masks(parts, job_dir) if use_masks else {}
+            output_path = job_dir / "render.png"
+            job_path = job_dir / "job.json"
+            job = {
+                "glb_path": str(glb_path),
+                "output_path": str(output_path),
+                "width": width,
+                "height": height,
+                "samples": samples,
+                "colors": preview.get("colors") or {},
+                "masks": masks,
+            }
+            job_path.write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
+            worker = cfgmod.WORKBENCH_DIR / "wb" / "blender_unitcard.py"
+            command = [
+                blender_path, "--background", "--factory-startup",
+                "--python-exit-code", "1", "--python", str(worker),
+                "--", str(job_path),
+            ]
+            started = time.time()
+            completed = subprocess.run(
+                command, cwd=str(cfgmod.WORKBENCH_DIR), capture_output=True,
+                text=True, encoding="utf-8", errors="replace", timeout=300,
+            )
+            elapsed_ms = int((time.time() - started) * 1000)
+            if completed.returncode != 0 or not output_path.is_file():
+                log = ((completed.stdout or "") + "\n" + (completed.stderr or "")).strip()
+                raise ValueError("Blender 渲染失败：%s" % log[-2400:])
+            content = output_path.read_bytes()
+            return {
+                "png_base64": base64.b64encode(content).decode("ascii"),
+                "width": width,
+                "height": height,
+                "elapsed_ms": elapsed_ms,
+                "masks": len(masks),
+            }
+        finally:
+            shutil.rmtree(job_dir, ignore_errors=True)
 
     def model_rename(self, path: str, new_name: str, note: str | None = None) -> dict:
         session = self._edit_session()

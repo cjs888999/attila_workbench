@@ -14,7 +14,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765
 powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 ```
 
-需要本机有 Python 3.12 和 RPFM（`rpfm_server.exe`，默认端口 45127）。设置页可以修改 RPFM 路径、游戏根目录并手动启停 RPFM。
+需要本机有 Python 3.12 和 RPFM（`rpfm_server.exe`，默认端口 45127）。单位卡最终渲染需要 Blender 4.5 LTS headless（可用便携版，仓库不打包）；其余功能不依赖 Blender。设置页可以修改 RPFM 路径、游戏根目录、Blender 路径并手动启停 RPFM。
 
 ## 首次使用
 
@@ -22,6 +22,15 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 2. 回到「总览」点击「导入新快照」，或在「快照与图层」页导入。弹窗会列出当前可用的官方包和工作区 Mod 加载清单，默认勾选可用项；你可以取消不需要的 pack（`data.pack` 必需且不可取消），确认后只加载所选的 pack。Mod 清单在「快照与图层」页的「管理 Mod 清单」中维护：可添加、移除、上下调整顺序并保存，不使用也不修改游戏的 `used_mods.txt`。首次全量导入约 25 秒，占用约 241 MiB。
 3. 在「数据表 / 业务对象 / 数据字典 / 表关系 / 本地化」中浏览。
 4. 在「工程」中基于当前快照创建工程，添加变更层和改动，预览后导出 pack；输出只在 `data/exports/`。
+
+## Blender（单位卡最终渲染）
+
+「单位卡」页的「Blender 拍照」使用 Blender 4.5 LTS headless 做最终卡面渲染，Blender 本体不随仓库分发。
+
+- 便携版：下载 `blender-4.5.15-windows-x64.zip`，解压到本仓库的 `data/tools/blender-4.5.15-windows-x64/`（从工作区根目录看是 `workbench/data/tools/...`；`data/` 已忽略，不入库）。
+- 或在「设置」里把 `blender_path` 填为 `blender.exe` 的绝对路径。
+- 设置页显示 `blender_available` 和解析后的 `blender_effective_path`；缺失时按钮禁用，仍可使用 Three.js 快速预览。
+- 后端端点 `POST /api/unitcard/render`，Blender worker 是 `wb/blender_unitcard.py`。
 
 ## 当前功能
 
@@ -46,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 - 资源与文件级工程改动：新增独立「资源」页，浏览快照 + 当前工程中的 UI、贴图、模型、脚本、文本、音频、视频等资源；支持路径搜索、类型筛选、图片缩略图（DDS/PNG/TGA 等）、文本编辑保存、二进制下载/替换/添加，以及移除当前工程中的文件改动。工程新增 `file_blobs`/`file_changes`，文件改动和 DB/loc 一样按层顺序生效；导出时用 RPFM `write_file` 写入 pack 并逐文件回读哈希，工程页显示文件操作和文件改动计数。
 - 模型对象与 VMD 部件：兵种、海军单位、坐骑详情显示 variant 行、VMD 槽位树、部件与武器类型；部件替换先进入待保存预览，可连续替换多个部件后点「保存预览」合并成一个 VMD 改动，自动复用相同组合，找不到时输入新的 `cj_vmd_*` 名称并生成新 VMD，默认只改当前 variant 行，可应用到该兵种所有变体行。模型区支持直接更换 variant key（可选应用到全部 variant 行），保存后部件列表刷新为新 key 指向的 VMD。武器类型与 `man_animation` / `unit_card` 不一致会提示；建筑、武器模型、海军武器和装备主题/项显示模型字段；模型字段值能按资源 basename 前缀匹配到 RigidModel/部件 VMD 时，提供模型对象入口和部件级 3D 预览。新增独立「模型」页，可搜索 VMD 变体/部件和 RigidModel、查看业务/父 VMD 引用，并重命名 VMD/RigidModel 且同步改写引用。部件级 3D 预览通过 RPFM 导出 RigidModel→glTF、DDS→PNG，再由本地 Three.js 渲染。
 - 动作绑定与组合：兵种详情新增独立「动作」区，显示 `man_animation`、fragment 标签、主武器类型匹配提示和共享同一 `land_unit` 的兵种；「更换动作」从现有 `animation_table` 选择并写 `land_units.man_animation`（影响共享该 land_unit 的所有兵种/变体）；「组合新动作」按步战近战/步战远程/骑乘近战/骑乘远程分选择，每类最多一个家族，自动附带 matched combat，可保留当前 `mount_table`，生成新的 `animation_table` 并可选立即切换当前 land_unit。新表完整写入 `animations/animation_tables/animation_tables.txt`；骑乘兵支持 horse/camel/elephant 的 rider fragment 组合，需游戏内验证。动作页仍保留只读列表/详情。
-- 单位卡更换与生成：兵种/海军单位模型区新增「更换单位卡」，从当前工程视角的 `ui/units/icons/*.png` 选择并写 `unit_variants`/`unit_variants_ships` 的 `unit_card`（默认当前 variant 行，可应用全部）；兵种模型区新增「生成单位卡」，打开独立「单位卡」页（导航也可进入）。第一版只支持步兵：从当前 variant 的 VMD 递归解析 RigidModel，按骨骼权重把身体/衣服/头盔/头发摆成手臂下垂的静态姿势，武器/盾按 attach_point 挂到手骨并固定展示朝向，只取 LOD0；前端 Three.js 渲染 256×608 透明 PNG，后端缩放到 64×152，保存到 `ui/units/icons/<key>.png` 并写入 `unit_card`（可应用所有 variant 行）。
+- 单位卡更换与生成：兵种/海军单位模型区新增「更换单位卡」，从当前工程视角的 `ui/units/icons/*.png` 选择并写 `unit_variants`/`unit_variants_ships` 的 `unit_card`（默认当前 variant 行，可应用全部）；兵种模型区新增「生成单位卡」，打开独立「单位卡」页（导航也可进入）。第一版只支持步兵：从当前 variant 的 VMD 递归解析 RigidModel，按骨骼权重把身体/衣服/头盔/头发摆成手臂下垂的静态姿势，武器/盾按 attach_point 挂到手骨并固定展示朝向，只取 LOD0；Three.js 交互预览用于构图、variant/部件显隐和相机调整，「Blender 拍照」把当前场景与相机导出 GLB，由 Blender 4.5 LTS headless（Cycles CPU、透明背景、AgX）做最终渲染，渲染前清理 glTF 自定义法线、修复 Attila DXT5 法线贴图的 G/A 存储，并可给服装/盾牌/头盔/武器套用阵营制服色 Mask 染色；保存时后端缩放到 64×152 PNG，写入 `ui/units/icons/<key>.png` 并更新 `unit_card`（可应用所有 variant 行）。Blender 不可用时仍可使用 Three.js 快速预览。
 - UI 布局编辑：`ui/` 下无扩展名的 UI 布局文件（以及 `.ui` 文件）可通过 twuiplug 在资源页内转为 XML 编辑，再转回 `.ui` 并写入当前工程当前编辑层；其它 UI 图片/字体/XML 等资源按普通资源处理。Java/twuiplug 路径在「设置」中可配置；缺失时 UI 布局编辑会给出提示，仍可外部工具处理后上传替换。
 - 表关系：RPFM schema 显式关系自动生成；可编辑业务角色、基数、核对状态、备注和必填/可选；可添加/删除隐式关系（含必填/可选）；登记 loc key 命名约定；总览和关系页显示关系角色/必填性覆盖率。每条 schema 关系会检查目标表/目标列是否存在；目标表未加载或无 schema 时标为“目标待确认”，目标列不存在时标为“目标列不存在”。
 - 快照：不可变；可切换当前快照，删除非当前且未被工程基线引用的快照。导入前可勾选官方包和工作区 Mod 清单中本次要加载的 Mod；`data.pack` 必需，未勾选的 pack 不进入本次快照，官方包顺序固定，Mod 顺序遵循工作区清单，不修改游戏目录或 `used_mods.txt`。
@@ -61,7 +70,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 - 业务操作：工程页「批量解锁」输入兵种和建筑等级/建筑链，按当前工程数据展开并校验后自动新建 `business_operation` 层，生成 `building_units_allowed` 插入行；按建筑/兵种/派系跳过已有组合，自动生成不跨层复用的 key，一次最多 5000 行。「克隆兵种」从工程当前有效数据复制源兵种的核心表行（main_units、land_units、unit_variants、技能连接、军事组、BUA、自定义战斗、将军权限、专属派系、所需科技）和显示名 loc，自动分配 unique_index/BUA key，不复制科技升级链、叛军和 AI 生成器权重等其他关联；一次最多 5000 条改动。「兵种技能」按 `main_units.unit` 解析 land_unit，批量添加/移除 `unit_abilities.key` 与陆地单位的连接；共享同一陆地单位的兵种会去重并共享连接，移除共享连接会影响共用该单位的兵种。
 - 校验：工程详情分级显示错误/警告/提示（悬空引用、目标类型不匹配、删除行后仍被引用的反向引用、缺 loc、BUA 重复组合、BUA 升级目标缺失、新增/更新业务对象必需/建议关联区缺失、业务对象显示名无法解析、缺失 schema、层冲突、datacore 提示等）；错误默认阻止导出，可在确认后忽略并在导出 manifest 中记录。业务级规则由 `meta/business_validation.json` 引用 `business_objects.json` 的区定义；更新行只在改动命中关联区匹配来源列时检查关联完整性，新增主行总是检查显示名，更新行在显示名绑定触发字段变化时检查显示名。
 - 导出：只写工作区 `data/exports/<工程 ID>/`，输出 PFH4 type=3 Mod pack；有删行的表走 datacore 整表文件，其余走 fragment；loc 只写变更 key；资源文件改动按文件级写入 pack 并逐文件回读哈希；导出后通过 RPFM 回读校验并登记哈希。导出记录支持「作为加载层验证」：用导入代码路径临时读回 pack、叠加到工程基线后与当前工程预览逐表和逐 loc 比对，并显示来源层就是导出 pack 本身；验证通过后可显式保存为验证快照（复制基线并追加导出 pack 层，不自动切换当前快照）。临时加载层验证目前不逐文件比对资源文件内容。
-- 设置：RPFM 路径、游戏根目录、Java 可执行文件与 twuiplug 目录（UI 布局编辑可选）、自动启动、服务状态、手动启动/停止、目录/文件选择器；显示导出文件夹路径并提供「打开文件夹」按钮。
+- 设置：RPFM 路径、游戏根目录、Blender 可执行文件路径（单位卡最终渲染可选/缺失时禁用 Blender 按钮）、Java 可执行文件与 twuiplug 目录（UI 布局编辑可选）、自动启动、服务状态、手动启动/停止、目录/文件选择器；显示导出文件夹路径并提供「打开文件夹」按钮。
 
 ## 目录
 
@@ -130,8 +139,8 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 - 效果包详情的两个使用者区只按统治政党特性/派系组特性反查派系；其他系统引用（建筑、科技、行动等）仍看「被谁使用（反向引用）」。候选效果的范围分类按现有效果包数据中的效果包目标和 `effect_scope` 搭配统计，未在效果包中使用过的效果没有分类标签；默认同类效果包过滤可能隐藏稀有/全新搭配，需要时切换「全部效果」。`effect_bundle_targets` 表当前未加载，目标中文名使用本地映射。
 - 效果范围的「当前效果已使用 / 同类效果包已使用 / 所有效果已使用」按现有数据的使用历史过滤，不代表某个效果或效果包只允许这些范围；默认 `auto` 可能隐藏其它可用范围，需要时切换「全部范围」。范围标签来自 `meta/dictionary/campaign_effect_scopes.json`，未收录会回退原 key。
 - 资源页会合并当前快照所有加载层的非 DB/loc 资源（当前约 15.9 万项，含官方包和 Mod 包），首屏扫描需要一定时间；资源预览直接读取 pack 原始文件，带压缩/加密标记的 pack 会提示暂不支持预览，当前快照内各层 flags=0 可正常使用。
-- 模型资源当前支持 `.variantmeshdefinition` 文本预览/编辑，`.rigid_model_v2` 等二进制模型支持文件信息、十六进制头、下载、替换和添加。新增模型对象页和业务对象模型信息区：VMD 部件先批量预览再一次保存，去重/新建 `cj_vmd_*`，可直接更换 variant key，可重命名 VMD/RigidModel，并用 RPFM 导出 RigidModel→glTF、DDS→PNG、本地 Three.js 做部件级 3D 预览。完整单位拼装目前只在单位卡生成页做步兵静态站姿卡面，骑乘兵坐骑拼装、通用完整兵模预览、当前工程新增/替换的 RigidModel 直接 3D 预览尚未实现；单位卡武器类型提示基于 key 名称启发式；贴图使用 Pillow 预览（DDS/PNG/TGA 等，超过 1024 像素会缩略）。
-- 单位卡生成第一版只支持步兵，骑乘兵马匹/坐骑未拼装；姿态为手臂下垂的静态站姿，不是战斗动画；武器/盾使用固定展示朝向、只取 LOD0；生成 PNG 写入当前工程，仍需导出并在游戏内验证。
+- 模型资源当前支持 `.variantmeshdefinition` 文本预览/编辑，`.rigid_model_v2` 等二进制模型支持文件信息、十六进制头、下载、替换和添加。新增模型对象页和业务对象模型信息区：VMD 部件先批量预览再一次保存，去重/新建 `cj_vmd_*`，可直接更换 variant key，可重命名 VMD/RigidModel，并用 RPFM 导出 RigidModel→glTF、DDS→PNG、本地 Three.js 做部件级 3D 预览。完整单位拼装目前只在单位卡生成页做步兵静态站姿卡面，最终卡面用 Blender headless 渲染；骑乘兵坐骑拼装、通用完整兵模预览、当前工程新增/替换的 RigidModel 直接 3D 预览尚未实现；单位卡武器类型提示基于 key 名称启发式；贴图使用 Pillow 预览（DDS/PNG/TGA 等，超过 1024 像素会缩略）。
+- 单位卡生成第一版只支持步兵，骑乘兵马匹/坐骑未拼装；姿态为手臂下垂的静态站姿，不是战斗动画；武器/盾使用固定展示朝向、只取 LOD0。最终 Blender 渲染依赖本机 Blender 4.5 LTS（不随仓库分发）；Mask 染色按 `unit_variants_colours` → `faction_uniform_colours` → `factions` 的顺序取色，VMD `mask0/1/2` 通道重映射尚未实现，皮肤/头发/胡须/眼睛不套用；Three.js 交互预览不显示 Blender 光照、法线修复和 Mask 染色。生成 PNG 写入当前工程，仍需导出并在游戏内验证。
 - 资源页的「从工程移除这个改动」写入文件级 delete 改动；导出 pack 不包含该路径，但 pack 无法删除原版或其它加载层已有的同名基础文件，只相当于回到原文件（对工程新增文件则是不再导出）。文件级改动目前不参与业务对象校验，导出时逐文件回读哈希核对。
 - UI 布局 `.ui`/无扩展名布局的编辑依赖 Java 和 twuiplug；未配置时只提示需要工具，不影响资源浏览、下载、替换或其它资源编辑。科技树当前是分层 DAG 展示（节点按 tier 排布、边显示父子依赖），节点本身不做拖拽式布局编辑；科技分类/效果包与节点效果/解锁仍在业务对象中编辑。
 - 任务对象目前展示 Cdir 事件/抉择/事件链的载荷、条件、发布者和后续关系；任务/抉择/事件字段可编辑，Cdir 关联区本身保持只读。`missions.txt`/Lua 脚本通过资源页编辑，不直接嵌在任务详情中。

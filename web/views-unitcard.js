@@ -16,6 +16,8 @@
         type: 'units', key: '', rowKey: '', preview: null, error: '',
         loading: false, partVisible: {}, partErrors: {},
         render: null, cardKey: '', token: 0,
+        outputSignature: null,
+        useMasks: true,
       };
     }
     return S.unitcard;
@@ -170,7 +172,7 @@
         <div class="card panel unitcard-stage">
           <div class="section-head">
             <div><h3 class="section-title">完整兵模</h3>
-              <div class="section-sub">VMD 递归展开后的第一个候选；身体按骨骼权重摆成手臂下垂姿势，武器/盾按手骨位置挂接并固定展示朝向。鼠标左键旋转、滚轮缩放、右键平移。</div></div>
+              <div class="section-sub">Three.js 交互预览（用于构图和部件显隐）；最终卡面请用 Blender 拍照。VMD 递归展开后的第一个候选；身体按骨骼权重摆成手臂下垂姿势，武器/盾按手骨位置挂接并固定展示朝向。鼠标左键旋转、滚轮缩放、右键平移。</div></div>
           </div>
           <div class="unitcard-canvas-wrap" id="unitcard-canvas-wrap">
             <canvas id="unitcard-canvas"></canvas>
@@ -178,9 +180,10 @@
           </div>
           <div class="toolbar" style="margin-top:8px">
             <button class="btn btn-sm" id="unitcard-reset-camera">重置相机</button>
-            <button class="btn btn-sm" id="unitcard-capture">拍照预览</button>
+            <button class="btn btn-sm" id="unitcard-capture">快速预览</button>
+            <button class="btn btn-sm btn-primary" id="unitcard-blender-render" ${preview.blender && preview.blender.available ? '' : 'disabled'} title="${preview.blender && preview.blender.available ? '用 Blender headless 渲染当前视角和部件' : '未找到 Blender；请在设置页配置 blender_path'}">Blender 拍照</button>
             <span class="spacer"></span>
-            <span class="faint small">输出尺寸 64×152，透明背景</span>
+            <span id="unitcard-render-status" class="faint small">${preview.blender && preview.blender.available ? 'Blender 可用' : 'Blender 不可用'}</span>
           </div>
         </div>
         <div class="stack unitcard-controls">
@@ -195,7 +198,18 @@
               ${currentCard.image ? `<img class="unitcard-current-thumb" src="${currentCard.image}" alt="${esc(currentCard.key || '')}"><span class="mono small">${esc(currentCard.key || '')}</span>` : '<span class="faint small">未设置</span>'}
             </div></div>
             <div class="kv"><div class="kv-key">骨架</div><div class="kv-val mono small">${esc(preview.skeleton || '—')}</div></div>
+            ${preview.colors && preview.colors.primary
+              ? `<div class="kv"><div class="kv-key">阵营染色</div><div class="kv-val small">
+                  <span class="unitcard-swatch" style="background:#${esc(preview.colors.primary)}"></span>
+                  <span class="unitcard-swatch" style="background:#${esc(preview.colors.secondary || preview.colors.primary)}"></span>
+                  <span class="unitcard-swatch" style="background:#${esc(preview.colors.tertiary || preview.colors.primary)}"></span>
+                  <span class="faint">${esc(preview.colors.source || '')}</span>
+                </div></div>`
+              : ''}
             ${preview.mount_type ? '<div class="notice warn small">当前兵种是骑乘兵；第一版不会拼装坐骑，无法生成卡面。</div>' : ''}
+            ${preview.blender && preview.blender.available
+              ? '<div class="notice small">Blender headless 可用。点击「Blender 拍照」会用当前视角和部件显隐做最终渲染；服装/盾牌/头盔/武器会按阵营制服色套用 Mask 染色。</div>'
+              : '<div class="notice warn small">未找到 Blender。请在设置页配置 blender_path，或把便携版 Blender 放到 data/tools；当前只能使用 Three.js 快速预览。</div>'}
             ${(preview.warnings || []).length ? `<div class="notice warn small">${esc(preview.warnings[0].message || preview.warnings[0].code || '')}</div>` : ''}
           </div>
           <div class="card panel">
@@ -205,7 +219,7 @@
           </div>
           <div class="card panel">
             <div class="section-head"><div><h3 class="section-title">保存单位卡</h3>
-              <div class="section-sub">把当前画面渲染为 64×152 PNG，保存到 ui/units/icons/ 并写入 unit_variants.unit_card。</div></div></div>
+              <div class="section-sub">保存上方当前输出预览为 64×152 PNG，写入 ui/units/icons/ 并更新 unit_variants.unit_card。</div></div></div>
             <div class="field">
               <label class="field-label" for="unitcard-card-key">新单位卡 key *</label>
               <input id="unitcard-card-key" class="input mono" value="${esc(st.cardKey || cardKeyFor(preview.unit_key))}" autocomplete="off">
@@ -213,18 +227,20 @@
             </div>
             ${rows.length > 1 ? `<label class="checkbox-row"><input type="checkbox" id="unitcard-apply-all">
               同时应用到该兵种所有 variant 行（${AP.fmtCount(rows.length)} 行）</label>` : ''}
+            <label class="checkbox-row"><input type="checkbox" id="unitcard-use-masks" ${st.useMasks !== false ? 'checked' : ''}>
+              Blender 拍照时应用阵营 Mask 染色（服装/盾牌/头盔/武器）</label>
             <div class="unitcard-output-row">
               <div class="unitcard-output-box"><span class="faint small">输出预览</span>
                 <img id="unitcard-output" alt="生成单位卡预览" style="display:none">
-                <span id="unitcard-output-empty" class="faint small">点击拍照预览</span>
+                <span id="unitcard-output-empty" class="faint small">点击 Blender 拍照或快速预览</span>
               </div>
               <div class="unitcard-output-actions">
                 <button class="btn btn-sm btn-primary" id="unitcard-save" ${sessionReady ? '' : 'disabled'}>保存单位卡</button>
-                <button class="btn btn-sm" id="unitcard-capture-2">拍照预览</button>
+                <button class="btn btn-sm" id="unitcard-capture-2">快速预览</button>
               </div>
             </div>
             <div class="notice small" style="margin-top:8px">
-              第一版是手臂下垂的静态站姿渲染，不是原版战斗动作姿势；武器/盾取 LOD0，并固定为便于卡面展示的朝向。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
+              第一版是手臂下垂的静态站姿，不是原版战斗动作姿势；武器/盾取 LOD0 并固定展示朝向。Blender 拍照使用当前视角与部件显隐；调整后请重新渲染。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
             </div>
           </div>
         </div>
@@ -308,6 +324,7 @@
     st.partVisible = {};
     st.partErrors = {};
     st.cardKey = '';
+    st.outputSignature = null;
     renderPage(root, st);
     try {
       const data = await AP.get('/api/unitcard/preview' + AP.query({
@@ -315,6 +332,8 @@
       }));
       if (token !== st.token || S.view !== 'unitcard') return;
       st.preview = data;
+      st.partVisible = {};
+      (data.parts || []).forEach((_part, index) => { st.partVisible[index] = true; });
       st.rowKey = data.row_key || st.rowKey;
       st.cardKey = cardKeyFor(data.unit_key);
       st.loading = false;
@@ -336,7 +355,98 @@
     return render.renderer.domElement.toDataURL('image/png');
   }
 
-  function showOutputPreview(root, st, dataUrl) {
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let index = 0; index < bytes.length; index += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(index, index + chunk));
+    }
+    return btoa(binary);
+  }
+
+  function currentPreviewSignature(st) {
+    const render = st && st.render;
+    const camera = render && render.camera;
+    const parts = st.partVisible || {};
+    return JSON.stringify({
+      camera: camera ? [
+        camera.position.toArray().map((value) => Number(value.toFixed(5))),
+        camera.quaternion.toArray().map((value) => Number(value.toFixed(5))),
+        Number(camera.fov.toFixed(4)),
+      ] : null,
+      parts: Object.keys(parts).sort().map((key) => [key, !!parts[key]]),
+      masks: st.useMasks !== false,
+    });
+  }
+
+  async function exportUnitCardGlb(st) {
+    const THREE = window.THREE;
+    const render = st && st.render;
+    if (!THREE || !THREE.GLTFExporter) throw new Error('GLTFExporter 没有加载');
+    if (!render) throw new Error('3D 场景还没有加载完成');
+    render.controls.update();
+    const signature = currentPreviewSignature(st);
+    const exportScene = new THREE.Scene();
+    exportScene.name = 'unitcard';
+    exportScene.add(render.rootGroup.clone(true));
+    const camera = new THREE.PerspectiveCamera(
+      render.camera.fov, CARD_ASPECT, render.camera.near, render.camera.far,
+    );
+    camera.name = 'unitcard_camera';
+    camera.position.copy(render.camera.position);
+    camera.quaternion.copy(render.camera.quaternion);
+    camera.updateMatrixWorld(true);
+    exportScene.add(camera);
+    exportScene.updateMatrixWorld(true);
+    const exporter = new THREE.GLTFExporter();
+    const buffer = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('GLB 导出超时')), 120000);
+      exporter.parse(exportScene, (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      }, { binary: true, onlyVisible: true });
+    });
+    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength === 0) {
+      throw new Error('GLB 导出为空');
+    }
+    return { base64: arrayBufferToBase64(buffer), signature };
+  }
+
+  async function renderUnitCardWithBlender(root, st, button) {
+    const preview = st && st.preview;
+    if (!preview || !preview.blender || !preview.blender.available) {
+      throw new Error('未找到可用的 Blender；请在设置页配置 blender_path');
+    }
+    if (!st.render) throw new Error('3D 场景还没有加载完成');
+    const status = root.querySelector('#unitcard-render-status');
+    if (button) button.disabled = true;
+    try {
+      if (status) status.textContent = '导出 GLB…';
+      const exported = await exportUnitCardGlb(st);
+      if (status) status.textContent = 'Blender 渲染中…';
+      const result = await AP.post('/api/unitcard/render', {
+        glb_base64: exported.base64,
+        unit_key: st.key,
+        row_key: preview.row_key || st.rowKey,
+        width: 512,
+        samples: 48,
+        use_masks: st.useMasks !== false,
+      });
+      const dataUrl = 'data:image/png;base64,' + result.png_base64;
+      showOutputPreview(root, st, dataUrl, exported.signature);
+      if (status) {
+        status.textContent = `Blender 完成 ${result.width}×${result.height} · ${(result.elapsed_ms / 1000).toFixed(1)}s`;
+      }
+    } catch (e) {
+      if (status) status.textContent = 'Blender 失败';
+      throw e;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  function showOutputPreview(root, st, dataUrl, signature) {
     const image = root.querySelector('#unitcard-output');
     const empty = root.querySelector('#unitcard-output-empty');
     if (image) {
@@ -344,6 +454,7 @@
       image.style.display = '';
     }
     if (empty) empty.style.display = 'none';
+    st.outputSignature = signature || currentPreviewSignature(st);
   }
 
   function mountUnitRenderer(root, st) {
@@ -499,7 +610,7 @@
       return output;
     }
 
-    function buildLodGroup(model, skin, applySkin) {
+    function buildLodGroup(model, skin, applySkin, partIndex) {
       const meshes = [];
       model.updateMatrixWorld(true);
       model.traverse((node) => {
@@ -519,6 +630,15 @@
         }
         node = node.clone(false);
         node.geometry = geometry;
+        const originalMaterials = Array.isArray(node.material) ? node.material : [node.material];
+        const materialNames = originalMaterials.map((material, materialIndex) => {
+          const copy = material && material.clone ? material.clone() : material;
+          if (copy) {
+            copy.name = `uc_${partIndex}_${index}` + (originalMaterials.length > 1 ? `_${materialIndex}` : '');
+          }
+          return copy;
+        });
+        node.material = Array.isArray(node.material) ? materialNames : materialNames[0];
         group.add(node);
       }
       return group.children.length ? group : null;
@@ -621,7 +741,7 @@
           const holder = new THREE.Group();
           const bodyPart = skeletonFrame && !part.attach_point;
           if (bodyPart) {
-            const group = buildLodGroup(model, skin, !!skin);
+            const group = buildLodGroup(model, skin, !!skin, index);
             if (group) {
               holder.add(group);
               holder.userData.skinnedBody = true;
@@ -655,7 +775,7 @@
                 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
               ]));
             }
-            const group = buildLodGroup(model, skin, false);
+            const group = buildLodGroup(model, skin, false, index);
             holder.add(group || model.clone(true));
           }
           holder.visible = st.partVisible[index] !== false;
@@ -693,17 +813,45 @@
     root.querySelectorAll('[data-unitcard-part]').forEach((input) => {
       input.checked = st.partVisible[Number(input.dataset.unitcardPart)] !== false;
     });
+    const useMasks = root.querySelector('#unitcard-use-masks');
+    if (useMasks) useMasks.addEventListener('change', () => {
+      st.useMasks = useMasks.checked;
+      const output = root.querySelector('#unitcard-output');
+      if (output) {
+        output.removeAttribute('src');
+        output.style.display = 'none';
+      }
+      const empty = root.querySelector('#unitcard-output-empty');
+      if (empty) empty.style.display = '';
+      st.outputSignature = null;
+      const status = root.querySelector('#unitcard-render-status');
+      if (status) status.textContent = 'Blender 可用';
+    });
     const reset = root.querySelector('#unitcard-reset-camera');
     if (reset) reset.addEventListener('click', () => fitCamera());
     const capture = root.querySelector('#unitcard-capture');
     if (capture) capture.addEventListener('click', () => {
-      try { showOutputPreview(root, st, currentDataUrl(st)); }
+      try {
+        const dataUrl = currentDataUrl(st);
+        showOutputPreview(root, st, dataUrl, currentPreviewSignature(st));
+      }
       catch (e) { AP.toast(e.message || String(e), 'error'); }
     });
     const capture2 = root.querySelector('#unitcard-capture-2');
     if (capture2) capture2.addEventListener('click', () => {
-      try { showOutputPreview(root, st, currentDataUrl(st)); }
+      try {
+        const dataUrl = currentDataUrl(st);
+        showOutputPreview(root, st, dataUrl, currentPreviewSignature(st));
+      }
       catch (e) { AP.toast(e.message || String(e), 'error'); }
+    });
+    const blenderRender = root.querySelector('#unitcard-blender-render');
+    if (blenderRender) blenderRender.addEventListener('click', async () => {
+      try {
+        await renderUnitCardWithBlender(root, st, blenderRender);
+      } catch (e) {
+        if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
+      }
     });
     const save = root.querySelector('#unitcard-save');
     if (save) save.addEventListener('click', async () => {
@@ -718,10 +866,19 @@
         AP.toast('至少显示一个模型部件', 'error');
         return;
       }
+      const output = root.querySelector('#unitcard-output');
+      const dataUrl = output && output.src && output.src.startsWith('data:image/') ? output.src : '';
+      if (!dataUrl) {
+        AP.toast('请先点击「Blender 拍照」或「快速预览」生成输出预览', 'error');
+        return;
+      }
+      if (st.outputSignature && st.outputSignature !== currentPreviewSignature(st)) {
+        AP.toast('视角或部件已变化，请重新 Blender 拍照或快速预览', 'error');
+        return;
+      }
       const allBox = root.querySelector('#unitcard-apply-all');
       save.disabled = true;
       try {
-        const dataUrl = currentDataUrl(st);
         const result = await AP.post('/api/unitcard/save', {
           type: 'units', key: st.key, row_key: st.preview.row_key || st.rowKey,
           card_key: cardKey, png_base64: dataUrl,
@@ -735,7 +892,6 @@
         if (currentHolder) {
           currentHolder.innerHTML = `<img class="unitcard-current-thumb" src="${st.preview.card.image}" alt="${esc(result.card_key)}"><span class="mono small">${esc(result.card_key)}</span>`;
         }
-        showOutputPreview(root, st, dataUrl);
         await AP.refreshProjectSession().catch(() => {});
         AP.toast(`已保存单位卡：${result.card_key}`, 'success');
       } catch (e) {
