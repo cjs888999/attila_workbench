@@ -23,7 +23,7 @@ SLOT_PART_TYPES = {
     "weapon_4": "武器",
     "shield": "盾牌",
     "shields": "盾牌",
-    "boss": "盾牌",
+    "boss": "盾牌凸饰",
     "helmet": "头盔",
     "helmets": "头盔",
     "clothing": "衣服",
@@ -55,7 +55,7 @@ FOLDER_PART_TYPES = {
     "hair_beards": "头发/胡须",
     "vambraces": "护臂",
     "greaves": "护腿",
-    "bosses": "盾牌",
+    "bosses": "盾牌凸饰",
 }
 
 MISSILE_TYPE_LABELS = {
