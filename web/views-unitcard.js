@@ -1,0 +1,752 @@
+(() => {
+  'use strict';
+
+  const AP = window.AP;
+  const S = AP.state;
+  const V = AP.views;
+  const esc = AP.esc;
+  const CARD_WIDTH = 256;
+  const CARD_HEIGHT = 608;
+  const CARD_ASPECT = 64 / 152;
+  const CARD_FOV = 28;
+
+  function state() {
+    if (!S.unitcard) {
+      S.unitcard = {
+        type: 'units', key: '', rowKey: '', preview: null, error: '',
+        loading: false, partVisible: {}, partErrors: {},
+        render: null, cardKey: '', token: 0,
+      };
+    }
+    return S.unitcard;
+  }
+
+  function cardKeyFor(unitKey) {
+    const base = String(unitKey || 'unit').replace(/^cj_/i, '')
+      .replace(/[^A-Za-z0-9_.-]+/g, '_').slice(0, 90);
+    return `cj_card_${base || 'unit'}`;
+  }
+
+  function cleanupRender(st) {
+    const render = st && st.render;
+    st.render = null;
+    if (!render) return;
+    try { if (render.cleanup) render.cleanup(); } catch (_) {}
+  }
+
+  function variantRowLabel(row) {
+    const role = row.unit_role_label || row.unit_role || '';
+    const parts = [];
+    if (role) parts.push(role);
+    if (row.variant) parts.push(row.variant);
+    if (row.unit_card) parts.push('card: ' + row.unit_card);
+    return parts.join(' · ') || row.row_key || '';
+  }
+
+  V.unitcard = async (root) => {
+    const st = state();
+    try { await AP.refreshProjectSession(); } catch (_) {}
+    cleanupRender(st);
+    if (!st.key) {
+      renderEntry(root, st);
+      return;
+    }
+    renderPage(root, st);
+    await loadPreview(root, st);
+  };
+
+  AP.unitCardViews = {
+    open: async (target) => {
+      const st = state();
+      st.type = 'units';
+      st.key = String((target && target.key) || '');
+      st.rowKey = String((target && target.rowKey) || '');
+      st.preview = null;
+      st.error = '';
+      st.loading = false;
+      st.token += 1;
+      AP.pushReturnState();
+      await AP.go('unitcard', { keepReturnStack: true });
+      if (S.view !== 'unitcard') AP.discardReturnState();
+    },
+  };
+
+  function renderEntry(root, st) {
+    AP.setHeader('单位卡生成', '生成单位卡', '第一版：静态站姿，工具内渲染并保存');
+    const prefill = S.business && S.business.typeId === 'units' ? (S.business.key || '') : '';
+    root.innerHTML = `
+      <div class="card panel">
+        <div class="section-head">
+          <div><h3 class="section-title">生成单位卡</h3>
+            <div class="section-sub">独立页面。第一版支持步兵静态站姿渲染；骑乘兵的马匹/坐骑拼装后续实现。</div></div>
+        </div>
+        <div class="notice small">
+          也可以从兵种详情页点击“生成单位卡”进入，会自动带入当前兵种和当前 variant 行。这里手动输入兵种 key 后加载。
+        </div>
+        <div class="toolbar" style="margin-top:10px">
+          <input id="unitcard-unit-key" class="input" value="${esc(prefill)}" placeholder="输入兵种 key，例如 cj_archer_3_longbow" autocomplete="off">
+          <button class="btn btn-sm btn-primary" id="unitcard-load">加载兵种</button>
+          <span class="spacer"></span>
+          <button class="btn btn-sm" id="unitcard-goto-units">去业务对象 → 兵种</button>
+        </div>
+      </div>`;
+    const input = root.querySelector('#unitcard-unit-key');
+    const load = root.querySelector('#unitcard-load');
+    if (load) load.addEventListener('click', async () => {
+      const key = input ? input.value.trim() : '';
+      if (!key) { AP.toast('请输入兵种 key', 'error'); return; }
+      try {
+        const info = await AP.get('/api/model/info' + AP.query({ type: 'units', key }));
+        if (info.system !== 'vmd_variants') throw new Error('该兵种没有可生成的模型');
+        st.key = key;
+        st.rowKey = info.selected_row_key || '';
+        st.preview = null;
+        st.error = '';
+        st.partVisible = {};
+        st.partErrors = {};
+        renderPage(root, st);
+        await loadPreview(root, st);
+      } catch (e) {
+        AP.toast(e.message || String(e), 'error');
+      }
+    });
+    const goto = root.querySelector('#unitcard-goto-units');
+    if (goto) goto.addEventListener('click', () => AP.go('business'));
+    if (input) input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); if (load) load.click(); }
+    });
+  }
+
+  function renderPage(root, st) {
+    cleanupRender(st);
+    const preview = st.preview;
+    const sessionReady = !!(S.session && S.session.edit_ready);
+    AP.setHeader(
+      '单位卡生成',
+      preview ? `${preview.unit_key || st.key}` : (st.key || '生成单位卡'),
+      preview ? `静态站姿 · ${preview.variant || ''}` : '第一版：静态站姿渲染',
+    );
+    if (!preview) {
+      root.innerHTML = `
+        <div class="toolbar">
+          <button class="btn btn-sm" id="unitcard-back">${AP.backLabel('← 返回')}</button>
+          <button class="btn btn-sm" id="unitcard-change-unit">更换兵种</button>
+        </div>
+        <div class="card panel">
+          ${st.error
+            ? `<div class="notice error">${esc(st.error)}</div>
+               <div style="margin-top:10px"><button class="btn btn-sm" id="unitcard-retry">重新加载</button></div>`
+            : '<div class="empty-state">加载单位完整兵模…</div>'}
+        </div>`;
+      bindShellButtons(root, st);
+      return;
+    }
+    const rows = preview.variant_rows || [];
+    const parts = preview.parts || [];
+    const currentCard = preview.card || {};
+    const variantOptions = rows.map((row) => (
+      `<option value="${esc(row.row_key || '')}" ${row.row_key === preview.row_key ? 'selected' : ''}>${esc(variantRowLabel(row))}</option>`
+    )).join('');
+    const partsHtml = parts.map((part, index) => {
+      const label = (part.slot_path || []).join(' / ') || part.name || part.path || '';
+      const hand = part.hand ? ` · ${part.hand}` : '';
+      return `<label class="unitcard-part" title="${esc(part.path || '')}">
+        <input type="checkbox" data-unitcard-part="${index}" ${st.partVisible[index] === false ? '' : 'checked'}>
+        <span class="mono small">${esc(label)}</span>
+        <span class="faint small">${esc(part.attach_point || '')}${esc(hand)}</span>
+        <span class="unitcard-part-error tag error" data-unitcard-part-error="${index}" style="display:none">加载失败</span>
+      </label>`;
+    }).join('');
+    root.innerHTML = `
+      <div class="toolbar">
+        <button class="btn btn-sm" id="unitcard-back">${AP.backLabel('← 返回')}</button>
+        <button class="btn btn-sm" id="unitcard-change-unit">更换兵种</button>
+        <span class="spacer"></span>
+        ${sessionReady
+          ? '<span class="faint small">当前有可编辑工程；保存会写入文件 + unit_variants.unit_card</span>'
+          : '<span class="notice small">当前没有可编辑工程；可以预览、拍照，但不能保存。</span>'}
+      </div>
+      <div class="unitcard-layout">
+        <div class="card panel unitcard-stage">
+          <div class="section-head">
+            <div><h3 class="section-title">完整兵模</h3>
+              <div class="section-sub">VMD 递归展开后的第一个候选；身体按骨骼权重摆成手臂下垂姿势，武器/盾按手骨位置挂接并固定展示朝向。鼠标左键旋转、滚轮缩放、右键平移。</div></div>
+          </div>
+          <div class="unitcard-canvas-wrap" id="unitcard-canvas-wrap">
+            <canvas id="unitcard-canvas"></canvas>
+            <div class="unitcard-canvas-status" id="unitcard-load-status">准备加载…</div>
+          </div>
+          <div class="toolbar" style="margin-top:8px">
+            <button class="btn btn-sm" id="unitcard-reset-camera">重置相机</button>
+            <button class="btn btn-sm" id="unitcard-capture">拍照预览</button>
+            <span class="spacer"></span>
+            <span class="faint small">输出尺寸 64×152，透明背景</span>
+          </div>
+        </div>
+        <div class="stack unitcard-controls">
+          <div class="card panel">
+            <div class="section-head"><div><h3 class="section-title">兵种与卡面</h3></div></div>
+            <div class="kv"><div class="kv-key">兵种</div><div class="kv-val"><span class="mono">${esc(preview.unit_key)}</span></div></div>
+            <div class="kv"><div class="kv-key">变体行</div><div class="kv-val small">
+              <select id="unitcard-variant-row" class="input">${variantOptions}</select>
+            </div></div>
+            <div class="kv"><div class="kv-key">当前 variant</div><div class="kv-val mono small">${esc(preview.variant || '—')}</div></div>
+            <div class="kv"><div class="kv-key">当前卡面</div><div class="kv-val" id="unitcard-current-card">
+              ${currentCard.image ? `<img class="unitcard-current-thumb" src="${currentCard.image}" alt="${esc(currentCard.key || '')}"><span class="mono small">${esc(currentCard.key || '')}</span>` : '<span class="faint small">未设置</span>'}
+            </div></div>
+            <div class="kv"><div class="kv-key">骨架</div><div class="kv-val mono small">${esc(preview.skeleton || '—')}</div></div>
+            ${preview.mount_type ? '<div class="notice warn small">当前兵种是骑乘兵；第一版不会拼装坐骑，无法生成卡面。</div>' : ''}
+            ${(preview.warnings || []).length ? `<div class="notice warn small">${esc(preview.warnings[0].message || preview.warnings[0].code || '')}</div>` : ''}
+          </div>
+          <div class="card panel">
+            <div class="section-head"><div><h3 class="section-title">模型部件</h3>
+              <div class="section-sub">勾选要出现在卡面中的部件。身体/衣服/头盔/头发没有 attach_point，会按骨骼权重摆成手臂下垂的静态站姿；武器/盾按 attach_point 挂到手骨并取 LOD0。</div></div></div>
+            <div class="unitcard-parts">${partsHtml || '<div class="empty-state">没有解析到部件。</div>'}</div>
+          </div>
+          <div class="card panel">
+            <div class="section-head"><div><h3 class="section-title">保存单位卡</h3>
+              <div class="section-sub">把当前画面渲染为 64×152 PNG，保存到 ui/units/icons/ 并写入 unit_variants.unit_card。</div></div></div>
+            <div class="field">
+              <label class="field-label" for="unitcard-card-key">新单位卡 key *</label>
+              <input id="unitcard-card-key" class="input mono" value="${esc(st.cardKey || cardKeyFor(preview.unit_key))}" autocomplete="off">
+              <div class="field-hint" id="unitcard-card-key-warning"></div>
+            </div>
+            ${rows.length > 1 ? `<label class="checkbox-row"><input type="checkbox" id="unitcard-apply-all">
+              同时应用到该兵种所有 variant 行（${AP.fmtCount(rows.length)} 行）</label>` : ''}
+            <div class="unitcard-output-row">
+              <div class="unitcard-output-box"><span class="faint small">输出预览</span>
+                <img id="unitcard-output" alt="生成单位卡预览" style="display:none">
+                <span id="unitcard-output-empty" class="faint small">点击拍照预览</span>
+              </div>
+              <div class="unitcard-output-actions">
+                <button class="btn btn-sm btn-primary" id="unitcard-save" ${sessionReady ? '' : 'disabled'}>保存单位卡</button>
+                <button class="btn btn-sm" id="unitcard-capture-2">拍照预览</button>
+              </div>
+            </div>
+            <div class="notice small" style="margin-top:8px">
+              第一版是手臂下垂的静态站姿渲染，不是原版战斗动作姿势；武器/盾取 LOD0，并固定为便于卡面展示的朝向。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
+            </div>
+          </div>
+        </div>
+      </div>`;
+    bindShellButtons(root, st);
+    const variantSelect = root.querySelector('#unitcard-variant-row');
+    if (variantSelect) variantSelect.addEventListener('change', async () => {
+      st.rowKey = variantSelect.value;
+      st.preview = null;
+      st.error = '';
+      st.partVisible = {};
+      st.partErrors = {};
+      renderPage(root, st);
+      await loadPreview(root, st);
+    });
+    root.querySelectorAll('[data-unitcard-part]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const index = Number(input.dataset.unitcardPart);
+        st.partVisible[index] = input.checked;
+        const render = st.render;
+        if (render && render.partObjects && render.partObjects[index]) {
+          render.partObjects[index].visible = input.checked;
+        }
+      });
+    });
+    const keyInput = root.querySelector('#unitcard-card-key');
+    if (keyInput) keyInput.addEventListener('input', () => updateCardKeyWarning(root, st));
+    updateCardKeyWarning(root, st);
+    mountUnitRenderer(root, st);
+  }
+
+  function bindShellButtons(root, st) {
+    const back = root.querySelector('#unitcard-back');
+    if (back) back.addEventListener('click', async () => {
+      st.token += 1;
+      cleanupRender(st);
+      if (!(await AP.goBack())) {
+        if (st.key) await AP.openBusinessObject('units', st.key);
+        else await AP.go('overview');
+      }
+    });
+    const change = root.querySelector('#unitcard-change-unit');
+    if (change) change.addEventListener('click', () => {
+      st.key = '';
+      st.rowKey = '';
+      st.preview = null;
+      st.error = '';
+      st.loading = false;
+      st.cardKey = '';
+      st.token += 1;
+      cleanupRender(st);
+      renderEntry(root, st);
+    });
+    const retry = root.querySelector('#unitcard-retry');
+    if (retry) retry.addEventListener('click', async () => {
+      await loadPreview(root, st);
+    });
+  }
+
+  function updateCardKeyWarning(root, st) {
+    const input = root.querySelector('#unitcard-card-key');
+    const holder = root.querySelector('#unitcard-card-key-warning');
+    if (!input || !holder) return;
+    const preview = st.preview || {};
+    const value = input.value.trim();
+    let message = '';
+    if (value && value === (preview.card_key || '')) {
+      message = '这个 key 是当前卡面，保存会覆盖原 PNG。';
+    } else if (value && !value.startsWith('cj_')) {
+      message = '建议使用 cj_ 前缀的新 key，避免覆盖原版卡面。';
+    }
+    holder.textContent = message;
+  }
+
+  async function loadPreview(root, st) {
+    if (!st.key) return;
+    const token = ++st.token;
+    st.loading = true;
+    st.error = '';
+    st.preview = null;
+    st.partVisible = {};
+    st.partErrors = {};
+    st.cardKey = '';
+    renderPage(root, st);
+    try {
+      const data = await AP.get('/api/unitcard/preview' + AP.query({
+        type: 'units', key: st.key, row_key: st.rowKey || undefined,
+      }));
+      if (token !== st.token || S.view !== 'unitcard') return;
+      st.preview = data;
+      st.rowKey = data.row_key || st.rowKey;
+      st.cardKey = cardKeyFor(data.unit_key);
+      st.loading = false;
+      renderPage(root, st);
+    } catch (e) {
+      if (token !== st.token || S.view !== 'unitcard') return;
+      st.loading = false;
+      st.error = e.message || String(e);
+      renderPage(root, st);
+    }
+  }
+
+  function currentDataUrl(st) {
+    const render = st && st.render;
+    if (!render) throw new Error('3D 场景还没有加载完成');
+    if (render.loading) throw new Error('3D 场景还在加载，请稍等');
+    render.controls.update();
+    render.renderer.render(render.scene, render.camera);
+    return render.renderer.domElement.toDataURL('image/png');
+  }
+
+  function showOutputPreview(root, st, dataUrl) {
+    const image = root.querySelector('#unitcard-output');
+    const empty = root.querySelector('#unitcard-output-empty');
+    if (image) {
+      image.src = dataUrl;
+      image.style.display = '';
+    }
+    if (empty) empty.style.display = 'none';
+  }
+
+  function mountUnitRenderer(root, st) {
+    if (S.view !== 'unitcard') return;
+    const THREE = window.THREE;
+    const wrap = root.querySelector('#unitcard-canvas-wrap');
+    const canvas = root.querySelector('#unitcard-canvas');
+    const status = root.querySelector('#unitcard-load-status');
+    if (!wrap || !canvas) return;
+    if (!THREE || !THREE.GLTFLoader || !THREE.OrbitControls) {
+      if (status) status.innerHTML = '<span class="danger">3D 渲染组件没有加载成功。</span>';
+      return;
+    }
+    let alive = true;
+    const renderer = new THREE.WebGLRenderer({
+      canvas, antialias: true, alpha: true, preserveDrawingBuffer: true,
+    });
+    renderer.setPixelRatio(1);
+    renderer.setSize(CARD_WIDTH, CARD_HEIGHT, false);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene();
+    scene.background = null;
+    const camera = new THREE.PerspectiveCamera(CARD_FOV, CARD_ASPECT, 0.01, 1000);
+    const controls = new THREE.OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.screenSpacePanning = true;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x273142, 1.0));
+    const key = new THREE.DirectionalLight(0xffffff, 1.15);
+    key.position.set(4, 8, 6);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x8eb7ff, 0.5);
+    fill.position.set(-5, 3, -4);
+    scene.add(fill);
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+    const skeletonFrame = buildSkeletonFrame(
+      (st.preview && st.preview.skeleton_bones) || [],
+    );
+    const boneWorld = {};
+    if (skeletonFrame) {
+      for (const bone of skeletonFrame.bones) boneWorld[bone.name] = bone;
+    }
+    const partObjects = [];
+    const partErrors = {};
+    const gltfCache = new Map();
+    const loader = new THREE.GLTFLoader();
+
+    function buildSkeletonFrame(defs) {
+      if (!defs.length) return null;
+      const bones = [];
+      const root = new THREE.Group();
+      root.name = 'unitcard-skeleton';
+      for (let index = 0; index < defs.length; index++) {
+        const def = defs[index];
+        const bone = new THREE.Bone();
+        bone.name = def.name || ('bone_' + index);
+        const matrix = new THREE.Matrix4();
+        if (def.rest_local && def.rest_local.length >= 16) matrix.set(...def.rest_local);
+        matrix.decompose(bone.position, bone.quaternion, bone.scale);
+        bone.userData.boneIndex = index;
+        bones.push(bone);
+      }
+      for (let index = 0; index < defs.length; index++) {
+        const def = defs[index];
+        const parent = Number(def.parent);
+        if (Number.isFinite(parent) && parent >= 0 && bones[parent]) bones[parent].add(bones[index]);
+        else root.add(bones[index]);
+      }
+      scene.add(root);
+      root.updateMatrixWorld(true);
+      const skeleton = new THREE.Skeleton(bones);
+      let posed = false;
+      for (let index = 0; index < defs.length; index++) {
+        const def = defs[index];
+        if (!def.pose_local || def.pose_local.length < 16) continue;
+        const matrix = new THREE.Matrix4().set(...def.pose_local);
+        matrix.decompose(bones[index].position, bones[index].quaternion, bones[index].scale);
+        posed = true;
+      }
+      if (posed) {
+        root.updateMatrixWorld(true);
+        skeleton.update();
+      }
+      const skinMatrices = bones.map((bone, index) => (
+        new THREE.Matrix4().multiplyMatrices(bone.matrixWorld, skeleton.boneInverses[index])
+      ));
+      return { root, skeleton, bones, skinMatrices };
+    }
+
+    function cpuSkinnedGeometry(geometry, block, skinMatrices) {
+      const sourcePosition = geometry.attributes.position;
+      if (!sourcePosition) return geometry;
+      const sourceNormal = geometry.attributes.normal;
+      const joints = block.joints || [];
+      const weights = block.weights || [];
+      const count = sourcePosition.count;
+      const output = geometry.clone();
+      const position = output.attributes.position;
+      const normal = output.attributes.normal;
+      if (!position || block.vertex_count !== count) return geometry;
+      const point = new THREE.Vector3();
+      const normalVector = new THREE.Vector3();
+      const temp = new THREE.Vector3();
+      for (let vertexIndex = 0; vertexIndex < count; vertexIndex++) {
+        const offset = vertexIndex * 4;
+        const indices = [
+          joints[offset] || 0, joints[offset + 1] || 0,
+          joints[offset + 2] || 0, joints[offset + 3] || 0,
+        ];
+        const values = [
+          weights[offset] || 0, weights[offset + 1] || 0,
+          weights[offset + 2] || 0, weights[offset + 3] || 0,
+        ];
+        const sum = values[0] + values[1] + values[2] + values[3];
+        if (sum <= 1e-7) continue;
+        point.fromBufferAttribute(sourcePosition, vertexIndex);
+        if (sourceNormal) normalVector.fromBufferAttribute(sourceNormal, vertexIndex);
+        let px = 0;
+        let py = 0;
+        let pz = 0;
+        let nx = 0;
+        let ny = 0;
+        let nz = 0;
+        for (let influence = 0; influence < 4; influence++) {
+          const weight = values[influence] / sum;
+          if (weight <= 0) continue;
+          const matrix = skinMatrices[indices[influence]];
+          if (!matrix) continue;
+          temp.copy(point).applyMatrix4(matrix);
+          px += temp.x * weight;
+          py += temp.y * weight;
+          pz += temp.z * weight;
+          if (sourceNormal) {
+            temp.copy(normalVector).transformDirection(matrix);
+            nx += temp.x * weight;
+            ny += temp.y * weight;
+            nz += temp.z * weight;
+          }
+        }
+        position.setXYZ(vertexIndex, px, py, pz);
+        if (sourceNormal && normal) {
+          temp.set(nx, ny, nz);
+          if (temp.lengthSq() > 1e-10) temp.normalize();
+          normal.setXYZ(vertexIndex, temp.x, temp.y, temp.z);
+        }
+      }
+      position.needsUpdate = true;
+      if (normal) normal.needsUpdate = true;
+      return output;
+    }
+
+    function buildLodGroup(model, skin, applySkin) {
+      const meshes = [];
+      model.updateMatrixWorld(true);
+      model.traverse((node) => {
+        if (node.isMesh && node.geometry) meshes.push(node);
+      });
+      let limit = meshes.length;
+      if (skin && Number.isFinite(skin.lod0_mesh_count)) {
+        limit = Math.max(0, Math.min(meshes.length, skin.lod0_mesh_count));
+      }
+      const group = new THREE.Group();
+      const blocks = (skin && skin.mesh_blocks) || [];
+      for (let index = 0; index < limit; index++) {
+        let node = meshes[index];
+        let geometry = node.geometry;
+        if (applySkin && blocks[index] && skeletonFrame && skeletonFrame.skinMatrices) {
+          geometry = cpuSkinnedGeometry(geometry, blocks[index], skeletonFrame.skinMatrices);
+        }
+        node = node.clone(false);
+        node.geometry = geometry;
+        group.add(node);
+      }
+      return group.children.length ? group : null;
+    }
+    const cleanup = () => {
+      if (!alive) return;
+      alive = false;
+      try { renderer.setAnimationLoop(null); } catch (_) {}
+      try { controls.dispose(); } catch (_) {}
+      try { renderer.dispose(); } catch (_) {}
+      scene.traverse((node) => {
+        if (!node.isMesh) return;
+        const materials = Array.isArray(node.material) ? node.material : [node.material];
+        for (const material of materials) {
+          if (!material) continue;
+          for (const map of [material.map, material.normalMap, material.roughnessMap, material.metalnessMap]) {
+            if (map && map.dispose) try { map.dispose(); } catch (_) {}
+          }
+          if (material.dispose) try { material.dispose(); } catch (_) {}
+        }
+      });
+    };
+    const fitCamera = () => {
+      if (!alive) return;
+      rootGroup.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      if (skeletonFrame) {
+        skeletonFrame.root.updateMatrixWorld(true);
+        for (const bone of skeletonFrame.bones) {
+          box.expandByPoint(new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld));
+        }
+        box.expandByScalar(0.16);
+      }
+      for (const holder of rootGroup.children) {
+        if (holder.userData && holder.userData.skinnedBody) continue;
+        const holderBox = new THREE.Box3().setFromObject(holder);
+        if (!holderBox.isEmpty()) box.union(holderBox);
+      }
+      if (box.isEmpty()) box.setFromObject(rootGroup);
+      if (box.isEmpty()) return;
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const fov = camera.fov * Math.PI / 180;
+      const fitHeight = size.y / (2 * Math.tan(fov / 2));
+      const fitWidth = size.x / (2 * Math.tan(fov / 2) * CARD_ASPECT);
+      const distance = Math.max(fitHeight, fitWidth) * 1.08;
+      const dir = new THREE.Vector3(0.38, 0.12, 1).normalize();
+      camera.position.copy(center).addScaledVector(dir, distance);
+      camera.near = Math.max(0.001, distance / 200);
+      camera.far = Math.max(100, distance * 200);
+      camera.updateProjectionMatrix();
+      controls.target.copy(center);
+      controls.update();
+    };
+    st.render = {
+      renderer, scene, camera, controls, rootGroup, partObjects, cleanup, fitCamera,
+      loading: true,
+    };
+
+    async function loadOne(path) {
+      if (gltfCache.has(path)) return gltfCache.get(path);
+      const promise = (async () => {
+        const data = await AP.get('/api/model/preview' + AP.query({ path, kind: 'rigid', skin: 1 }));
+        const loaded = await new Promise((resolve, reject) => {
+          loader.parse(JSON.stringify(data.gltf), '', resolve, reject);
+        });
+        const model = loaded.scene || (loaded.scenes && loaded.scenes[0]);
+        if (!model) throw new Error('glTF 没有可用场景：' + path);
+        model.traverse((node) => {
+          if (!node.isMesh || !node.material) return;
+          const materials = Array.isArray(node.material) ? node.material : [node.material];
+          for (const material of materials) {
+            if (!material || !material.isMeshStandardMaterial) continue;
+            if (!material.metalnessMap) material.metalness = Math.min(material.metalness || 0, 0.1);
+            if (!material.roughnessMap) material.roughness = 0.72;
+            material.needsUpdate = true;
+          }
+        });
+        return { model, skin: data.skin || null };
+      })();
+      gltfCache.set(path, promise);
+      return promise;
+    }
+
+    async function loadParts() {
+      const parts = (st.preview && st.preview.parts) || [];
+      if (!parts.length) {
+        if (status) status.innerHTML = '<span class="danger">没有可渲染的模型部件。</span>';
+        return;
+      }
+      let loadedCount = 0;
+      for (let index = 0; index < parts.length; index++) {
+        const part = parts[index];
+        if (status) status.textContent = `加载部件 ${index + 1}/${parts.length}：${part.name || part.path}`;
+        try {
+          const loaded = await loadOne(part.path);
+          const model = loaded.model;
+          const skin = loaded.skin;
+          if (!alive) return;
+          const holder = new THREE.Group();
+          const bodyPart = skeletonFrame && !part.attach_point;
+          if (bodyPart) {
+            const group = buildLodGroup(model, skin, !!skin);
+            if (group) {
+              holder.add(group);
+              holder.userData.skinnedBody = true;
+            } else {
+              holder.matrixAutoUpdate = false;
+              holder.add(model.clone(true));
+            }
+          } else {
+            holder.matrixAutoUpdate = false;
+            const handBone = part.hand ? boneWorld[part.hand] : null;
+            if (handBone) {
+              const position = new THREE.Vector3().setFromMatrixPosition(handBone.matrixWorld);
+              const matrix = new THREE.Matrix4();
+              if (String(part.path || '').toLowerCase().includes('shield')) {
+                matrix.makeBasis(
+                  new THREE.Vector3(1, 0, 0),
+                  new THREE.Vector3(0, 1, 0),
+                  new THREE.Vector3(0, 0, 1),
+                );
+              } else {
+                matrix.makeBasis(
+                  new THREE.Vector3(0, -1, 0),
+                  new THREE.Vector3(1, 0, 0),
+                  new THREE.Vector3(0, 0, 1),
+                );
+              }
+              matrix.setPosition(position);
+              holder.matrix.copy(matrix);
+            } else {
+              holder.matrix.set(...(part.matrix || [
+                1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+              ]));
+            }
+            const group = buildLodGroup(model, skin, false);
+            holder.add(group || model.clone(true));
+          }
+          holder.visible = st.partVisible[index] !== false;
+          rootGroup.add(holder);
+          partObjects[index] = holder;
+          loadedCount += 1;
+        } catch (e) {
+          partErrors[index] = e.message || String(e);
+          st.partErrors[index] = partErrors[index];
+          const errorTag = root.querySelector(`[data-unitcard-part-error="${index}"]`);
+          if (errorTag) errorTag.style.display = '';
+          const input = root.querySelector(`[data-unitcard-part="${index}"]`);
+          if (input) input.checked = false;
+          st.partVisible[index] = false;
+        }
+      }
+      if (!alive) return;
+      st.render.loading = false;
+      fitCamera();
+      const failures = Object.keys(partErrors).length;
+      if (status) {
+        status.innerHTML = failures
+          ? `<span class="danger">${failures} 个部件加载失败；其余 ${loadedCount} 个已加载。</span>`
+          : `已加载 ${loadedCount} 个部件`;
+      }
+      renderer.setAnimationLoop(() => {
+        if (!alive) return;
+        if (S.view !== 'unitcard') { cleanup(); return; }
+        if (skeletonFrame && skeletonFrame.skeleton) skeletonFrame.skeleton.update();
+        controls.update();
+        renderer.render(scene, camera);
+      });
+    }
+    mountUnitRenderer.last = st.render;
+    root.querySelectorAll('[data-unitcard-part]').forEach((input) => {
+      input.checked = st.partVisible[Number(input.dataset.unitcardPart)] !== false;
+    });
+    const reset = root.querySelector('#unitcard-reset-camera');
+    if (reset) reset.addEventListener('click', () => fitCamera());
+    const capture = root.querySelector('#unitcard-capture');
+    if (capture) capture.addEventListener('click', () => {
+      try { showOutputPreview(root, st, currentDataUrl(st)); }
+      catch (e) { AP.toast(e.message || String(e), 'error'); }
+    });
+    const capture2 = root.querySelector('#unitcard-capture-2');
+    if (capture2) capture2.addEventListener('click', () => {
+      try { showOutputPreview(root, st, currentDataUrl(st)); }
+      catch (e) { AP.toast(e.message || String(e), 'error'); }
+    });
+    const save = root.querySelector('#unitcard-save');
+    if (save) save.addEventListener('click', async () => {
+      if (!(S.session && S.session.edit_ready)) {
+        AP.toast('请先在工程页打开工程并选择当前编辑层', 'error');
+        return;
+      }
+      const keyInput = root.querySelector('#unitcard-card-key');
+      const cardKey = keyInput ? keyInput.value.trim() : '';
+      if (!cardKey) { AP.toast('请输入新单位卡 key', 'error'); return; }
+      if (!partObjects.some((item) => item && item.visible)) {
+        AP.toast('至少显示一个模型部件', 'error');
+        return;
+      }
+      const allBox = root.querySelector('#unitcard-apply-all');
+      save.disabled = true;
+      try {
+        const dataUrl = currentDataUrl(st);
+        const result = await AP.post('/api/unitcard/save', {
+          type: 'units', key: st.key, row_key: st.preview.row_key || st.rowKey,
+          card_key: cardKey, png_base64: dataUrl,
+          apply_all: !!(allBox && allBox.checked),
+        });
+        st.preview.card_key = result.card_key;
+        st.preview.card = st.preview.card || {};
+        st.preview.card.key = result.card_key;
+        st.preview.card.image = '/api/resource/raw?path=' + encodeURIComponent(result.path) + '&t=' + Date.now();
+        const currentHolder = root.querySelector('#unitcard-current-card');
+        if (currentHolder) {
+          currentHolder.innerHTML = `<img class="unitcard-current-thumb" src="${st.preview.card.image}" alt="${esc(result.card_key)}"><span class="mono small">${esc(result.card_key)}</span>`;
+        }
+        showOutputPreview(root, st, dataUrl);
+        await AP.refreshProjectSession().catch(() => {});
+        AP.toast(`已保存单位卡：${result.card_key}`, 'success');
+      } catch (e) {
+        if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
+      } finally {
+        save.disabled = false;
+      }
+    });
+    loadParts().catch((e) => {
+      if (status) status.innerHTML = `<span class="danger">${esc(e.message || String(e))}</span>`;
+      AP.toast(e.message || String(e), 'error');
+    });
+  }
+})();

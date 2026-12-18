@@ -31,6 +31,7 @@ from .snapshot import SnapshotRegistry, meta_dict
 from . import ui_tools
 from . import models as model_tools
 from . import actions as action_tools
+from . import skeleton as skeleton_tools
 from . import model_preview as model_preview_tools
 from .util import key_text, make_row_key
 
@@ -2491,7 +2492,99 @@ class Workbench:
                 pass
         return gltf
 
-    def model_preview(self, path: str, kind: str = "") -> dict:
+    def _model_rigid_skin_data(self, rigid_path: str, pack_path: str = "",
+                               official: bool = False) -> dict | None:
+        """读取 RigidModel 的 LOD0 顶点骨骼索引/权重，供单位卡静态摆姿使用。"""
+        cache_key = model_tools.sha256_text("|".join([
+            "v1", pack_path, rigid_path, "official" if official else "pack",
+        ]))
+        cache_dir = cfgmod.CACHE_DIR / "model_skin"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file = cache_dir / (cache_key + ".json")
+        if cache_file.is_file():
+            try:
+                return json.loads(cache_file.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        pack_key = ""
+        try:
+            with self.rpfm.op_lock:
+                self.rpfm.ensure_running()
+                session = self.rpfm.session()
+                ok, status = session.call_tool("session_status", {}, timeout=60)
+                if not ok:
+                    raise RpfmError("RPFM session_status 失败：%s" % status)
+                game = str((status or {}).get("game") or "")
+                if game != "attila":
+                    ok, result = session.call_tool("set_game", {"game": "attila"}, timeout=900)
+                    if not ok:
+                        raise RpfmError("RPFM set_game attila 失败：%s" % result)
+                if official or not pack_path:
+                    source = "game_files"
+                else:
+                    ok, opened = session.call_tool("open_pack", {"paths": [str(pack_path)]}, timeout=900)
+                    if not ok:
+                        raise RpfmError("RPFM 打开 pack 失败：%s" % opened)
+                    pack_key = str((opened or {}).get("key") or "")
+                    if not pack_key:
+                        raise RpfmError("RPFM open_pack 没有返回 pack key")
+                    source = {"pack": pack_key}
+                ok, result = session.call_tool("read_file", {
+                    "file": {"source": source, "path": rigid_path},
+                    "format": "decoded",
+                }, timeout=900)
+                if not ok:
+                    raise RpfmError("RPFM read_file decoded 失败：%s" % result)
+        finally:
+            if pack_key:
+                try:
+                    session.call_tool("close_pack", {"pack": pack_key}, timeout=120)
+                except Exception:
+                    pass
+        contents = result.get("contents") if isinstance(result, dict) else None
+        data = contents.get("data") if isinstance(contents, dict) else None
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except Exception:
+                data = None
+        rigid = data.get("RigidModel") if isinstance(data, dict) else None
+        if not isinstance(rigid, dict):
+            return None
+        lods = rigid.get("lods") or []
+        if not lods:
+            return None
+        blocks = []
+        for mesh_block in (lods[0].get("mesh_blocks") or []):
+            vertices = (mesh_block.get("mesh") or {}).get("vertices") or []
+            joints = []
+            weights = []
+            for vertex in vertices:
+                indices = list(vertex.get("bone_indices") or [0, 0, 0, 0])
+                values = list(vertex.get("weights") or [1.0, 0.0, 0.0, 0.0])
+                indices = (indices + [0, 0, 0, 0])[:4]
+                values = (values + [0.0, 0.0, 0.0, 0.0])[:4]
+                joints.extend(int(item) for item in indices)
+                weights.extend(float(item) for item in values)
+            blocks.append({
+                "vertex_count": len(vertices),
+                "joints": joints,
+                "weights": weights,
+            })
+        result_data = {
+            "path": rigid_path,
+            "lod_count": len(lods),
+            "lod0_mesh_count": len(blocks),
+            "mesh_blocks": blocks,
+        }
+        try:
+            cache_file.write_text(json.dumps(result_data, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
+        return result_data
+
+    def model_preview(self, path: str, kind: str = "",
+                      include_skin: bool = False) -> dict:
         key = model_tools.norm_path(path)
         kind = str(kind or "").strip().lower()
         if not key:
@@ -2518,6 +2611,12 @@ class Workbench:
             layer_group = str(layer.get("layer_group") or "").lower()
             official = layer_kind == "official" or layer_group == "official"
             pack_path = str(record.get("pack_path") or "")
+            skin_data = None
+            if include_skin:
+                try:
+                    skin_data = self._model_rigid_skin_data(rigid_path, pack_path=pack_path, official=official)
+                except Exception:
+                    skin_data = None
             cache_key = model_tools.sha256_text("|".join([
                 str(view["sid"]), pack_path, rigid_path, str(record.get("size") or 0),
             ]))
@@ -2530,24 +2629,30 @@ class Workbench:
                 except Exception:
                     gltf = None
                 if gltf is not None:
-                    return {
+                    result = {
                         "path": key, "kind": kind, "rigid_path": rigid_path,
                         "rigid_count": len(rigid_paths), "gltf": gltf,
                         "snapshot": view["sid"], "project_id": view.get("project_id"),
                         "cached": True,
                     }
+                    if skin_data is not None:
+                        result["skin"] = skin_data
+                    return result
             gltf = self._model_export_gltf(rigid_path, pack_path=pack_path, official=official)
             gltf = model_preview_tools.convert_dds_images(gltf)
             try:
                 cache_file.write_text(json.dumps(gltf, ensure_ascii=False), encoding="utf-8")
             except Exception:
                 pass
-            return {
+            result = {
                 "path": key, "kind": kind, "rigid_path": rigid_path,
                 "rigid_count": len(rigid_paths), "gltf": gltf,
                 "snapshot": view["sid"], "project_id": view.get("project_id"),
                 "cached": False,
             }
+            if skin_data is not None:
+                result["skin"] = skin_data
+            return result
 
     # ---------- 动作表 ----------
 
@@ -2673,6 +2778,239 @@ class Workbench:
                 "source": source,
                 "operation": change.get("operation") if isinstance(change, dict) else None,
             }
+
+    def _action_mount_type(self, view, mount_key: str) -> str:
+        mount_key = str(mount_key or "").strip()
+        if not mount_key:
+            return ""
+        rows = self._view_table_rows(view, "mounts")
+        row = rows.get(mount_key) or {}
+        text = " ".join([
+            mount_key, str(row.get("animation") or ""),
+            str(row.get("entity") or ""), str(row.get("variant") or ""),
+        ]).casefold()
+        for mount_type in ("elephant", "camel", "horse"):
+            if mount_type in text:
+                return mount_type
+        return ""
+
+    def _action_unit_context(self, view, land_unit: str) -> dict:
+        land_unit = str(land_unit or "").strip()
+        if not land_unit:
+            raise ValueError("缺少 land_unit")
+        row = self._view_row(view, "land_units", land_unit)
+        if not row.get("present"):
+            raise ValueError("陆地单位不存在：%s" % land_unit)
+        data = row.get("data") or {}
+        tables, source, change = self._animation_tables_in_view(view)
+        current_animation = str(data.get("man_animation") or "")
+        table = next((
+            item for item in tables
+            if str(item.get("name") or "").casefold() == current_animation.casefold()
+        ), None)
+        fragments = [str(fragment) for fragment in ((table or {}).get("fragments") or [])]
+        mount_key = str(data.get("mount") or "")
+        mount_type = self._action_mount_type(view, mount_key)
+        if mount_key and not mount_type:
+            mount_type = action_tools.mount_type_from_fragments(fragments)
+        mount_table = str((table or {}).get("mount_table") or "")
+        if mount_key and not mount_table:
+            mount_row = self._view_table_rows(view, "mounts").get(mount_key) or {}
+            mount_table = str(mount_row.get("animation") or "")
+        main_rows = self._view_table_rows(view, "main_units")
+        unit_keys = sorted(
+            str(unit_key) for unit_key, main in main_rows.items()
+            if str(main.get("land_unit") or "") == land_unit
+        )
+        return {
+            "land_unit": land_unit,
+            "current_animation": current_animation,
+            "fragments": fragments,
+            "fragment_tags": action_tools.fragment_tags(fragments),
+            "skeleton_type": str((table or {}).get("skeleton_type") or ""),
+            "skeleton_type_cinematic": str((table or {}).get("skeleton_type_cinematic") or ""),
+            "mount_table": mount_table,
+            "mount_key": mount_key,
+            "mount_type": mount_type,
+            "unit_keys": unit_keys,
+            "current_recipe": action_tools.current_recipe(fragments, mount_type),
+            "composer": action_tools.composer_groups(mount_type),
+            "source": source,
+            "operation": change.get("operation") if isinstance(change, dict) else None,
+        }
+
+    def _unit_action_info(self, view, land_unit: str, context_data: dict,
+                          classifier: model_tools.WeaponClassifier) -> dict:
+        context = self._action_unit_context(view, land_unit)
+        data = context_data or {}
+        melee_key = str(data.get("primary_melee_weapon") or "")
+        missile_key = str(data.get("primary_missile_weapon") or "")
+        melee = classifier.classify_weapon_key(melee_key) if melee_key else {}
+        missile = classifier.classify_weapon_key(missile_key) if missile_key else {}
+        context.update({
+            "primary_melee_weapon": melee_key,
+            "primary_missile_weapon": missile_key,
+            "melee_type_key": melee.get("type_key") or "",
+            "melee_type_label": melee.get("type_label") or "",
+            "missile_type_key": missile.get("type_key") or "",
+            "missile_type_label": missile.get("type_label") or "",
+        })
+        return context
+
+    def action_assign(self, land_unit: str, new_animation: str, note: str | None = None) -> dict:
+        session = self._edit_session()
+        land_unit = str(land_unit or "").strip()
+        target = str(new_animation or "").strip()
+        if not land_unit or not target:
+            raise ValueError("缺少 land_unit 或目标动作")
+        with self._data_view() as view:
+            context = self._action_unit_context(view, land_unit)
+            tables, _source, _change = self._animation_tables_in_view(view)
+            if not any(str(item.get("name") or "").casefold() == target.casefold() for item in tables):
+                raise ValueError("目标动作表不存在：%s" % target)
+            current = context.get("current_animation") or ""
+            if current.casefold() == target.casefold():
+                raise ValueError("兵种动作没有变化")
+            unit_keys = context.get("unit_keys") or []
+        layer = next(
+            (item for item in (session.get("layers") or [])
+             if item.get("id") == session.get("current_layer_id")),
+            {},
+        )
+        operation = {
+            "kind": "unit_action_edit",
+            "name": "更换兵种动作：%s → %s" % (current, target),
+            "source_type": layer.get("source_type") or "manual",
+            "source_detail": "land_units / %s" % land_unit,
+            "target": {
+                "type": "unit_action", "land_unit": land_unit,
+                "previous_animation": current, "target_animation": target,
+                "unit_keys": unit_keys,
+            },
+            "note": str(note or "").strip(),
+        }
+        result = self.projects.add_changes(
+            session["open_project_id"], int(session["current_layer_id"]),
+            [{
+                "kind": "db", "operation": "update", "table_name": "land_units",
+                "row_key": land_unit, "column": "man_animation", "new_value": target,
+            }],
+            operation=operation,
+        )
+        return {
+            "applied": True, "land_unit": land_unit,
+            "previous_animation": current, "target_animation": target,
+            "unit_keys": unit_keys,
+            "operation_id": result.get("operation_id"),
+            "revision": result.get("revision"),
+        }
+
+    def action_create_table(self, name: str, mount_type: str, recipe: dict,
+                            mount_table: str = "", land_unit: str = "",
+                            assign: bool = False, note: str | None = None) -> dict:
+        session = self._edit_session()
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("请输入新动作表名称")
+        ok, reason = model_tools.valid_model_name(name)
+        if not ok:
+            raise ValueError(reason)
+        land_unit = str(land_unit or "").strip()
+        with self._data_view() as view:
+            tables, _source, _change = self._animation_tables_in_view(view)
+            if any(str(item.get("name") or "").casefold() == name.casefold() for item in tables):
+                raise ValueError("动作表名称已存在：%s" % name)
+            context = None
+            if land_unit:
+                context = self._action_unit_context(view, land_unit)
+            actual_mount = (context or {}).get("mount_type") or ""
+            requested_mount = str(mount_type or "").strip().casefold()
+            if land_unit and requested_mount and requested_mount != actual_mount:
+                raise ValueError("骑乘类型不一致：当前兵种是 %s" % (actual_mount or "步兵"))
+            resolved_mount = actual_mount or requested_mount
+            if resolved_mount and resolved_mount not in ("horse", "camel", "elephant"):
+                raise ValueError("不支持的坐骑类型：%s" % resolved_mount)
+            fragments = action_tools.compose_fragments(recipe or {}, resolved_mount)
+            entries = self._view_resource_entries(view)
+            for fragment in fragments:
+                fragment_path = "animations/animation_fragments/%s.txt" % fragment
+                if model_tools.norm_path(fragment_path) not in entries:
+                    raise ValueError("动画片段文件不存在：%s" % fragment_path)
+            resolved_mount_table = str(mount_table or "").strip()
+            if not resolved_mount_table and context:
+                resolved_mount_table = str(context.get("mount_table") or "")
+            if resolved_mount:
+                if not resolved_mount_table:
+                    raise ValueError("骑乘兵的动作表需要 mount_table")
+                if not any(
+                    str(item.get("name") or "").casefold() == resolved_mount_table.casefold()
+                    for item in tables
+                ):
+                    raise ValueError("mount_table 不存在：%s" % resolved_mount_table)
+            else:
+                resolved_mount_table = ""
+            content, _source, _change = self._view_resource_content(view, ANIMATION_TABLES_PATH)
+            if content is None:
+                raise ValueError("缺少动作表文件：%s" % ANIMATION_TABLES_PATH)
+            try:
+                original = content.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                original = content.decode("utf-8", errors="replace")
+            newline = "\r\n" if "\r\n" in original else "\n"
+            skeleton_type = str((context or {}).get("skeleton_type") or "rome_man_game")
+            skeleton_cinematic = str((context or {}).get("skeleton_type_cinematic") or "rome_man")
+            block = action_tools.render_animation_table(
+                name, fragments, resolved_mount_table,
+                skeleton_type, skeleton_cinematic,
+            )
+            new_text = original.rstrip("\r\n") + newline + newline + block.replace("\n", newline) + newline
+            file_content = new_text.encode("utf-8")
+            changes = []
+            if land_unit:
+                if not assign:
+                    changes = []
+                else:
+                    previous = str((context or {}).get("current_animation") or "")
+                    changes = [{
+                        "kind": "db", "operation": "update", "table_name": "land_units",
+                        "row_key": land_unit, "column": "man_animation", "new_value": name,
+                    }]
+            elif assign:
+                raise ValueError("缺少要切换动作的 land_unit")
+        layer = next(
+            (item for item in (session.get("layers") or [])
+             if item.get("id") == session.get("current_layer_id")),
+            {},
+        )
+        operation = {
+            "kind": "animation_table_create",
+            "name": "组合动作表：%s" % name,
+            "source_type": layer.get("source_type") or "manual",
+            "source_detail": "动画表 / %s" % name,
+            "target": {
+                "type": "animation_table", "name": name,
+                "fragments": fragments, "mount_type": resolved_mount,
+                "mount_table": resolved_mount_table,
+                "land_unit": land_unit, "assign": bool(assign),
+            },
+            "note": str(note or "").strip(),
+        }
+        result = self.projects.add_changes_and_files(
+            session["open_project_id"], int(session["current_layer_id"]),
+            changes=changes,
+            files=[{
+                "path": ANIMATION_TABLES_PATH, "operation": "replace",
+                "content": file_content,
+            }],
+            operation=operation,
+        )
+        return {
+            "created": True, "name": name, "fragments": fragments,
+            "mount_type": resolved_mount, "mount_table": resolved_mount_table,
+            "land_unit": land_unit, "assigned": bool(assign and land_unit),
+            "operation_id": result.get("operation_id"),
+            "revision": result.get("revision"),
+        }
 
     # ---------- Startpos 生成 ----------
 
@@ -3632,6 +3970,384 @@ class Workbench:
                 "revision": result.get("revision"),
             }
 
+    def model_card_list(self, q: str = "", limit: int = 500) -> dict:
+        limit = max(1, min(int(limit or 500), 1000))
+        query = str(q or "").strip().casefold()
+        prefix = "ui/units/icons/"
+        with self._data_view() as view:
+            entries = self._view_resource_entries(view)
+            items = []
+            for key, entry in entries.items():
+                if not key.startswith(prefix) or not key.endswith(".png"):
+                    continue
+                card_key = key[len(prefix):-4]
+                if query and query not in key and query not in card_key:
+                    continue
+                items.append({
+                    "key": card_key,
+                    "path": entry.get("path") or key,
+                    "size": int(entry.get("size") or 0),
+                    "source": entry.get("source"),
+                    "operation": entry.get("operation"),
+                })
+            items.sort(key=lambda item: item.get("key") or "")
+            return {
+                "snapshot": view.get("sid"),
+                "project_id": view.get("project_id"),
+                "path": prefix,
+                "total": len(items),
+                "items": items[:limit],
+            }
+
+    def model_card_apply(self, object_type: str, key: str, row_key: str,
+                         new_card: str, apply_all: bool = False,
+                         note: str | None = None) -> dict:
+        session = self._edit_session()
+        object_type = str(object_type or "")
+        key = str(key or "")
+        target_card = str(new_card or "").strip()
+        if object_type not in ("units", "naval_units"):
+            raise ValueError("只有兵种和海军单位可以更换单位卡")
+        if not target_card:
+            raise ValueError("缺少目标单位卡")
+        ok, reason = model_tools.valid_model_name(target_card)
+        if not ok:
+            raise ValueError(reason)
+        info = self.object_model_info(object_type, key, row_key or None)
+        if info.get("system") != "vmd_variants":
+            raise ValueError("该对象没有可编辑的单位卡")
+        rows = info.get("variant_rows") or []
+        selected = next((row for row in rows if row.get("row_key") == row_key), None)
+        if selected is None:
+            raise ValueError("当前选中的变体行不存在")
+        if object_type == "mounts":
+            raise ValueError("坐骑没有单位卡")
+        bindings = self._model_bindings().get("vmd_objects") or {}
+        binding = bindings.get(object_type) if isinstance(bindings.get(object_type), dict) else {}
+        variant_table = str(binding.get("variant_table") or "unit_variants")
+        with self._data_view() as view:
+            target_path = "ui/units/icons/%s.png" % target_card.casefold()
+            if target_path not in self._view_resource_entries(view):
+                raise ValueError("单位卡图片不存在：%s" % target_path)
+        target_rows = rows if apply_all else [selected]
+        changes = []
+        for row in target_rows:
+            if str(row.get("unit_card") or "") == target_card:
+                continue
+            changes.append({
+                "kind": "db", "operation": "update", "table_name": variant_table,
+                "row_key": row.get("row_key"), "column": "unit_card", "new_value": target_card,
+            })
+        if not changes:
+            raise ValueError("单位卡没有变化")
+        layer = next(
+            (item for item in (session.get("layers") or [])
+             if item.get("id") == session.get("current_layer_id")),
+            {},
+        )
+        previous = str(selected.get("unit_card") or "")
+        operation = {
+            "kind": "unit_card_edit",
+            "name": "更换单位卡：%s → %s" % (previous, target_card),
+            "source_type": layer.get("source_type") or "manual",
+            "source_detail": "%s / %s" % (object_type, key),
+            "target": {
+                "type": "model", "object_id": object_type, "object_key": key,
+                "row_key": selected.get("row_key") or "",
+                "previous_unit_card": previous, "target_unit_card": target_card,
+                "apply_all": bool(apply_all), "method": "unit_card",
+            },
+            "note": str(note or "").strip(),
+        }
+        result = self.projects.add_changes(
+            session["open_project_id"], int(session["current_layer_id"]),
+            changes, operation=operation,
+        )
+        return {
+            "applied": True, "target_unit_card": target_card,
+            "previous_unit_card": previous, "target_rows": len(target_rows),
+            "updated_rows": len(changes), "apply_all": bool(apply_all),
+            "operation_id": result.get("operation_id"),
+            "revision": result.get("revision"),
+        }
+
+    def _unit_card_resolve_parts(self, view, vmd_path: str) -> list[dict]:
+        parts = []
+        seen = set()
+        stack = []
+
+        def read_vmd(path: str):
+            key = model_tools.norm_path(path)
+            if not key.endswith(model_tools.VMD_EXT):
+                return None
+            content, _source, _change = self._view_resource_content(view, key)
+            if content is None:
+                return None
+            text, _encoding = self._model_decode_text(content)
+            root, error = model_tools.parse_vmd_text(text)
+            if error:
+                return None
+            return root
+
+        def add_part(path: str, slot_path: list[str], attach_point: str):
+            key = model_tools.norm_path(path)
+            if not key.endswith(model_tools.RIGID_EXT):
+                return
+            signature = (key, attach_point or "", tuple(slot_path))
+            if signature in seen:
+                return
+            seen.add(signature)
+            parts.append({
+                "path": key,
+                "name": key.rsplit("/", 1)[-1],
+                "slot_path": list(slot_path),
+                "attach_point": attach_point or "",
+            })
+
+        def process_slots(node, prefix: list[str], attach_point: str):
+            for child in list(node):
+                if not isinstance(child.tag, str) or child.tag.upper() != "SLOT":
+                    continue
+                slot_name = str(child.get("name") or "")
+                slot_attach = str(child.get("attach_point") or attach_point or "")
+                candidate = None
+                for item in list(child):
+                    if not isinstance(item.tag, str):
+                        continue
+                    if item.tag.upper() in ("VARIANT_MESH", "VARIANT_MESH_REFERENCE"):
+                        candidate = item
+                        break
+                if candidate is None:
+                    continue
+                process_candidate(candidate, prefix + [slot_name], slot_attach)
+                if len(parts) >= 200:
+                    return
+
+        def process_candidate(node, prefix: list[str], attach_point: str):
+            if len(parts) >= 200:
+                return
+            tag = node.tag.upper()
+            if tag == "VARIANT_MESH_REFERENCE":
+                target = node.get("definition")
+                if target:
+                    process_vmd(target, prefix, attach_point)
+                return
+            if tag != "VARIANT_MESH":
+                return
+            model_path = node.get("model")
+            if model_path:
+                lower = str(model_path).casefold()
+                if lower.endswith(model_tools.RIGID_EXT):
+                    add_part(model_path, prefix, attach_point)
+                elif lower.endswith(model_tools.VMD_EXT):
+                    process_vmd(model_path, prefix, attach_point)
+            process_slots(node, prefix, attach_point)
+
+        def process_vmd(path: str, prefix: list[str], attach_point: str):
+            if len(parts) >= 200:
+                return
+            key = model_tools.norm_path(path)
+            if key in stack:
+                return
+            root = read_vmd(key)
+            if root is None:
+                return
+            stack.append(key)
+            try:
+                process_slots(root, prefix, attach_point)
+            finally:
+                stack.pop()
+
+        process_vmd(vmd_path, [], "")
+        return parts
+
+    def unit_card_preview(self, object_type: str, key: str,
+                          row_key: str | None = None) -> dict:
+        object_type = str(object_type or "")
+        if object_type != "units":
+            raise ValueError("第一版单位卡生成只支持步兵")
+        info = self.object_model_info("units", key, row_key or None)
+        if info.get("system") != "vmd_variants":
+            raise ValueError("该对象没有可生成的单位卡")
+        action = info.get("action") or {}
+        if action.get("mount_type"):
+            raise ValueError("第一版单位卡生成只支持步兵；骑乘兵的马匹/坐骑拼装后续实现")
+        model = info.get("model") or {}
+        if not model.get("path") or not model.get("exists"):
+            raise ValueError("当前 variant 没有可用的 VMD")
+        variant = str(model.get("variant") or "")
+        skeleton_name = str(action.get("skeleton_type") or "rome_man_game").strip() or "rome_man_game"
+        with self._data_view() as view:
+            parts = self._unit_card_resolve_parts(view, model.get("path") or "")
+            if not parts:
+                raise ValueError("没有从 VMD 解析到可渲染的 RigidModel 部件")
+            skeleton_content, _source, _change = self._view_resource_content(
+                view, "animations/skeletons/%s.anim" % skeleton_name,
+            )
+            if skeleton_content is None:
+                raise ValueError("缺少骨架文件：animations/skeletons/%s.anim" % skeleton_name)
+            try:
+                skeleton = skeleton_tools.parse_skeleton_anim(skeleton_content)
+            except Exception as exc:
+                raise ValueError("解析骨架失败：%s" % exc)
+            pose = skeleton_tools.standing_pose(skeleton)
+            world = pose.get("world_by_name") or {}
+            skeleton_bones = []
+            for index, bone in enumerate(skeleton.get("bones") or []):
+                rest_world = bone.get("world")
+                pose_world = pose["world"][index]
+                rest_local = bone.get("local")
+                pose_local = pose["local"][index]
+                skeleton_bones.append({
+                    "name": bone.get("name") or "",
+                    "parent": bone.get("parent"),
+                    "rest_local": [
+                        rest_local[r][c] for r in range(4) for c in range(4)
+                    ] if rest_local else [],
+                    "pose_local": [
+                        pose_local[r][c] for r in range(4) for c in range(4)
+                    ] if pose_local else [],
+                    "rest_world": [
+                        rest_world[r][c] for r in range(4) for c in range(4)
+                    ] if rest_world else [],
+                    "pose_world": [
+                        pose_world[r][c] for r in range(4) for c in range(4)
+                    ] if pose_world else [],
+                })
+            hand_mapping = {
+                "weapon_01": "bn_righthand",
+                "weapon_02": "bn_righthand",
+                "weapon_03": "bn_lefthand",
+                "weapon_04": "bn_lefthand",
+                "weapon_05": "bn_righthand",
+            }
+            identity = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+                        0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+            for part in parts:
+                attach = str(part.get("attach_point") or "")
+                hand_bone = hand_mapping.get(attach)
+                matrix = world.get(hand_bone) if hand_bone else None
+                part["hand"] = hand_bone if hand_bone in world else ""
+                part["matrix"] = (
+                    [matrix[r][c] for r in range(4) for c in range(4)]
+                    if matrix else list(identity)
+                )
+        return {
+            "object_type": object_type,
+            "unit_key": key,
+            "row_key": info.get("selected_row_key") or "",
+            "variant": variant,
+            "variant_path": model.get("path") or "",
+            "skeleton": skeleton_name,
+            "skeleton_bones": skeleton_bones,
+            "pose": "arms_down",
+            "land_unit": action.get("land_unit") or "",
+            "mount_key": action.get("mount_key") or "",
+            "mount_type": action.get("mount_type") or "",
+            "parts": parts,
+            "card": info.get("card") or {},
+            "card_key": next((
+                row.get("unit_card") for row in (info.get("variant_rows") or [])
+                if row.get("row_key") == info.get("selected_row_key")
+            ), "") or "",
+            "warnings": info.get("warnings") or [],
+            "variant_rows": info.get("variant_rows") or [],
+            "can_generate": not bool(action.get("mount_type")),
+        }
+
+    def unit_card_save(self, object_type: str, key: str, row_key: str,
+                       card_key: str, png_base64: str, apply_all: bool = False,
+                       note: str | None = None) -> dict:
+        session = self._edit_session()
+        object_type = str(object_type or "")
+        if object_type != "units":
+            raise ValueError("第一版单位卡生成只支持步兵")
+        card_key = str(card_key or "").strip().casefold()
+        if not card_key:
+            raise ValueError("请输入新单位卡 key")
+        ok, reason = model_tools.valid_model_name(card_key)
+        if not ok:
+            raise ValueError(reason)
+        info = self.object_model_info("units", key, row_key or None)
+        if info.get("system") != "vmd_variants":
+            raise ValueError("该对象没有可写入的单位卡")
+        if (info.get("action") or {}).get("mount_type"):
+            raise ValueError("第一版单位卡生成只支持步兵；骑乘兵的马匹/坐骑拼装后续实现")
+        rows = info.get("variant_rows") or []
+        selected = next((row for row in rows if row.get("row_key") == row_key), None)
+        if selected is None:
+            raise ValueError("当前选中的变体行不存在")
+        text = str(png_base64 or "").strip()
+        if text.startswith("data:") and "," in text:
+            text = text.split(",", 1)[1]
+        if not text:
+            raise ValueError("缺少单位卡 PNG 数据")
+        try:
+            import base64
+            import io
+            from PIL import Image
+            raw = base64.b64decode(text, validate=True)
+            image = Image.open(io.BytesIO(raw)).convert("RGBA")
+            if image.size != (64, 152):
+                image = image.resize((64, 152), Image.Resampling.LANCZOS)
+            output = io.BytesIO()
+            image.save(output, format="PNG")
+            content = output.getvalue()
+        except Exception as exc:
+            raise ValueError("单位卡 PNG 无效：%s" % exc)
+        bindings = self._model_bindings().get("vmd_objects") or {}
+        binding = bindings.get("units") if isinstance(bindings.get("units"), dict) else {}
+        variant_table = str(binding.get("variant_table") or "unit_variants")
+        with self._data_view() as view:
+            target_path = "ui/units/icons/%s.png" % card_key
+            exists = target_path in self._view_resource_entries(view)
+        target_rows = rows if apply_all else [selected]
+        changes = []
+        for row in target_rows:
+            if str(row.get("unit_card") or "") == card_key:
+                continue
+            changes.append({
+                "kind": "db", "operation": "update", "table_name": variant_table,
+                "row_key": row.get("row_key"), "column": "unit_card", "new_value": card_key,
+            })
+        layer = next(
+            (item for item in (session.get("layers") or [])
+             if item.get("id") == session.get("current_layer_id")),
+            {},
+        )
+        previous = str(selected.get("unit_card") or "")
+        operation = {
+            "kind": "unit_card_generate",
+            "name": "生成单位卡：%s" % card_key,
+            "source_type": layer.get("source_type") or "manual",
+            "source_detail": "units / %s" % key,
+            "target": {
+                "type": "unit_card", "object_type": "units", "object_key": key,
+                "row_key": selected.get("row_key") or "",
+                "previous_unit_card": previous, "target_unit_card": card_key,
+                "apply_all": bool(apply_all), "variant": info.get("model", {}).get("variant") or "",
+                "path": target_path,
+            },
+            "note": str(note or "").strip(),
+        }
+        result = self.projects.add_changes_and_files(
+            session["open_project_id"], int(session["current_layer_id"]),
+            changes=changes,
+            files=[{
+                "path": target_path,
+                "operation": "replace" if exists else "add",
+                "content": content,
+            }],
+            operation=operation,
+        )
+        return {
+            "saved": True, "card_key": card_key, "path": target_path,
+            "size": len(content), "rows": len(target_rows),
+            "updated_rows": len(changes), "apply_all": bool(apply_all),
+            "operation_id": result.get("operation_id"),
+            "revision": result.get("revision"),
+        }
+
     def model_rename(self, path: str, new_name: str, note: str | None = None) -> dict:
         session = self._edit_session()
         old_path = model_tools.norm_path(path)
@@ -4230,12 +4946,14 @@ class Workbench:
         context, context_data = self._model_context(view, context_spec, context_key)
         unit_columns = [c for c in (binding.get("unit_key_columns") or []) if isinstance(c, dict)]
         role_values = {}
+        action_land_unit = ""
         if object_id == "units":
             role_by_column = {str(c.get("source_column") or ""): c for c in unit_columns}
             main_spec = role_by_column.get("unit") or {"role": "main", "label": "主单位 key"}
             land_spec = role_by_column.get("land_unit") or {"role": "land", "label": "陆地单位 key"}
             main_key = key
             land_key = self._model_object_value(view, object_id, key, "land_unit")
+            action_land_unit = land_key
             role_values[main_key] = (str(main_spec.get("role") or "main"), str(main_spec.get("label") or "主单位 key"))
             if land_key and land_key != main_key:
                 role_values[land_key] = (str(land_spec.get("role") or "land"), str(land_spec.get("label") or "陆地单位 key"))
@@ -4267,6 +4985,14 @@ class Workbench:
         card = self._model_card_info(view, binding, str((selected or {}).get("unit_card") or ""))
         warnings = self._model_warnings(object_id, context_data or {}, selected, model, classifier, card)
         related = self._model_related_vmd(view, binding, object_id, key, classifier)
+        action = None
+        if object_id == "units" and action_land_unit:
+            try:
+                action = self._unit_action_info(
+                    view, action_land_unit, context_data or {}, classifier,
+                )
+            except Exception as exc:
+                action = {"error": str(exc), "land_unit": action_land_unit}
         common.update({
             "system": "vmd_variants",
             "name_zh": binding.get("name_zh") or "模型",
@@ -4279,6 +5005,8 @@ class Workbench:
             "related": related,
             "apply_all": bool(variant_table),
         })
+        if action is not None:
+            common["action"] = action
         return common
 
     # ---------- 资源文件 ----------

@@ -6,6 +6,13 @@
   const V = AP.views;
   const esc = AP.esc;
 
+  const ACTION_TAG_LABELS = {
+    spear: '矛', sword: '剑', axe: '斧', lance: '骑枪', pike: '长枪', falx: '弯刀',
+    bow: '弓', longbow: '长弓', reflex_bow: '反曲弓', composite_bow: '复合弓',
+    crossbow: '弩', javelin: '标枪', sling: '投石索', shield: '盾',
+    horse: '马', camel: '骆驼', elephant: '象', unarmed: '徒手',
+  };
+
   function businessState() {
     if (!S.business) {
       S.business = { types: null, typeId: null, key: null, q: '', items: [], total: 0, offset: 0, loading: false, detail: null, projectId: null, projects: null, projectInfo: null, campaign: null, campaigns: null };
@@ -384,9 +391,9 @@
     }).join('')}</div>`;
   }
 
-  function modelWarningsHtml(warnings) {
+  function modelWarningsHtml(warnings, emptyText) {
     const items = warnings || [];
-    if (!items.length) return '<div class="faint small" style="margin-top:6px">未发现明显的模型 / 动作 / 卡片不一致。</div>';
+    if (!items.length) return `<div class="faint small" style="margin-top:6px">${esc(emptyText || '未发现明显的模型 / 动作 / 卡片不一致。')}</div>`;
     return `<div class="model-warnings">${items.map((item) => (
       `<div class="notice warn small">${esc(item.message || item.code || '')}</div>`
     )).join('')}</div>`;
@@ -646,6 +653,12 @@
         <div><h3 class="section-title">${esc(info.name_zh || '模型')} <span class="muted small">${AP.fmtCount(rows.length)} 个变体行</span></h3>
           <div class="section-sub">兵种外观由 variant → VMD 控制；VMD 内部按槽位引用部件。模型信息基于当前工程视角。</div></div>
         <div class="toolbar">
+          ${(info.object_type === 'units' || info.object_type === 'naval_units')
+            ? `<button class="btn btn-sm" data-model-change-card ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '更换当前变体行的单位卡' : '请先在工程页打开工程并选择当前编辑层'}">更换单位卡</button>`
+            : ''}
+          ${info.object_type === 'units'
+            ? `<button class="btn btn-sm" data-model-generate-card ${sessionReady && !(info.action && info.action.mount_type) ? '' : 'disabled'} title="${!(sessionReady) ? '请先在工程页打开工程并选择当前编辑层' : (info.action && info.action.mount_type) ? '第一版只支持步兵；骑乘兵暂不支持生成卡面' : '在独立页面渲染完整兵模并生成单位卡'}">生成单位卡</button>`
+            : ''}
           <button class="btn btn-sm" data-model-change-variant ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '直接更换当前变体行的模型 key' : '请先在工程页打开工程并选择当前编辑层'}">更换模型 key</button>
           ${modelPath ? `<button class="btn btn-sm" data-model-open-asset="${esc(modelPath)}">在模型对象中打开</button>` : ''}
           ${model.exists ? `<button class="btn btn-sm" data-model-open-resource="${esc(modelPath)}">原始 XML</button>` : ''}
@@ -664,7 +677,7 @@
           ${sourceLine}
         </div>
         ${cardImage}
-        ${modelWarningsHtml(info.warnings || [])}
+        ${modelWarningsHtml((info.warnings || []).filter((item) => item.code !== 'weapon_animation_mismatch'), '未发现明显的模型 / 卡片不一致。')}
         <div class="model-weapon-summary"><span class="faint small">模型武器：</span>${modelWeaponSummaryHtml(model)}</div>
         <div class="model-parts-head">
           <div><div class="section-title" style="font-size:14px">模型部件列表</div>
@@ -675,6 +688,310 @@
       </div>
       ${modelRelatedHtml(info)}
     </div>`;
+  }
+
+  function unitActionTagLabel(tag) {
+    return ACTION_TAG_LABELS[tag] || tag || '';
+  }
+
+  function unitActionTagsHtml(tags) {
+    const list = tags || [];
+    if (!list.length) return '<span class="faint">—</span>';
+    return list.map((tag) => (
+      `<span class="tag" title="${esc(tag)}">${esc(unitActionTagLabel(tag))}</span>`
+    )).join(' ');
+  }
+
+  function unitActionCardHtml(info, sessionReady, b) {
+    const action = info && info.action;
+    if (!action) return '';
+    if (action.error) {
+      return `<div class="card panel model-card" id="biz-action-card" style="margin-top:14px">
+        <div class="section-head"><div><h3 class="section-title">动作</h3>
+          <div class="section-sub">动作独立于模型。</div></div></div>
+        <div class="notice warn small">${esc(action.error)}</div>
+      </div>`;
+    }
+    const fragments = action.fragments || [];
+    const warnings = (info.warnings || []).filter((item) => item.code === 'weapon_animation_mismatch');
+    const warningHtml = warnings.length
+      ? `<div class="model-warnings">${warnings.map((item) => `<div class="notice warn small">${esc(item.message || item.code || '')}</div>`).join('')}</div>`
+      : '<span class="faint small">未发现动作与主武器的明显冲突。</span>';
+    const unitButtons = (action.unit_keys || []).map((unitKey) => (
+      `<button class="btn btn-sm btn-ghost" data-action-open-unit="${esc(unitKey)}">${esc(unitKey)}</button>`
+    )).join(' ');
+    const fragmentList = fragments.length
+      ? `<div class="action-fragment-list">${fragments.map((fragment) => (
+        `<div class="action-fragment-item"><span class="tag mono">${esc(fragment)}</span></div>`
+      )).join('')}</div>`
+      : '<div class="muted small">当前动作表没有 fragment。</div>';
+    const source = action.source
+      ? `${AP.renderSource(action.source)}${action.operation ? ` <span class="tag modified">${esc(action.operation)}</span>` : ''}`
+      : '<span class="faint">—</span>';
+    const disabled = sessionReady ? '' : 'disabled';
+    const disabledTitle = sessionReady ? '' : '请先在工程页打开工程并选择当前编辑层';
+    return `<div class="card panel model-card" id="biz-action-card" style="margin-top:14px">
+      <div class="section-head">
+        <div><h3 class="section-title">动作 <span class="muted small">${esc(action.current_animation || '未设置')}</span></h3>
+          <div class="section-sub">动作独立于模型；这里修改 <span class="mono">land_units.man_animation</span>。共享同一 land_unit 的兵种会一起变化。</div></div>
+        <div class="toolbar">
+          ${action.current_animation ? `<button class="btn btn-sm" data-action-page="${esc(action.current_animation)}">动作页</button>` : ''}
+          <button class="btn btn-sm" data-action-change ${disabled} title="${esc(disabledTitle)}">更换动作</button>
+          <button class="btn btn-sm" data-action-compose ${disabled} title="${esc(disabledTitle)}">组合新动作</button>
+        </div>
+      </div>
+      <div class="kv"><div class="kv-key">当前动作</div><div class="kv-val mono">${esc(action.current_animation || '—')}</div></div>
+      <div class="kv"><div class="kv-key">主武器</div><div class="kv-val small">
+        ${action.primary_melee_weapon ? `<span class="mono">${esc(action.primary_melee_weapon)}</span>${action.melee_type_label ? `（${esc(action.melee_type_label)}）` : ''}` : '<span class="faint">无</span>'}
+        ${action.primary_missile_weapon ? ` · <span class="mono">${esc(action.primary_missile_weapon)}</span>${action.missile_type_label ? `（${esc(action.missile_type_label)}）` : ''}` : ''}
+      </div></div>
+      ${action.mount_key ? `<div class="kv"><div class="kv-key">坐骑</div><div class="kv-val small">${esc(action.mount_key)}${action.mount_type ? ' · ' + esc(action.mount_type) : ''}${action.mount_table ? ' · ' + esc(action.mount_table) : ''}</div></div>` : ''}
+      <div class="kv"><div class="kv-key">动作片段</div><div class="kv-val">${unitActionTagsHtml(action.fragment_tags || [])}</div></div>
+      <div class="kv"><div class="kv-key">片段列表</div><div class="kv-val"><details><summary class="small">${esc(AP.fmtCount(fragments.length))} 个 fragment</summary>${fragmentList}</details></div></div>
+      <div class="kv"><div class="kv-key">主武器匹配</div><div class="kv-val">${warningHtml}</div></div>
+      <div class="kv"><div class="kv-key">共享 land_unit</div><div class="kv-val small">${unitButtons || '<span class="faint">—</span>'}</div></div>
+      <div class="kv"><div class="kv-key">来源</div><div class="kv-val">${source}</div></div>
+    </div>`;
+  }
+
+  function bindUnitActionCard(root, b, detail, info) {
+    const card = root.querySelector('#biz-action-card');
+    if (!card || !info) return;
+    card.querySelectorAll('[data-action-page]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (AP.actionViews && AP.actionViews.openAction) {
+          AP.actionViews.openAction(btn.dataset.actionPage);
+        }
+      });
+    });
+    card.querySelectorAll('[data-action-open-unit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (AP.openBusinessObject) AP.openBusinessObject('units', btn.dataset.actionOpenUnit);
+      });
+    });
+    card.querySelectorAll('[data-action-change]').forEach((btn) => {
+      btn.addEventListener('click', () => openUnitActionPickerModal(b, detail, info, root));
+    });
+    card.querySelectorAll('[data-action-compose]').forEach((btn) => {
+      btn.addEventListener('click', () => openUnitActionComposerModal(b, detail, info, root));
+    });
+  }
+
+  function unitActionPickerRowHtml(item, currentName) {
+    const current = String(item.name || '').toLowerCase() === String(currentName || '').toLowerCase();
+    return `<label class="model-component-row${current ? ' current' : ''}">
+      <input type="radio" name="unit-action-choice" value="${esc(item.name || '')}" ${current ? 'disabled' : ''}>
+      <span class="mono small">${esc(item.name || '')}</span>
+      ${unitActionTagsHtml(item.fragment_tags || [])}
+      <span class="faint small">使用兵种 ${esc(AP.fmtCount(item.unit_count || 0))}</span>
+      ${current ? '<span class="tag">当前</span>' : ''}
+    </label>`;
+  }
+
+  async function openUnitActionPickerModal(b, detail, info, root) {
+    const action = info.action || {};
+    let selected = '';
+    let modal;
+    async function loadOptions() {
+      const search = modal.body.querySelector('#unit-action-search');
+      const holder = modal.body.querySelector('#unit-action-list');
+      if (!holder) return;
+      selected = '';
+      holder.innerHTML = '<div class="empty-state">加载动作表…</div>';
+      try {
+        const data = await AP.get('/api/actions' + AP.query({
+          q: search ? search.value.trim() : '', limit: 500, offset: 0,
+        }));
+        const items = data.items || [];
+        holder.innerHTML = items.length
+          ? items.map((item) => unitActionPickerRowHtml(item, action.current_animation || '')).join('')
+          : '<div class="empty-state">没有匹配的动作表。</div>';
+      } catch (e) {
+        holder.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+      }
+    }
+    modal = AP.showModal({
+      title: '更换兵种动作',
+      subtitle: `${action.land_unit || ''} · 当前 ${action.current_animation || '未设置'}`,
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice small">
+          更换的是 <span class="mono">land_units.man_animation</span>，会影响共享当前 land_unit 的 ${esc(AP.fmtCount((action.unit_keys || []).length))} 个主单位/变体。动作表本身独立于 VMD 模型。
+        </div>
+        <div class="toolbar">
+          <input id="unit-action-search" class="input" placeholder="搜索动作名、片段或兵种 key…" autocomplete="off">
+          <span class="spacer"></span>
+        </div>
+        <div id="unit-action-list" class="model-component-list"><div class="empty-state">加载动作表…</div></div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '更换动作',
+          primary: true,
+          onClick: async () => {
+            if (!selected) throw new Error('请选择一个动作表');
+            const result = await AP.post('/api/action/unit/apply', {
+              land_unit: action.land_unit, new_animation: selected,
+            });
+            await finishModelEdit(root, `已更换兵种动作：${result.target_animation || selected}`);
+            return true;
+          },
+        },
+      ],
+    });
+    const search = modal.body.querySelector('#unit-action-search');
+    const list = modal.body.querySelector('#unit-action-list');
+    if (search) search.addEventListener('input', AP.debounce(() => loadOptions(), 250));
+    if (list) {
+      list.addEventListener('change', (ev) => {
+        const input = ev.target && ev.target.closest ? ev.target.closest('input[name="unit-action-choice"]') : null;
+        if (input) selected = input.value;
+      });
+    }
+    await loadOptions();
+  }
+
+  function actionComposerSelectHtml(id, label, options, current) {
+    return `<div class="field">
+      <label class="field-label" for="${esc(id)}">${esc(label)}</label>
+      <select id="${esc(id)}" class="input">
+        <option value="">不选择</option>
+        ${(options || []).map((option) => (
+          `<option value="${esc(option.id)}" ${option.id === current ? 'selected' : ''}>${esc(option.label || option.id)}</option>`
+        )).join('')}
+      </select>
+    </div>`;
+  }
+
+  async function openUnitActionComposerModal(b, detail, info, root) {
+    const action = info.action || {};
+    const composer = action.composer || {};
+    const current = action.current_recipe || {};
+    const mountType = composer.mount_type || '';
+    const mountBase = composer.mount_base_fragment || '';
+    const baseName = String(action.land_unit || 'unit')
+      .replace(/^cj_land_/i, '')
+      .replace(/[^A-Za-z0-9_.-]+/g, '_')
+      .slice(0, 80);
+    const defaultName = `cj_anim_${baseName || 'custom'}`;
+    let modal;
+    const groups = composer;
+    const selectIds = {
+      foot_melee: 'unit-action-foot-melee',
+      foot_ranged: 'unit-action-foot-ranged',
+      mounted_melee: 'unit-action-mounted-melee',
+      mounted_ranged: 'unit-action-mounted-ranged',
+    };
+
+    function collectFragments() {
+      const fragments = (groups.common || []).slice();
+      const addOption = (id, options) => {
+        const select = modal.body.querySelector('#' + id);
+        const value = select ? select.value : '';
+        const option = (options || []).find((item) => item.id === value);
+        for (const fragment of (option && option.fragments) || []) {
+          if (!fragments.includes(fragment)) fragments.push(fragment);
+        }
+      };
+      addOption(selectIds.foot_melee, groups.foot_melee);
+      addOption(selectIds.foot_ranged, groups.foot_ranged);
+      if (mountType) {
+        addOption(selectIds.mounted_melee, groups.mounted_melee);
+        addOption(selectIds.mounted_ranged, groups.mounted_ranged);
+        if (mountBase && !fragments.includes(mountBase)) fragments.push(mountBase);
+      }
+      return fragments;
+    }
+
+    function updatePreview() {
+      const holder = modal.body.querySelector('#unit-action-compose-preview');
+      if (!holder) return;
+      holder.innerHTML = collectFragments().map((fragment) => (
+        `<span class="tag mono">${esc(fragment)}</span>`
+      )).join(' ') || '<span class="faint">至少选择一个动作类别。</span>';
+    }
+
+    modal = AP.showModal({
+      title: '组合新动作表',
+      subtitle: `${action.land_unit || ''} · ${mountType ? '骑乘兵' : '步兵'}`,
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice small">
+          同一类别只能选一个：步战近战、步战远程、骑乘近战、骑乘远程分开控制；matched combat 片段会按所选近战自动带上。公共片段始终附带。新表会完整覆盖写入当前工程的 <span class="mono">animations/animation_tables/animation_tables.txt</span>。
+        </div>
+        ${mountType ? `<div class="notice small">当前坐骑类型：<span class="mono">${esc(mountType)}</span>${action.mount_table ? ` · mount_table：<span class="mono">${esc(action.mount_table)}</span>` : ''}。更换骑乘类别时保留当前 mount_table。</div>` : '<div class="notice small">当前兵种没有坐骑，组合器只生成步战动作片段。</div>'}
+        <div class="field">
+          <label class="field-label" for="unit-action-name">新动作表名称 *</label>
+          <input id="unit-action-name" class="input mono" value="${esc(defaultName)}" autocomplete="off">
+          <div class="field-hint">建议以 cj_ 开头；名称不能与当前动作表重名。</div>
+        </div>
+        <div class="grid-2">
+          ${actionComposerSelectHtml(selectIds.foot_melee, '步战近战', groups.foot_melee, current.foot_melee)}
+          ${actionComposerSelectHtml(selectIds.foot_ranged, '步战远程', groups.foot_ranged, current.foot_ranged)}
+        </div>
+        ${mountType && ((groups.mounted_melee || []).length || (groups.mounted_ranged || []).length) ? `<div class="grid-2">
+          ${actionComposerSelectHtml(selectIds.mounted_melee, '骑乘近战', groups.mounted_melee, current.mounted_melee)}
+          ${actionComposerSelectHtml(selectIds.mounted_ranged, '骑乘远程', groups.mounted_ranged, current.mounted_ranged)}
+        </div>` : ''}
+        <div class="field">
+          <label class="field-label">公共片段（自动附带）</label>
+          <div>${(groups.common || []).map((fragment) => (
+            `<span class="tag mono">${esc(fragment)}</span>`
+          )).join(' ')}</div>
+        </div>
+        <div class="field">
+          <label class="field-label">片段预览</label>
+          <div id="unit-action-compose-preview" class="action-tag-line"></div>
+        </div>
+        <label class="checkbox-row"><input type="checkbox" id="unit-action-assign" checked>
+          创建后把这个兵种切换到新动作表</label>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '保存动作表',
+          primary: true,
+          onClick: async () => {
+            const nameInput = modal.body.querySelector('#unit-action-name');
+            const name = nameInput ? nameInput.value.trim() : '';
+            if (!name) throw new Error('请输入新动作表名称');
+            const recipe = {};
+            for (const key of ['foot_melee', 'foot_ranged', 'mounted_melee', 'mounted_ranged']) {
+              const select = modal.body.querySelector('#' + selectIds[key]);
+              if (select) recipe[key] = select.value;
+            }
+            if (!recipe.foot_melee && !recipe.foot_ranged && !recipe.mounted_melee && !recipe.mounted_ranged) {
+              throw new Error('至少选择一个近战或远程片段');
+            }
+            const assign = !!modal.body.querySelector('#unit-action-assign')?.checked;
+            const result = await AP.post('/api/action/table/create', {
+              name, mount_type: mountType, recipe,
+              mount_table: action.mount_table || '',
+              land_unit: action.land_unit || '',
+              assign,
+            });
+            await finishModelEdit(
+              root,
+              assign
+                ? `已创建动作表并切换：${result.name || name}`
+                : `已创建动作表：${result.name || name}`,
+            );
+            return true;
+          },
+        },
+      ],
+    });
+    const nameInput = modal.body.querySelector('#unit-action-name');
+    if (nameInput) {
+      nameInput.focus();
+      nameInput.select();
+    }
+    for (const id of Object.values(selectIds)) {
+      const select = modal.body.querySelector('#' + id);
+      if (select) select.addEventListener('change', updatePreview);
+    }
+    updatePreview();
   }
 
   async function refreshModelCard(root, b, detail) {
@@ -756,6 +1073,28 @@
           return;
         }
         await openModelVariantModal(b, detail, info, root);
+      });
+    });
+    card.querySelectorAll('[data-model-change-card]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!(S.session && S.session.edit_ready)) {
+          AP.toast('请先在工程页打开工程并选择当前编辑层', 'error');
+          return;
+        }
+        await openUnitCardPickerModal(b, detail, info, root);
+      });
+    });
+    card.querySelectorAll('[data-model-generate-card]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!(S.session && S.session.edit_ready)) {
+          AP.toast('请先在工程页打开工程并选择当前编辑层', 'error');
+          return;
+        }
+        if (AP.unitCardViews && AP.unitCardViews.open) {
+          await AP.unitCardViews.open({
+            type: b.typeId, key: b.key, rowKey: info.selected_row_key,
+          });
+        }
       });
     });
     card.querySelectorAll('[data-model-apply-all]').forEach((input) => {
@@ -1140,6 +1479,89 @@
     await loadOptions();
   }
 
+  async function openUnitCardPickerModal(b, detail, info, root) {
+    const rows = info.variant_rows || [];
+    const selectedRow = rows.find((row) => row.row_key === info.selected_row_key) || rows[0] || {};
+    const currentCard = String(selectedRow.unit_card || '');
+    let selectedCard = '';
+    let modal;
+    async function loadCards() {
+      const search = modal.body.querySelector('#unit-card-search');
+      const holder = modal.body.querySelector('#unit-card-list');
+      const totalEl = modal.body.querySelector('#unit-card-total');
+      if (!holder) return;
+      selectedCard = '';
+      holder.innerHTML = '<div class="empty-state">加载单位卡…</div>';
+      try {
+        const data = await AP.get('/api/model/cards' + AP.query({
+          q: search ? search.value.trim() : '', limit: 500,
+        }));
+        const items = data.items || [];
+        const total = data.total || 0;
+        if (totalEl) totalEl.textContent = total > items.length
+          ? `显示前 ${AP.fmtCount(items.length)} / ${AP.fmtCount(total)} 张，可搜索缩小范围`
+          : `${AP.fmtCount(total)} 张`;
+        holder.innerHTML = items.length
+          ? items.map((card) => {
+            const isCurrent = card.key === currentCard;
+            const rawPath = encodeURIComponent(card.path || '');
+            return `<label class="unit-card-choice${isCurrent ? ' current' : ''}">
+              <input type="radio" name="unit-card-choice" value="${esc(card.key || '')}">
+              <img loading="lazy" src="/api/resource/raw?path=${rawPath}" alt="${esc(card.key || '')}">
+              <span class="mono small">${esc(card.key || '')}</span>
+              ${isCurrent ? '<span class="tag">当前</span>' : ''}
+            </label>`;
+          }).join('')
+          : '<div class="empty-state">没有匹配的单位卡。</div>';
+      } catch (e) {
+        holder.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+      }
+    }
+    modal = AP.showModal({
+      title: '更换单位卡',
+      subtitle: `当前：${currentCard || '未设置'} · ${info.object_key || ''}`,
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice small">只更换 <span class="mono">unit_variants.unit_card</span>；图片来自 <span class="mono">ui/units/icons/</span> 中的 64×152 PNG。要使用新图片，请先在资源页添加或替换 PNG。</div>
+        <div class="toolbar">
+          <input id="unit-card-search" class="input" placeholder="搜索单位卡 key 或路径…" autocomplete="off">
+          <span class="spacer"></span>
+          <span id="unit-card-total" class="faint small"></span>
+        </div>
+        <div id="unit-card-list" class="unit-card-picker"><div class="empty-state">加载单位卡…</div></div>
+        ${rows.length > 1 ? `<label class="checkbox-row"><input type="checkbox" id="unit-card-apply-all">
+          同时应用到该兵种所有 variant 行（${AP.fmtCount(rows.length)} 行）</label>` : ''}
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '更换单位卡',
+          primary: true,
+          onClick: async () => {
+            if (!selectedCard) throw new Error('请选择一张单位卡');
+            const allBox = modal.body.querySelector('#unit-card-apply-all');
+            const result = await AP.post('/api/model/card/apply', {
+              type: b.typeId, key: b.key, row_key: info.selected_row_key,
+              new_card: selectedCard, apply_all: !!(allBox && allBox.checked),
+            });
+            await finishModelEdit(root, `已更换单位卡：${result.target_unit_card || selectedCard}`);
+            return true;
+          },
+        },
+      ],
+    });
+    const search = modal.body.querySelector('#unit-card-search');
+    const list = modal.body.querySelector('#unit-card-list');
+    if (search) search.addEventListener('input', AP.debounce(() => loadCards(), 250));
+    if (list) {
+      list.addEventListener('change', (ev) => {
+        const input = ev.target && ev.target.closest ? ev.target.closest('input[name="unit-card-choice"]') : null;
+        if (input) selectedCard = input.value;
+      });
+    }
+    await loadCards();
+  }
+
   function effectDefinitionHtml(detail) {
     const definition = detail.effect_definition;
     if (!definition) return '';
@@ -1322,6 +1744,7 @@
       </div>
       ${effectDefinitionHtml(detail)}
       ${modelCardHtml(detail, modelInfo, !!(session && session.edit_ready), b)}
+      ${unitActionCardHtml(modelInfo, !!(session && session.edit_ready), b)}
       <div class="stack" style="margin-top:14px">
         ${(detail.sections || []).map(sectionHtml).join('')}
       </div>
@@ -1342,6 +1765,7 @@
     const editEffect = root.querySelector('#biz-edit-effect');
     if (editEffect) editEffect.addEventListener('click', () => openEffectEditorModal('effects', detail.key, 'edit'));
     bindModelCard(root, b, detail, modelInfo);
+    bindUnitActionCard(root, b, detail, modelInfo);
     bindCampaignSelect(root, b);
     const techTreeBtn = root.querySelector('#biz-tech-tree');
     if (techTreeBtn) {

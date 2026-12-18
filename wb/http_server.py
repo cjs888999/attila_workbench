@@ -196,6 +196,14 @@ class Handler(BaseHTTPRequestHandler):
                     q1("q"), q1("kind") or "", int(q1("limit", "100") or 100),
                     int(q1("offset", "0") or 0),
                 ))
+            elif path == "/api/model/cards":
+                self.send_json(wb.model_card_list(
+                    q1("q"), int(q1("limit", "500") or 500),
+                ))
+            elif path == "/api/unitcard/preview":
+                self.send_json(wb.unit_card_preview(
+                    q1("type") or "units", q1("key"), q1("row_key") or None,
+                ))
             elif path == "/api/actions":
                 self.send_json(wb.action_list(
                     q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0),
@@ -213,7 +221,10 @@ class Handler(BaseHTTPRequestHandler):
                     q1("all", "0") not in ("", "0", "false", "False"),
                 ))
             elif path == "/api/model/preview":
-                self.send_json(wb.model_preview(q1("path"), q1("kind") or ""))
+                self.send_json(wb.model_preview(
+                    q1("path"), q1("kind") or "",
+                    q1("skin", "0") not in ("", "0", "false", "False"),
+                ))
             elif path == "/api/projects":
                 self.send_json(wb.projects_list())
             elif path == "/api/project":
@@ -429,6 +440,31 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("type", "")), str(body.get("key", "")),
                     str(body.get("row_key", "")), str(body.get("new_variant", "")),
                     bool(body.get("apply_all", False)), note=body.get("note"),
+                ))
+            elif path == "/api/model/card/apply":
+                self.send_json(wb.model_card_apply(
+                    str(body.get("type", "")), str(body.get("key", "")),
+                    str(body.get("row_key", "")), str(body.get("new_card", "")),
+                    bool(body.get("apply_all", False)), note=body.get("note"),
+                ))
+            elif path == "/api/unitcard/save":
+                self.send_json(wb.unit_card_save(
+                    str(body.get("type", "")), str(body.get("key", "")),
+                    str(body.get("row_key", "")), str(body.get("card_key", "")),
+                    str(body.get("png_base64", "")), bool(body.get("apply_all", False)),
+                    note=body.get("note"),
+                ))
+            elif path == "/api/action/unit/apply":
+                self.send_json(wb.action_assign(
+                    str(body.get("land_unit", "")), str(body.get("new_animation", "")),
+                    note=body.get("note"),
+                ))
+            elif path == "/api/action/table/create":
+                self.send_json(wb.action_create_table(
+                    str(body.get("name", "")), str(body.get("mount_type", "")),
+                    body.get("recipe") if isinstance(body.get("recipe"), dict) else {},
+                    str(body.get("mount_table", "")), str(body.get("land_unit", "")),
+                    bool(body.get("assign", False)), note=body.get("note"),
                 ))
             elif path == "/api/model/rename":
                 self.send_json(wb.model_rename(

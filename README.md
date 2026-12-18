@@ -45,6 +45,8 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 - 本地化直接编辑：本地化页选中 key 后可编辑文本并「保存到当前工程」，写入当前工程的当前编辑层；工程导出时该 key 写入变更 loc 文件，并支持导出 pack 回读 loc 内容。
 - 资源与文件级工程改动：新增独立「资源」页，浏览快照 + 当前工程中的 UI、贴图、模型、脚本、文本、音频、视频等资源；支持路径搜索、类型筛选、图片缩略图（DDS/PNG/TGA 等）、文本编辑保存、二进制下载/替换/添加，以及移除当前工程中的文件改动。工程新增 `file_blobs`/`file_changes`，文件改动和 DB/loc 一样按层顺序生效；导出时用 RPFM `write_file` 写入 pack 并逐文件回读哈希，工程页显示文件操作和文件改动计数。
 - 模型对象与 VMD 部件：兵种、海军单位、坐骑详情显示 variant 行、VMD 槽位树、部件与武器类型；部件替换先进入待保存预览，可连续替换多个部件后点「保存预览」合并成一个 VMD 改动，自动复用相同组合，找不到时输入新的 `cj_vmd_*` 名称并生成新 VMD，默认只改当前 variant 行，可应用到该兵种所有变体行。模型区支持直接更换 variant key（可选应用到全部 variant 行），保存后部件列表刷新为新 key 指向的 VMD。武器类型与 `man_animation` / `unit_card` 不一致会提示；建筑、武器模型、海军武器和装备主题/项显示模型字段；模型字段值能按资源 basename 前缀匹配到 RigidModel/部件 VMD 时，提供模型对象入口和部件级 3D 预览。新增独立「模型」页，可搜索 VMD 变体/部件和 RigidModel、查看业务/父 VMD 引用，并重命名 VMD/RigidModel 且同步改写引用。部件级 3D 预览通过 RPFM 导出 RigidModel→glTF、DDS→PNG，再由本地 Three.js 渲染。
+- 动作绑定与组合：兵种详情新增独立「动作」区，显示 `man_animation`、fragment 标签、主武器类型匹配提示和共享同一 `land_unit` 的兵种；「更换动作」从现有 `animation_table` 选择并写 `land_units.man_animation`（影响共享该 land_unit 的所有兵种/变体）；「组合新动作」按步战近战/步战远程/骑乘近战/骑乘远程分选择，每类最多一个家族，自动附带 matched combat，可保留当前 `mount_table`，生成新的 `animation_table` 并可选立即切换当前 land_unit。新表完整写入 `animations/animation_tables/animation_tables.txt`；骑乘兵支持 horse/camel/elephant 的 rider fragment 组合，需游戏内验证。动作页仍保留只读列表/详情。
+- 单位卡更换与生成：兵种/海军单位模型区新增「更换单位卡」，从当前工程视角的 `ui/units/icons/*.png` 选择并写 `unit_variants`/`unit_variants_ships` 的 `unit_card`（默认当前 variant 行，可应用全部）；兵种模型区新增「生成单位卡」，打开独立「单位卡」页（导航也可进入）。第一版只支持步兵：从当前 variant 的 VMD 递归解析 RigidModel，按骨骼权重把身体/衣服/头盔/头发摆成手臂下垂的静态姿势，武器/盾按 attach_point 挂到手骨并固定展示朝向，只取 LOD0；前端 Three.js 渲染 256×608 透明 PNG，后端缩放到 64×152，保存到 `ui/units/icons/<key>.png` 并写入 `unit_card`（可应用所有 variant 行）。
 - UI 布局编辑：`ui/` 下无扩展名的 UI 布局文件（以及 `.ui` 文件）可通过 twuiplug 在资源页内转为 XML 编辑，再转回 `.ui` 并写入当前工程当前编辑层；其它 UI 图片/字体/XML 等资源按普通资源处理。Java/twuiplug 路径在「设置」中可配置；缺失时 UI 布局编辑会给出提示，仍可外部工具处理后上传替换。
 - 表关系：RPFM schema 显式关系自动生成；可编辑业务角色、基数、核对状态、备注和必填/可选；可添加/删除隐式关系（含必填/可选）；登记 loc key 命名约定；总览和关系页显示关系角色/必填性覆盖率。每条 schema 关系会检查目标表/目标列是否存在；目标表未加载或无 schema 时标为“目标待确认”，目标列不存在时标为“目标列不存在”。
 - 快照：不可变；可切换当前快照，删除非当前且未被工程基线引用的快照。导入前可勾选官方包和工作区 Mod 清单中本次要加载的 Mod；`data.pack` 必需，未勾选的 pack 不进入本次快照，官方包顺序固定，Mod 顺序遵循工作区清单，不修改游戏目录或 `used_mods.txt`。
@@ -128,7 +130,8 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 - 效果包详情的两个使用者区只按统治政党特性/派系组特性反查派系；其他系统引用（建筑、科技、行动等）仍看「被谁使用（反向引用）」。候选效果的范围分类按现有效果包数据中的效果包目标和 `effect_scope` 搭配统计，未在效果包中使用过的效果没有分类标签；默认同类效果包过滤可能隐藏稀有/全新搭配，需要时切换「全部效果」。`effect_bundle_targets` 表当前未加载，目标中文名使用本地映射。
 - 效果范围的「当前效果已使用 / 同类效果包已使用 / 所有效果已使用」按现有数据的使用历史过滤，不代表某个效果或效果包只允许这些范围；默认 `auto` 可能隐藏其它可用范围，需要时切换「全部范围」。范围标签来自 `meta/dictionary/campaign_effect_scopes.json`，未收录会回退原 key。
 - 资源页会合并当前快照所有加载层的非 DB/loc 资源（当前约 15.9 万项，含官方包和 Mod 包），首屏扫描需要一定时间；资源预览直接读取 pack 原始文件，带压缩/加密标记的 pack 会提示暂不支持预览，当前快照内各层 flags=0 可正常使用。
-- 模型资源当前支持 `.variantmeshdefinition` 文本预览/编辑，`.rigid_model_v2` 等二进制模型支持文件信息、十六进制头、下载、替换和添加。新增模型对象页和业务对象模型信息区：VMD 部件先批量预览再一次保存，去重/新建 `cj_vmd_*`，可直接更换 variant key，可重命名 VMD/RigidModel，并用 RPFM 导出 RigidModel→glTF、DDS→PNG、本地 Three.js 做部件级 3D 预览。完整单位拼装预览、当前工程新增/替换的 RigidModel 直接 3D 预览尚未实现；单位卡武器类型提示基于 key 名称启发式；贴图使用 Pillow 预览（DDS/PNG/TGA 等，超过 1024 像素会缩略）。
+- 模型资源当前支持 `.variantmeshdefinition` 文本预览/编辑，`.rigid_model_v2` 等二进制模型支持文件信息、十六进制头、下载、替换和添加。新增模型对象页和业务对象模型信息区：VMD 部件先批量预览再一次保存，去重/新建 `cj_vmd_*`，可直接更换 variant key，可重命名 VMD/RigidModel，并用 RPFM 导出 RigidModel→glTF、DDS→PNG、本地 Three.js 做部件级 3D 预览。完整单位拼装目前只在单位卡生成页做步兵静态站姿卡面，骑乘兵坐骑拼装、通用完整兵模预览、当前工程新增/替换的 RigidModel 直接 3D 预览尚未实现；单位卡武器类型提示基于 key 名称启发式；贴图使用 Pillow 预览（DDS/PNG/TGA 等，超过 1024 像素会缩略）。
+- 单位卡生成第一版只支持步兵，骑乘兵马匹/坐骑未拼装；姿态为手臂下垂的静态站姿，不是战斗动画；武器/盾使用固定展示朝向、只取 LOD0；生成 PNG 写入当前工程，仍需导出并在游戏内验证。
 - 资源页的「从工程移除这个改动」写入文件级 delete 改动；导出 pack 不包含该路径，但 pack 无法删除原版或其它加载层已有的同名基础文件，只相当于回到原文件（对工程新增文件则是不再导出）。文件级改动目前不参与业务对象校验，导出时逐文件回读哈希核对。
 - UI 布局 `.ui`/无扩展名布局的编辑依赖 Java 和 twuiplug；未配置时只提示需要工具，不影响资源浏览、下载、替换或其它资源编辑。科技树当前是分层 DAG 展示（节点按 tier 排布、边显示父子依赖），节点本身不做拖拽式布局编辑；科技分类/效果包与节点效果/解锁仍在业务对象中编辑。
 - 任务对象目前展示 Cdir 事件/抉择/事件链的载荷、条件、发布者和后续关系；任务/抉择/事件字段可编辑，Cdir 关联区本身保持只读。`missions.txt`/Lua 脚本通过资源页编辑，不直接嵌在任务详情中。
@@ -136,5 +139,5 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 - 业务对象列表「新增/克隆」只写主表一行，不自动创建关联区/本地化文本/文件改动；共享同一主表的技能对象（将领/事务官/军团传统）按各自过滤条件预填并校验，改了过滤字段会被拒绝。复合主键的克隆不会自动生成新主键，需要手动修改至少一个主键列；主表字段很多时弹窗会显示全部字段，标签优先取业务字段中文名、数据字典，再回退列名。
 - 引用显示和下拉依赖目标业务对象、数据字典、loc 模板或 reference_sources.json；没有这些中文来源的技术表不会伪造中文，仍显示原始 key。目标表缺失但已有字典的字段，下拉选项来自字典而不是实际表；训练等级是例外，直接读取 entity_training_levels 表。
 - 模型槽位编辑当前只替换 VMD 已有部件，不支持向空槽位添加部件，也不递归改子 VMD 内部引用。顶层变体重命名会新增 `variants` 行并保留旧行；基础包旧 VMD/RigidModel 文件不会删除。
-- 动作页当前为只读列表/详情：可以查看动作片段、使用兵种和兵种主武器类型，但不在页内直接写 `land_units.man_animation`；修改动作绑定可通过数据表或后续增加的动作编辑入口完成。动画表原文可在资源页编辑。
+- 动作页仍为只读列表/详情；动作绑定和动作组合入口在兵种详情页的「动作」区，动作表新组合会完整写入 `animation_tables.txt`，需游戏内验证。动画表原文仍可在资源页编辑。
 - Startpos 页第一版只支持已有生成源包，不编辑或提取 `start_pos_*` 源表；开始生成依赖本机 RPFM 与游戏本体，需要手动把生成源包放到游戏 data 并启动游戏。RPFM 的 `finish_startpos` 会话状态可能超时失效，收集时会直接读取 AppData 里的 `startpos.esf`；生成后仍需手动清理 `user.script.txt`、`data/<campaign>/victory_objectives.txt` 等临时文件。
