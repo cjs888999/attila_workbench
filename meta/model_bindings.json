@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "description": "业务对象的模型字段映射。vmd_objects 是有顶层 VMD 变体的对象；field_objects 只展示模型字段和资源引用。修改这里可扩展模型对象覆盖范围。",
+  "vmd_objects": {
+    "units": {
+      "name_zh": "兵种模型",
+      "variant_table": "unit_variants",
+      "variant_column": "variant",
+      "unit_key_columns": [
+        {"role": "main", "label": "主单位 key", "source_column": "unit"},
+        {"role": "land", "label": "陆地单位 key", "source_column": "land_unit"}
+      ],
+      "match_column": "unit",
+      "card_column": "unit_card",
+      "card_icon_template": "ui/units/icons/{value}.png",
+      "context": {
+        "table": "land_units",
+        "key_from": "land_unit",
+        "fields": [
+          {"column": "man_animation", "label": "动作"},
+          {"column": "man_entity", "label": "实体"},
+          {"column": "mount", "label": "坐骑", "ref_table": "mounts"}
+        ]
+      },
+      "related_vmd": [
+        {
+          "id": "mount_model",
+          "label": "坐骑模型",
+          "table": "mounts",
+          "key_from": "land_units.mount",
+          "variant_column": "variant",
+          "object_type": "mounts",
+          "context_fields": [
+            {"column": "animation", "label": "动作"},
+            {"column": "entity", "label": "实体"}
+          ]
+        }
+      ]
+    },
+    "naval_units": {
+      "name_zh": "海军单位模型",
+      "variant_table": "unit_variants_ships",
+      "variant_column": "variant",
+      "unit_key_columns": [
+        {"role": "naval", "label": "海军单位 key", "source_column": "key"}
+      ],
+      "match_column": "unit",
+      "card_column": "unit_card",
+      "card_icon_template": "ui/units/icons/{value}.png",
+      "context": {
+        "table": "naval_units",
+        "key_from": "key",
+        "fields": [
+          {"column": "ship", "label": "舰船数据库", "ref_table": "ship_dbs"},
+          {"column": "unit_type_icon", "label": "单位图标 key"}
+        ]
+      }
+    },
+    "mounts": {
+      "name_zh": "坐骑模型",
+      "variant_field": "variant",
+      "context": {
+        "table": "mounts",
+        "key_from": "key",
+        "fields": [
+          {"column": "animation", "label": "动作"},
+          {"column": "entity", "label": "实体"},
+          {"column": "mount_armour", "label": "坐骑护甲"}
+        ]
+      }
+    }
+  },
+  "field_objects": {
+    "buildings": {
+      "name_zh": "建筑模型",
+      "sections": [
+        {
+          "id": "building_culture_models",
+          "name_zh": "文化/派系模型字段",
+          "table": "building_culture_variants",
+          "match": {"column": "building", "key_from": "key"},
+          "label_columns": ["culture", "subculture", "faction"],
+          "fields": [
+            {"column": "battlefield_building", "label": "战场模型", "ref_table": "battlefield_buildings"},
+            {"column": "artpiece", "label": "战役静态模型", "ref_table": "warscape_rigid"},
+            {"column": "artpiece_animated", "label": "战役动态模型", "ref_table": "warscape_animated"},
+            {"column": "icon", "label": "建筑图标 key"}
+          ],
+          "limit": 100
+        }
+      ]
+    },
+    "models_entity_weapons": {
+      "name_zh": "武器模型",
+      "table": "models_entity_weapons",
+      "key_column": "key",
+      "fields": [
+        {"column": "model_file", "label": "模型文件"},
+        {"column": "logic_file", "label": "逻辑文件"}
+      ]
+    },
+    "naval_weapons": {
+      "name_zh": "海军武器模型",
+      "table": "naval_weapons",
+      "key_column": "key",
+      "fields": [
+        {"column": "models_entity_weaponry", "label": "武器模型", "ref_table": "models_entity_weapons"}
+      ]
+    },
+    "warscape_equipment_themes": {
+      "name_zh": "装备外观主题",
+      "table": "warscape_equipment_themes",
+      "key_column": "theme",
+      "fields": [
+        {"column": "primary_weapon", "label": "主武器外观"},
+        {"column": "secondary_weapon", "label": "副武器外观"},
+        {"column": "defensive", "label": "防御外观"},
+        {"column": "ambient", "label": "环境外观"},
+        {"column": "personal", "label": "个人外观"},
+        {"column": "banners", "label": "旗帜外观"}
+      ]
+    },
+    "warscape_equipment_items": {
+      "name_zh": "装备外观项",
+      "table": "warscape_equipment_items",
+      "key_column": "equipment_key",
+      "fields": [
+        {"column": "equipment_item", "label": "装备项"},
+        {"column": "equipment_key", "label": "装备外观 key"}
+      ]
+    }
+  }
+}

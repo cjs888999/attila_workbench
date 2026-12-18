@@ -3050,6 +3050,110 @@ class ProjectManager:
         finally:
             conn.close()
 
+    def add_changes_and_files(self, project_id: str, layer_id: int,
+                              changes: list[dict] | None = None,
+                              files: list[dict] | None = None,
+                              operation: dict | None = None) -> dict:
+        """在同一操作里原子写入 DB 改动和文件改动（模型编辑使用）。"""
+        changes = changes if isinstance(changes, list) else []
+        files = files if isinstance(files, list) else []
+        if not changes and not files:
+            raise ProjectError("没有提供改动")
+        conn = self._open(project_id, readonly=False)
+        baseline_conn = None
+        try:
+            meta = _meta_all(conn)
+            baseline_conn = self._baseline_conn(meta)
+            if baseline_conn is None:
+                raise ProjectError("基线快照不可用，不能添加改动")
+            baseline_conn.row_factory = sqlite3.Row
+            layer = self._layer(conn, layer_id)
+            if layer["reverted_at"]:
+                raise ProjectError("该变更层已撤回，不能继续添加改动")
+            if not layer["enabled"]:
+                raise ProjectError("请先启用该变更层再添加改动")
+            operation = operation if isinstance(operation, dict) else {}
+            operation_id = self._create_operation(
+                conn, layer_id,
+                str(operation.get("kind") or "model_edit"),
+                str(operation.get("name") or "模型改动"),
+                str(operation.get("source_type") or layer["source_type"] or "manual"),
+                str(operation.get("source_detail") or layer["source_detail"] or ""),
+                operation.get("target") if isinstance(operation.get("target"), dict) else {},
+                str(operation.get("note") or ""),
+            )
+            added_changes = []
+            if changes:
+                added_changes = self._apply_changes_to_layer(
+                    conn, baseline_conn, project_id, layer_id, changes, operation_id=operation_id
+                )
+            added_files = []
+            now = now_iso()
+            for raw in files:
+                if not isinstance(raw, dict):
+                    raise ProjectError("文件改动必须是对象")
+                path = normalize_file_path(raw.get("path"))
+                op = str(raw.get("operation") or "replace").strip().lower()
+                if op not in ("add", "replace", "delete"):
+                    raise ProjectError("文件改动只支持 add / replace / delete：%s" % op)
+                content = raw.get("content")
+                if op == "delete":
+                    content = None
+                    size = 0
+                    sha = None
+                else:
+                    if content is None:
+                        raise ProjectError("文件内容不能为空：%s" % path)
+                    if isinstance(content, str):
+                        content = content.encode("utf-8")
+                    content = bytes(content)
+                    size = len(content)
+                    sha = hashlib.sha256(content).hexdigest()
+                if content is not None and sha:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO file_blobs(sha256,content,size,created_at) VALUES(?,?,?,?)",
+                        (sha, sqlite3.Binary(content), size, now),
+                    )
+                cur = conn.execute(
+                    "INSERT INTO file_changes(layer_id,operation_id,path,operation,content_sha256,size,created_at) "
+                    "VALUES(?,?,?,?,?,?,?)",
+                    (layer_id, operation_id, path, op, sha, size, now),
+                )
+                added_files.append({
+                    "id": cur.lastrowid, "path": path, "operation": op,
+                    "size": size, "sha256": sha,
+                })
+            if added_changes:
+                revision = self._bump_revision(conn, "changes_added", {
+                    "layer_id": layer_id, "operation_id": operation_id,
+                    "change_ids": [item["id"] for item in added_changes],
+                    "change_count": len(added_changes),
+                    "file_change_ids": [item["id"] for item in added_files],
+                    "file_count": len(added_files),
+                    "paths": [item["path"] for item in added_files],
+                    "note": str(operation.get("note") or ""),
+                })
+            else:
+                revision = self._bump_revision(conn, "files_changed", {
+                    "layer_id": layer_id, "operation_id": operation_id,
+                    "file_change_ids": [item["id"] for item in added_files],
+                    "paths": [item["path"] for item in added_files],
+                    "note": str(operation.get("note") or ""),
+                })
+            conn.commit()
+            return {
+                "layer": dict(layer), "operation_id": operation_id,
+                "changes": added_changes, "files": added_files,
+                "revision": revision,
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+            if baseline_conn is not None:
+                baseline_conn.close()
+
     def add_import_pack_layer(self, project_id: str, name: str, source_detail: str,
                               changes: list[dict], operation: dict | None = None,
                               description: str = "") -> dict:

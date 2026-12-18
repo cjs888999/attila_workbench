@@ -140,6 +140,7 @@
     b.typeId = typeId;
     b.key = key;
     b.detail = null;
+    b.modelRowKey = null;
     b.q = '';
     b.items = [];
     b.total = 0;
@@ -228,6 +229,7 @@
         AP.pushReturnState();
         b.key = row.dataset.bizKey;
         b.detail = null;
+        b.modelRowKey = null;
         await AP.renderView();
         return;
       }
@@ -360,6 +362,461 @@
     </div>`;
   }
 
+  function modelWeaponLabel(weapon) {
+    const w = weapon || {};
+    if (!w.type_key) return '';
+    const name = w.weapon_name ? `（${w.weapon_name}）` : '';
+    return `${w.type_label || w.type_key}${name}`;
+  }
+
+  function modelContextHtml(info) {
+    const fields = ((info.context || {}).fields) || [];
+    if (!fields.length) return '';
+    return `<div class="model-context">${fields.map((field) => (
+      `<span class="model-context-item"><span class="faint small">${esc(field.label || field.column || '')}</span>
+        <span class="mono small">${esc(AP.fmtVal(field.display !== undefined ? field.display : field.value))}</span></span>`
+    )).join('')}</div>`;
+  }
+
+  function modelWarningsHtml(warnings) {
+    const items = warnings || [];
+    if (!items.length) return '<div class="faint small" style="margin-top:6px">未发现明显的模型 / 动作 / 卡片不一致。</div>';
+    return `<div class="model-warnings">${items.map((item) => (
+      `<div class="notice warn small">${esc(item.message || item.code || '')}</div>`
+    )).join('')}</div>`;
+  }
+
+  function modelWeaponSummaryHtml(model) {
+    const summary = (model && model.weapon_summary) || [];
+    if (!summary.length) return '<span class="faint small">未识别到武器部件。</span>';
+    return summary.map((item) => {
+      const names = (item.names || []).filter(Boolean).join('、');
+      return `<span class="tag" title="${esc((item.slots || []).join(' / '))}">${esc(item.type_label || item.type_key || '')}${names ? '：' + esc(names) : ''}</span>`;
+    }).join(' ');
+  }
+
+  function modelVariantRowsHtml(info) {
+    const rows = info.variant_rows || [];
+    if (!rows.length) return '<div class="notice warn small">没有找到 unit_variants 行。</div>';
+    if (rows.length === 1 && (rows[0].unit_role === 'mount')) return '';
+    const body = rows.map((row) => {
+      const selected = row.row_key === info.selected_row_key;
+      return `<tr class="clickable ${selected ? 'selected' : ''}" data-model-row="${esc(row.row_key)}">
+        <td>${esc(row.unit_role_label || row.unit_role || '')}${row.faction ? ' · ' + esc(row.faction) : ' · 空派系'}</td>
+        <td class="mono small">${esc(row.unit_key || '')}</td>
+        <td class="mono small">${esc(row.variant || '')}</td>
+        <td class="mono small">${esc(row.unit_card || '')}</td>
+        <td>${AP.renderSource(row.source)}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="table-wrap model-variant-wrap"><table class="sys-table model-variant-table">
+      <thead><tr><th>变体行</th><th>单位 key</th><th>variant</th><th>unit_card</th><th>来源</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>`;
+  }
+
+  function modelSlotsHtml(info) {
+    const model = info.model || {};
+    const slots = model.slots || [];
+    if (!model.exists) return `<div class="notice warn">${esc(model.parse_error || 'VMD 文件不存在')}</div>`;
+    if (model.parse_error) return `<div class="notice warn">${esc(model.parse_error)}</div>`;
+    if (!slots.length) return '<div class="faint small">当前 VMD 没有解析到部件。</div>';
+    const sessionReady = !!(S.session && S.session.edit_ready);
+    const rows = slots.map((group) => {
+      const slotPath = (group.slot_path || []).join(' / ') || group.slot || '';
+      const weaponText = modelWeaponLabel(group.weapon || {});
+      const kindLabel = group.kind === 'rigid' ? 'RigidModel' : 'VMD';
+      const disabled = sessionReady ? '' : 'disabled';
+      const title = sessionReady ? '替换该部件' : '请先在工程页打开工程并选择当前编辑层';
+      return `<tr>
+        <td class="mono small">${esc(slotPath)}${group.attach_point ? `<div class="faint small">挂点：${esc(group.attach_point)}</div>` : ''}</td>
+        <td>${esc(group.part_type || '—')}</td>
+        <td>${esc(kindLabel)}</td>
+        <td class="mono small">${esc(group.name || '')}${group.occurrences > 1 ? ` <span class="faint">×${group.occurrences}</span>` : ''}</td>
+        <td class="small">${weaponText ? esc(weaponText) : '<span class="faint">—</span>'}</td>
+        <td>
+          <button class="btn btn-sm" title="${esc(title)}"
+            data-model-replace
+            data-model-slot="${esc(JSON.stringify(group.slot_path || []))}"
+            data-model-kind="${esc(group.kind || '')}"
+            data-model-part-path="${esc(group.path || '')}"
+            data-model-part-name="${esc(group.name || '')}"
+            ${disabled}>替换</button>
+          <button class="btn btn-sm btn-ghost" title="预览该部件的首个 RigidModel"
+            data-model-preview
+            data-model-preview-path="${esc(group.path || '')}"
+            data-model-preview-kind="${esc(group.kind || '')}"
+            data-model-preview-title="${esc(((group.slot_path || []).join(' / ') || '') + ' · ' + (group.name || ''))}">3D</button>
+        </td>
+      </tr>`;
+    }).join('');
+    return `<div class="table-wrap model-slots-wrap"><table class="sys-table model-slot-table">
+      <thead><tr><th>槽位路径</th><th>部件类型</th><th>载体</th><th>部件名称</th><th>武器类型</th><th>操作</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`;
+  }
+
+  function modelRelatedHtml(info) {
+    const related = info.related || [];
+    if (!related.length) return '';
+    return `<div class="model-related">${related.map((item) => {
+      const fields = (item.fields || []).filter((f) => f.value !== null && f.value !== undefined && f.value !== '')
+        .map((f) => `${f.label || f.column}：${AP.fmtVal(f.value)}`).join(' · ');
+      const target = item.object_type && item.object_key
+        ? `<button class="btn btn-sm btn-ghost" data-model-open-object="${esc(item.object_type)}" data-model-object-key="${esc(item.object_key)}">打开${esc(item.label || '对象')}</button>`
+        : '';
+      return `<div class="model-related-item">
+        <span class="section-title" style="font-size:13px">${esc(item.label || '关联模型')}</span>
+        <span class="mono small">${esc(item.variant || '—')}</span>
+        <span class="tag ${item.variant_exists ? '' : 'warning'}">${item.variant_exists ? 'VMD 存在' : 'VMD 缺失'}</span>
+        ${fields ? `<span class="faint small">${esc(fields)}</span>` : ''}
+        ${target}
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  function modelFieldGroupsHtml(info) {
+    const groups = info.groups || [];
+    if (!groups.length) return '<div class="muted small">没有模型字段。</div>';
+    return groups.map((group) => {
+      const fields = group.fields || [];
+      const labelColumns = group.label_columns || [];
+      const columns = labelColumns.concat(fields.map((f) => f.column));
+      const headers = labelColumns.concat(fields.map((f) => f.label || f.column));
+      const rows = (group.items || []).map((item) => {
+        const values = item.values || {};
+        return `<tr>${columns.map((column) => {
+          const value = values[column];
+          const text = value === null || value === undefined ? '' : AP.fmtVal(value);
+          return `<td class="cell" title="${esc(text)}"><span>${text === '' ? '<span class="null">—</span>' : esc(text)}</span></td>`;
+        }).join('')}<td>${AP.renderSource(item.source)}</td></tr>`;
+      }).join('');
+      const table = group.items.length
+        ? `<div class="table-wrap"><table class="sys-table">
+            <thead><tr>${headers.map((label) => `<th>${esc(label)}</th>`).join('')}<th>来源</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table></div>`
+        : '<div class="muted small">没有匹配的模型字段行。</div>';
+      const truncated = group.truncated
+        ? `<div class="faint small" style="margin-top:6px">只显示前 ${AP.fmtCount((group.items || []).length)} 行，共 ${AP.fmtCount(group.total || 0)} 行。</div>`
+        : '';
+      return `<div class="model-field-group">
+        <div class="section-head" style="margin-bottom:6px">
+          <div><h3 class="section-title" style="font-size:14px">${esc(group.name_zh || group.table || '模型字段')}</h3>
+            <div class="section-sub">${esc(group.table || '')}${group.match_column ? ' · ' + esc(group.match_column) + ' = ' + esc(group.match_value || '') : ''}</div></div>
+        </div>
+        ${table}${truncated}
+      </div>`;
+    }).join('');
+  }
+
+  function modelCardHtml(detail, info, sessionReady) {
+    if (!info || !info.system || info.system === 'none') return '';
+    if (info.system === 'model_fields') {
+      return `<div class="card panel model-card" id="biz-model-card" style="margin-top:14px">
+        <div class="section-head">
+          <div><h3 class="section-title">${esc(info.name_zh || '模型字段')}</h3>
+            <div class="section-sub">当前对象引用的模型字段与资源引用；这里只展示模型信息，不改变原业务字段。</div></div>
+        </div>
+        ${modelFieldGroupsHtml(info)}
+      </div>`;
+    }
+    if (info.system !== 'vmd_variants') return '';
+    const model = info.model || {};
+    const rows = info.variant_rows || [];
+    const selected = rows.find((row) => row.row_key === info.selected_row_key) || rows[0] || {};
+    const card = info.card || {};
+    const modelPath = model.path || '';
+    const sourceLine = modelPath
+      ? `<div class="source-line" style="margin-top:4px">${AP.renderSource(model.source)}${model.operation ? ` <span class="tag modified">${esc(model.operation)}</span>` : ''}</div>`
+      : '';
+    const cardImage = card.image
+      ? `<div class="model-card-thumb"><img src="${card.image}" alt="${esc(card.key || 'unit card')}"><div class="faint small">单位卡：${esc(card.key || '')}</div></div>`
+      : '';
+    return `<div class="card panel model-card" id="biz-model-card" style="margin-top:14px">
+      <div class="section-head">
+        <div><h3 class="section-title">${esc(info.name_zh || '模型')} <span class="muted small">${AP.fmtCount(rows.length)} 个变体行</span></h3>
+          <div class="section-sub">兵种外观由 variant → VMD 控制；VMD 内部按槽位引用部件。模型信息基于当前工程视角。</div></div>
+        <div class="toolbar">
+          ${modelPath ? `<button class="btn btn-sm" data-model-open-asset="${esc(modelPath)}">在模型对象中打开</button>` : ''}
+          ${model.exists ? `<button class="btn btn-sm" data-model-open-resource="${esc(modelPath)}">原始 XML</button>` : ''}
+        </div>
+      </div>
+      ${modelContextHtml(info)}
+      ${modelVariantRowsHtml(info)}
+      <div class="model-selected">
+        <div class="model-selected-head">
+          <div class="model-selected-title"><span class="mono">${esc(model.variant || selected.variant || '')}</span>
+            <span class="tag">${esc(selected.unit_role_label || selected.unit_role || '')}</span>
+            ${selected.unit_card ? `<span class="faint small">card: ${esc(selected.unit_card)}</span>` : ''}
+            ${model.size ? `<span class="faint small">${esc(AP.fmtBytes(model.size))}</span>` : ''}
+          </div>
+          ${sourceLine}
+        </div>
+        ${cardImage}
+        ${modelWarningsHtml(info.warnings || [])}
+        <div class="model-weapon-summary"><span class="faint small">模型武器：</span>${modelWeaponSummaryHtml(model)}</div>
+        ${modelSlotsHtml(info)}
+      </div>
+      ${modelRelatedHtml(info)}
+    </div>`;
+  }
+
+  async function refreshModelCard(root, b, detail) {
+    const holder = root.querySelector('#biz-model-card');
+    if (!holder) return;
+    try {
+      await AP.refreshProjectSession().catch(() => S.session || {});
+      const info = await AP.get('/api/model/info' + AP.query({
+        type: b.typeId, key: b.key, row_key: b.modelRowKey || undefined,
+      }));
+      holder.outerHTML = modelCardHtml(detail, info, !!(S.session && S.session.edit_ready));
+      bindModelCard(root, b, detail, info);
+    } catch (e) {
+      if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
+    }
+  }
+
+  function bindModelCard(root, b, detail, info) {
+    const card = root.querySelector('#biz-model-card');
+    if (!card || !info) return;
+    card.querySelectorAll('[data-model-row]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (btn.dataset.modelRow === b.modelRowKey) return;
+        b.modelRowKey = btn.dataset.modelRow;
+        await refreshModelCard(root, b, detail);
+      });
+    });
+    card.querySelectorAll('[data-model-open-asset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (AP.modelViews && AP.modelViews.openAsset) AP.modelViews.openAsset(btn.dataset.modelOpenAsset);
+      });
+    });
+    card.querySelectorAll('[data-model-open-resource]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (AP.resourceViews && AP.resourceViews.openResourceModal) AP.resourceViews.openResourceModal(btn.dataset.modelOpenResource);
+      });
+    });
+    card.querySelectorAll('[data-model-open-object]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.modelOpenObject && btn.dataset.modelObjectKey) {
+          openBusinessObject(btn.dataset.modelOpenObject, btn.dataset.modelObjectKey);
+        }
+      });
+    });
+    card.querySelectorAll('[data-model-replace]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!(S.session && S.session.edit_ready)) {
+          AP.toast('请先在工程页打开工程并选择当前编辑层', 'error');
+          return;
+        }
+        let slotPath = [];
+        try { slotPath = JSON.parse(btn.dataset.modelSlot || '[]'); } catch (_) { slotPath = []; }
+        const group = ((info.model || {}).slots || []).find((item) => (
+          JSON.stringify(item.slot_path || []) === JSON.stringify(slotPath)
+          && item.kind === btn.dataset.modelKind
+          && item.path === btn.dataset.modelPartPath
+        ));
+        if (!group) {
+          AP.toast('找不到当前部件信息，请刷新页面后重试', 'error');
+          return;
+        }
+        await openModelReplaceModal(b, detail, info, group, root);
+      });
+    });
+    card.querySelectorAll('[data-model-preview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (AP.modelPreview && AP.modelPreview.open) {
+          AP.modelPreview.open(
+            btn.dataset.modelPreviewPath,
+            btn.dataset.modelPreviewKind,
+            btn.dataset.modelPreviewTitle,
+          );
+        }
+      });
+    });
+  }
+
+  async function applyModelPart(ctx, newName) {
+    return AP.post('/api/model/slot/apply', {
+      type: ctx.b.typeId,
+      key: ctx.b.key,
+      row_key: ctx.info.selected_row_key,
+      slot_path: ctx.group.slot_path,
+      kind: ctx.group.kind,
+      old_path: ctx.group.path,
+      new_path: ctx.selectedPath,
+      apply_all: !!ctx.applyAll,
+      new_variant_name: newName || '',
+    });
+  }
+
+  async function finishModelEdit(root, message) {
+    try { await AP.refreshProjectSession(); } catch (_) {}
+    AP.toast(message || '模型改动已写入当前工程', 'success', { ms: 7000 });
+    await AP.renderView();
+  }
+
+  function openModelNewVariantModal(plan, ctx) {
+    let modal;
+    const applyHint = ctx.applyAll
+      ? '<div class="notice small" style="margin-top:8px">将同时应用到该兵种所有变体行。</div>'
+      : '';
+    modal = AP.showModal({
+      title: '新建 VMD 变体',
+      subtitle: '没有找到相同组合的 VMD',
+      html: `<div class="stack" style="gap:10px">
+        <div class="field">
+          <label class="field-label" for="model-new-variant-name">新变体名称 *</label>
+          <input id="model-new-variant-name" class="input mono" value="${esc(plan.default_name || '')}" autocomplete="off">
+          <div class="field-hint">默认 cj_vmd_*；保存会新建 VMD 文件并写入当前工程。</div>
+        </div>
+        <div class="small">新部件：<span class="mono">${esc(ctx.selectedPath || '')}</span></div>
+        ${applyHint}
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '创建并替换',
+          primary: true,
+          onClick: async () => {
+            const input = modal.body.querySelector('#model-new-variant-name');
+            const value = input ? input.value.trim() : '';
+            if (!value) throw new Error('请输入新变体名称');
+            const result = await applyModelPart(ctx, value);
+            await finishModelEdit(ctx.root, `已生成新 VMD：${result.target_variant || value}`);
+            return true;
+          },
+        },
+      ],
+    });
+    const input = modal.body.querySelector('#model-new-variant-name');
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }
+
+  async function openModelReplaceModal(b, detail, info, group, root) {
+    const optionsKind = group.kind === 'rigid' ? 'rigid' : 'vmd';
+    const variantCount = (info.variant_rows || []).length;
+    const canApplyAll = !!(info.apply_all && variantCount > 1);
+    let selectedPath = '';
+    let modal;
+
+    async function loadOptions() {
+      const search = modal.body.querySelector('#model-component-search');
+      const allBox = modal.body.querySelector('#model-component-all');
+      const holder = modal.body.querySelector('#model-component-list');
+      if (!holder) return;
+      selectedPath = '';
+      holder.innerHTML = '<div class="empty-state">加载部件…</div>';
+      try {
+        const data = await AP.get('/api/model/components' + AP.query({
+          slot: group.slot || '',
+          kind: optionsKind,
+          current: group.path || '',
+          q: search ? search.value.trim() : '',
+          limit: 300,
+          all: allBox && allBox.checked ? 1 : 0,
+        }));
+        const folderEl = modal.body.querySelector('#model-component-folder');
+        const totalEl = modal.body.querySelector('#model-component-total');
+        const items = data.items || [];
+        const total = data.total || 0;
+        if (folderEl) folderEl.textContent = data.show_all ? '全部文件夹' : (data.folder ? '文件夹：' + data.folder : '');
+        if (totalEl) totalEl.textContent = total > items.length
+          ? `显示前 ${AP.fmtCount(items.length)} / ${AP.fmtCount(total)} 项`
+          : `${AP.fmtCount(total)} 项`;
+        if (!items.length) {
+          holder.innerHTML = '<div class="empty-state">没有匹配的部件。</div>';
+          return;
+        }
+        holder.innerHTML = items.map((item) => {
+          const weaponText = modelWeaponLabel(item.weapon || {});
+          const isCurrent = item.path === group.path;
+          return `<label class="model-component-row${isCurrent ? ' current' : ''}">
+            <input type="radio" name="model-component-choice" value="${esc(item.path)}" ${isCurrent ? 'disabled' : ''}>
+            <span class="mono small">${esc(item.name || '')}</span>
+            <span class="faint small mono model-component-path">${esc(item.path || '')}</span>
+            ${weaponText ? `<span class="tag">${esc(weaponText)}</span>` : ''}
+            ${isCurrent ? '<span class="tag">当前</span>' : ''}
+          </label>`;
+        }).join('');
+      } catch (e) {
+        holder.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+      }
+    }
+
+    modal = AP.showModal({
+      title: '替换模型部件',
+      subtitle: `${group.slot_path ? group.slot_path.join(' / ') : ''} · ${group.name || ''}`,
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice small">
+          当前部件：<span class="mono">${esc(group.path || '')}</span>
+          <div class="faint small" style="margin-top:4px">当前 variant：${esc((info.model || {}).variant || '')}；默认只修改当前选中的变体行。</div>
+        </div>
+        ${canApplyAll ? `<label class="checkbox-row"><input type="checkbox" id="model-apply-all">
+          应用到该兵种所有变体行（${AP.fmtCount(variantCount)} 行）</label>` : ''}
+        <div class="toolbar">
+          <input id="model-component-search" class="input" placeholder="搜索部件名称或路径…" autocomplete="off">
+          <label class="checkbox-row"><input type="checkbox" id="model-component-all"> 显示全部文件夹</label>
+          <span class="faint small" id="model-component-folder"></span>
+          <span class="spacer"></span>
+          <span class="faint small" id="model-component-total"></span>
+        </div>
+        <div id="model-component-list" class="model-component-list"><div class="empty-state">加载部件…</div></div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '替换',
+          primary: true,
+          onClick: async (close) => {
+            if (!selectedPath) throw new Error('请选择一个新部件');
+            const allBox = modal.body.querySelector('#model-apply-all');
+            const applyAll = !!(allBox && allBox.checked);
+            const ctx = { b, detail, info, group, selectedPath, applyAll, root };
+            const plan = await AP.post('/api/model/slot/plan', {
+              type: b.typeId,
+              key: b.key,
+              row_key: info.selected_row_key,
+              slot_path: group.slot_path,
+              kind: group.kind,
+              old_path: group.path,
+              new_path: selectedPath,
+              apply_all: applyAll,
+            });
+            if (plan.needs_name) {
+              openModelNewVariantModal(plan, ctx);
+              return false;
+            }
+            if (plan.matched && plan.matched.length) {
+              close();
+              const result = await applyModelPart(ctx, '');
+              await finishModelEdit(root, `已复用现有模型组合：${result.target_variant || plan.target_variant || ''}`);
+              return false;
+            }
+            throw new Error('无法判断新模型组合，请重试');
+          },
+        },
+      ],
+    });
+    const search = modal.body.querySelector('#model-component-search');
+    const allBox = modal.body.querySelector('#model-component-all');
+    const list = modal.body.querySelector('#model-component-list');
+    if (search) search.addEventListener('input', AP.debounce(() => loadOptions(), 250));
+    if (allBox) allBox.addEventListener('change', () => loadOptions());
+    if (list) {
+      list.addEventListener('change', (ev) => {
+        const input = ev.target && ev.target.closest ? ev.target.closest('input[name="model-component-choice"]') : null;
+        if (input) selectedPath = input.value;
+      });
+    }
+    await loadOptions();
+  }
+
   function effectDefinitionHtml(detail) {
     const definition = detail.effect_definition;
     if (!definition) return '';
@@ -476,11 +933,20 @@
   async function renderDetail(root, b) {
     root.innerHTML = '<div class="empty-state">加载业务对象…</div>';
     let detail;
+    let modelInfo = null;
     try {
-      detail = await AP.get('/api/object' + AP.query({
-        type: b.typeId, key: b.key,
-        campaign: b.campaign || undefined,
-      }));
+      const results = await Promise.all([
+        AP.get('/api/object' + AP.query({
+          type: b.typeId, key: b.key,
+          campaign: b.campaign || undefined,
+        })),
+        AP.get('/api/model/info' + AP.query({
+          type: b.typeId, key: b.key,
+          row_key: b.modelRowKey || undefined,
+        })).catch(() => null),
+      ]);
+      detail = results[0];
+      modelInfo = results[1];
     } catch (e) {
       root.innerHTML = `<button class="back-link" id="biz-detail-back">${AP.backLabel('← 返回列表')}</button>
         <div class="toolbar"><span class="faint small">工程由工程页统一开启；本页显示当前打开工程的叠加结果。</span><span class="spacer"></span><button class="btn btn-sm" data-nav="projects">工程页</button></div>
@@ -532,6 +998,7 @@
         <div class="object-fields">${(detail.fields || []).map(fieldHtml).join('')}</div>
       </div>
       ${effectDefinitionHtml(detail)}
+      ${modelCardHtml(detail, modelInfo, !!(session && session.edit_ready))}
       <div class="stack" style="margin-top:14px">
         ${(detail.sections || []).map(sectionHtml).join('')}
       </div>
@@ -551,6 +1018,7 @@
     if (exportDetail) exportDetail.addEventListener('click', () => openBusinessExportModal(detail));
     const editEffect = root.querySelector('#biz-edit-effect');
     if (editEffect) editEffect.addEventListener('click', () => openEffectEditorModal('effects', detail.key, 'edit'));
+    bindModelCard(root, b, detail, modelInfo);
     bindCampaignSelect(root, b);
     const techTreeBtn = root.querySelector('#biz-tech-tree');
     if (techTreeBtn) {
@@ -1912,6 +2380,7 @@
     b.key = key || null;
     b.campaign = campaign || null;
     b.detail = null;
+    b.modelRowKey = null;
     b.items = [];
     b.total = 0;
     b.offset = 0;

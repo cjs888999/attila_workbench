@@ -328,7 +328,7 @@
       case 'layer_added':
         return `层 #${d.layer_id || '—'} · ${d.name || ''} · ${d.source_type || ''}`;
       case 'changes_added':
-        return `层 #${d.layer_id || '—'} · ${(d.change_ids || []).length} 条改动${note}`;
+        return `层 #${d.layer_id || '—'} · ${(d.change_ids || []).length} 条改动${(d.file_change_ids || d.paths || []).length ? ' · ' + AP.fmtCount((d.file_change_ids || d.paths || []).length) + ' 个文件' : ''}${note}`;
       case 'files_changed':
         return `层 #${d.layer_id || '—'} · ${AP.fmtCount((d.paths || []).length)} 个文件${note}`;
       case 'change_removed':

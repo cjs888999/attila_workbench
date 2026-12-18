@@ -25,6 +25,8 @@ from .rpfm import RpfmError, RpfmExternalStop, get_manager
 from .resources import ResourceCatalog, build_preview, resource_type
 from .snapshot import SnapshotRegistry, meta_dict
 from . import ui_tools
+from . import models as model_tools
+from . import model_preview as model_preview_tools
 from .util import key_text, make_row_key
 
 
@@ -48,6 +50,8 @@ class Workbench:
         self.projects = ProjectManager(self.registry, self.rpfm)
         self.resources = ResourceCatalog(self.registry)
         self._export_lock = threading.Lock()
+        self._model_index_cache: dict[tuple, dict] = {}
+        self._model_cache_lock = threading.RLock()
         try:
             self._ensure_mod_load_list()
         except Exception:
@@ -1977,6 +1981,1369 @@ class Workbench:
                 "snapshot": sid, "key": key, "versions": versions,
                 "current": current, "project_current": project_current,
             }
+
+    # ---------- 模型资源 ----------
+
+    @staticmethod
+    def _model_decode_text(content: bytes) -> tuple[str, str]:
+        for encoding in ("utf-8-sig", "utf-16", "gb18030"):
+            try:
+                return content.decode(encoding), encoding
+            except UnicodeDecodeError:
+                continue
+        return content.decode("latin-1"), "latin-1"
+
+    def _model_bindings(self) -> dict:
+        return model_tools.load_model_bindings(cfgmod.WORKBENCH_DIR)
+
+    def _view_table_rows(self, view, table: str) -> dict:
+        """当前快照/工程视角下某张表的有效行（row_key -> data）。"""
+        overlay = view.get("overlay")
+        try:
+            if overlay is not None:
+                rows, _warnings = overlay.effective_table(table)
+                return rows
+            conn = view["conn"]
+            rows = {}
+            for record in conn.execute(
+                "SELECT row_key,data_json FROM effective_rows WHERE table_name=?", (table,)
+            ):
+                try:
+                    rows[str(record["row_key"])] = json.loads(record["data_json"])
+                except Exception:
+                    rows[str(record["row_key"])] = {}
+            return rows
+        except Exception:
+            return {}
+
+    def _view_row(self, view, table: str, row_key: str) -> dict:
+        overlay = view.get("overlay")
+        try:
+            if overlay is not None:
+                return overlay.effective_row(table, str(row_key))
+            conn = view["conn"]
+            record = conn.execute(
+                "SELECT data_json,layer_id,file_path,is_datacore FROM effective_rows "
+                "WHERE table_name=? AND row_key=?", (table, str(row_key))
+            ).fetchone()
+            if not record:
+                return {"present": False, "data": None, "source": None}
+            try:
+                data = json.loads(record["data_json"])
+            except Exception:
+                data = {}
+            layer = conn.execute(
+                "SELECT id,name,layer_group,kind FROM layers WHERE id=?", (record["layer_id"],)
+            ).fetchone()
+            source = {
+                "layer_id": record["layer_id"],
+                "pack": layer["name"] if layer else "",
+                "pack_kind": layer["kind"] if layer else "",
+                "layer_group": layer["layer_group"] if layer else "",
+                "kind": "base",
+                "file": record["file_path"],
+                "is_datacore": bool(record["is_datacore"]),
+            }
+            return {"present": True, "data": data, "source": source}
+        except Exception:
+            return {"present": False, "data": None, "source": None}
+
+    def _view_resource_entries(self, view) -> dict:
+        entries = {}
+        for key, record in self.resources.base_files(view["sid"]).items():
+            entries[key] = {
+                "path": record["path"], "size": record["size"],
+                "source": self._base_resource_source(record), "operation": None,
+            }
+        overlay = view.get("overlay")
+        if overlay is not None:
+            for change in overlay.effective_file_changes(include_deleted=True):
+                key = model_tools.norm_path(change.get("path"))
+                if change.get("operation") == "delete":
+                    entries.pop(key, None)
+                else:
+                    entries[key] = {
+                        "path": change.get("path"), "size": change.get("size") or 0,
+                        "source": change.get("source"), "operation": change.get("operation"),
+                    }
+        return entries
+
+    def _view_resource_content(self, view, path: str):
+        key = model_tools.norm_path(path)
+        overlay = view.get("overlay")
+        change = None
+        if overlay is not None:
+            final = {
+                model_tools.norm_path(ch.get("path")): ch
+                for ch in overlay.effective_file_changes(include_deleted=True)
+            }
+            change = final.get(key)
+            if change and change.get("operation") != "delete":
+                content = overlay.effective_file_content(change.get("path"))
+                if content is not None:
+                    return content, change.get("source"), change
+            if change and change.get("operation") == "delete":
+                return None, change.get("source"), change
+        record = self.resources.base_file(view["sid"], key)
+        if record:
+            return (
+                self.resources.read_base_file(view["sid"], key),
+                self._base_resource_source(record), None,
+            )
+        return None, None, change
+
+    def _model_vmd_info_from_content(self, path: str, content: bytes | None) -> dict | None:
+        if content is None:
+            return None
+        text, _encoding = self._model_decode_text(content)
+        root, error = model_tools.parse_vmd_text(text)
+        if error:
+            return None
+        refs = []
+        for ref in root.iter("VARIANT_MESH_REFERENCE"):
+            target = model_tools.norm_path(ref.get("definition"))
+            if target and target not in refs:
+                refs.append(target)
+        rigid_refs = []
+        for node in root.iter():
+            if not isinstance(node.tag, str) or node.tag.upper() != "VARIANT_MESH":
+                continue
+            for attr in ("model", "imposter_model"):
+                target = model_tools.norm_path(node.get(attr))
+                if target.endswith(model_tools.RIGID_EXT) and target not in rigid_refs:
+                    rigid_refs.append(target)
+        kind = model_tools.model_asset_kind(path)
+        return {
+            "kind": kind,
+            "variant": model_tools.variant_name_from_vmd_path(path) if kind == "variant" else "",
+            "signature": model_tools.vmd_signature_root(root),
+            "refs": refs,
+            "rigid_refs": rigid_refs,
+        }
+
+    def _model_vmd_base_index(self, view) -> dict:
+        snapshot = str(view.get("sid") or "")
+        key = ("vmd-base", snapshot)
+        with self._model_cache_lock:
+            cached = self._model_index_cache.get(key)
+            if cached is not None:
+                return cached
+        files = {}
+        for path_key, record in self.resources.base_files(snapshot).items():
+            path = model_tools.norm_path(record.get("path"))
+            if not path.endswith(model_tools.VMD_EXT):
+                continue
+            try:
+                content = self.resources.read_base_file(snapshot, path)
+            except Exception:
+                content = None
+            info = self._model_vmd_info_from_content(path, content)
+            if info is not None:
+                files[path] = info
+        with self._model_cache_lock:
+            self._model_index_cache[key] = files
+        return files
+
+    def _model_vmd_index(self, view) -> dict:
+        snapshot = str(view.get("sid") or "")
+        project_id = str(view.get("project_id") or "")
+        revision = str((view.get("meta") or {}).get("revision") or "")
+        cache_key = ("vmd-current", snapshot, project_id, revision)
+        with self._model_cache_lock:
+            cached = self._model_index_cache.get(cache_key)
+            if cached is not None:
+                return cached
+        files = {
+            path: dict(info) for path, info in self._model_vmd_base_index(view).items()
+        }
+        overlay = view.get("overlay")
+        if overlay is not None:
+            for change in overlay.effective_file_changes(include_deleted=True):
+                path = model_tools.norm_path(change.get("path"))
+                if not path.endswith(model_tools.VMD_EXT):
+                    continue
+                if change.get("operation") == "delete":
+                    files.pop(path, None)
+                    continue
+                content = overlay.effective_file_content(change.get("path"))
+                info = self._model_vmd_info_from_content(path, content)
+                if info is None:
+                    files.pop(path, None)
+                else:
+                    files[path] = info
+        signatures = {}
+        parents = {}
+        rigid_parents = {}
+        for path, info in files.items():
+            if info.get("kind") == "variant":
+                signatures.setdefault(info.get("signature") or "", []).append({
+                    "variant": info.get("variant") or "",
+                    "path": path,
+                })
+            for target in info.get("refs") or []:
+                bucket = parents.setdefault(target, [])
+                if path not in bucket:
+                    bucket.append(path)
+            for target in info.get("rigid_refs") or []:
+                bucket = rigid_parents.setdefault(target, [])
+                if path not in bucket:
+                    bucket.append(path)
+        index = {
+            "files": files, "signatures": signatures, "parents": parents,
+            "rigid_parents": rigid_parents,
+        }
+        with self._model_cache_lock:
+            self._model_index_cache[cache_key] = index
+            if len(self._model_index_cache) > 24:
+                for old_key in list(self._model_index_cache.keys())[:8]:
+                    self._model_index_cache.pop(old_key, None)
+        return index
+
+    def _model_asset_entries(self, view) -> list[dict]:
+        entries = []
+        for key, item in self._view_resource_entries(view).items():
+            path = item.get("path") or ""
+            kind = model_tools.model_asset_kind(path)
+            if not kind:
+                continue
+            variant = model_tools.variant_name_from_vmd_path(path) if kind == "variant" else ""
+            entries.append({
+                "path": path,
+                "name": variant or model_tools.component_name(path),
+                "kind": kind,
+                "variant": variant,
+                "size": item.get("size") or 0,
+                "source": item.get("source"),
+                "operation": item.get("operation"),
+            })
+        rank = {"variant": 0, "component": 1, "rigid": 2}
+        entries.sort(key=lambda item: (
+            rank.get(item.get("kind"), 9), str(item.get("path") or "").casefold()
+        ))
+        return entries
+
+    def model_asset_list(self, q: str = "", kind: str = "", limit: int = 100,
+                         offset: int = 0) -> dict:
+        limit = max(1, min(int(limit or 100), 200))
+        offset = max(0, int(offset or 0))
+        q_lower = str(q or "").strip().casefold()
+        kind = str(kind or "").strip().lower()
+        with self._data_view() as view:
+            entries = self._model_asset_entries(view)
+            counts = {}
+            filtered = []
+            for entry in entries:
+                counts[entry["kind"]] = counts.get(entry["kind"], 0) + 1
+                if kind and kind != "all" and entry["kind"] != kind:
+                    continue
+                if q_lower and q_lower not in str(entry.get("path") or "").casefold():
+                    continue
+                filtered.append(entry)
+            total = len(filtered)
+            return {
+                "snapshot": view["sid"], "project_id": view.get("project_id"),
+                "total": total, "limit": limit, "offset": offset,
+                "kind_counts": counts, "items": filtered[offset:offset + limit],
+            }
+
+    def _model_unit_object_key(self, view, unit_key: str) -> str:
+        rows = self._view_table_rows(view, "main_units")
+        for row_key, data in rows.items():
+            if str(data.get("unit") or "") == str(unit_key) or str(data.get("land_unit") or "") == str(unit_key):
+                return str(data.get("unit") or row_key)
+        return ""
+
+    def _model_db_references(self, view, variant: str, limit: int | None = 500) -> dict:
+        variant = str(variant or "")
+        if not variant:
+            return {"items": [], "total": 0, "truncated": False}
+        relation_rows = []
+        try:
+            relation_rows = list(view["conn"].execute(
+                "SELECT from_table,from_column FROM relations "
+                "WHERE to_table='variants' AND to_column='variant_name' AND source='rpfm_schema'"
+            ))
+        except Exception:
+            relation_rows = []
+        pairs = [(str(r["from_table"]), str(r["from_column"])) for r in relation_rows]
+        if ("unit_variants_ships", "variant") not in pairs:
+            pairs.append(("unit_variants_ships", "variant"))
+        items = []
+        total = 0
+        for table, column in pairs:
+            rows = self._view_table_rows(view, table)
+            for row_key, data in rows.items():
+                if str(data.get(column) or "") != variant:
+                    continue
+                total += 1
+                if limit is not None and len(items) >= limit:
+                    continue
+                object_type = ""
+                object_key = ""
+                label = row_key
+                if table == "unit_variants":
+                    object_type = "units"
+                    object_key = self._model_unit_object_key(view, str(data.get("unit") or ""))
+                    label = "兵种 %s / 派系 %s" % (data.get("unit") or "", data.get("faction") or "—")
+                elif table == "unit_variants_ships":
+                    object_type = "naval_units"
+                    object_key = str(data.get("unit") or "")
+                    label = "海军单位 %s / 派系 %s" % (data.get("unit") or "", data.get("faction") or "—")
+                elif table == "mounts":
+                    object_type = "mounts"
+                    object_key = row_key
+                    label = "坐骑 %s" % row_key
+                items.append({
+                    "table": table, "column": column, "row_key": row_key,
+                    "object_type": object_type, "object_key": object_key,
+                    "label": label, "faction": data.get("faction") or "",
+                })
+        return {"items": items, "total": total, "truncated": total > len(items)}
+
+    def _model_asset_detail(self, view, path: str, include_raw: bool = True) -> dict:
+        key = model_tools.norm_path(path)
+        content, source, change = self._view_resource_content(view, key)
+        kind = model_tools.model_asset_kind(key)
+        base = {
+            "path": key, "kind": kind, "source": source,
+            "operation": change.get("operation") if change else None,
+            "size": len(content) if content is not None else 0,
+            "exists": content is not None,
+        }
+        if kind in ("variant", "component") and content is not None:
+            text, encoding = self._model_decode_text(content)
+            classifier = self._model_weapon_classifier(view)
+            analysis = self._model_analyze_vmd(text, classifier, include_raw=include_raw)
+            base.update(analysis)
+            base.update({
+                "name": model_tools.variant_name_from_vmd_path(key) if kind == "variant" else model_tools.component_name(key),
+                "variant": model_tools.variant_name_from_vmd_path(key) if kind == "variant" else "",
+                "encoding": encoding,
+            })
+            index = self._model_vmd_index(view)
+            base["parents"] = index.get("parents", {}).get(key, [])
+            if kind == "variant":
+                base["used_by"] = self._model_db_references(view, base.get("variant") or "")
+            else:
+                base["used_by"] = {"items": [], "total": 0, "truncated": False}
+        elif kind == "rigid" and content is not None:
+            base["name"] = model_tools.component_name(key)
+            base["raw_xml"] = ""
+            base["slots"] = []
+            base["weapons"] = []
+            base["weapon_types"] = []
+            base["weapon_summary"] = []
+            base["parents"] = self._model_vmd_index(view).get("rigid_parents", {}).get(key, [])
+            base["used_by"] = {"items": [], "total": 0, "truncated": False}
+        else:
+            base["name"] = model_tools.component_name(key)
+            base["slots"] = []
+            base["weapons"] = []
+            base["weapon_types"] = []
+            base["weapon_summary"] = []
+        return base
+
+    def model_asset_detail(self, path: str) -> dict:
+        with self._data_view() as view:
+            data = self._model_asset_detail(view, path, include_raw=True)
+            data["snapshot"] = view["sid"]
+            data["project_id"] = view.get("project_id")
+            return data
+
+    def model_component_options(self, slot: str = "", kind: str = "", current: str = "",
+                                q: str = "", limit: int = 200, show_all: bool = False) -> dict:
+        limit = max(1, min(int(limit or 200), 500))
+        q_lower = str(q or "").strip().casefold()
+        kind = str(kind or "").strip().lower()
+        if kind not in ("vmd", "rigid"):
+            kind = "vmd"
+        current_path = model_tools.norm_path(current)
+        folder = ""
+        if current_path:
+            folder = current_path.rsplit("/", 1)[0] + "/" if "/" in current_path else ""
+        with self._data_view() as view:
+            if kind == "rigid":
+                entries = [e for e in self._model_asset_entries(view) if e["kind"] == "rigid"]
+            else:
+                entries = [e for e in self._model_asset_entries(view) if e["kind"] == "component"]
+            if folder and not show_all:
+                entries = [e for e in entries if str(e.get("path") or "").startswith(folder)]
+            if q_lower:
+                entries = [e for e in entries if q_lower in str(e.get("path") or "").casefold()]
+            total = len(entries)
+            entries = entries[:limit]
+            if kind == "vmd":
+                classifier = self._model_weapon_classifier(view)
+                for entry in entries:
+                    entry["weapon"] = classifier.classify(entry.get("name") or "")
+            return {
+                "snapshot": view["sid"], "project_id": view.get("project_id"),
+                "folder": folder, "show_all": bool(show_all), "kind": kind,
+                "total": total, "limit": limit, "name": slot, "items": entries,
+                "current": current_path,
+            }
+
+    def _model_collect_rigid_models(self, view, path: str, visited: set[str] | None = None,
+                                    limit: int = 100) -> list[str]:
+        key = model_tools.norm_path(path)
+        visited = visited if isinstance(visited, set) else set()
+        if not key or key in visited:
+            return []
+        visited.add(key)
+        if key.endswith(model_tools.RIGID_EXT):
+            return [key]
+        if not key.endswith(model_tools.VMD_EXT):
+            return []
+        content, _source, _change = self._view_resource_content(view, key)
+        if content is None:
+            return []
+        text, _encoding = self._model_decode_text(content)
+        root, error = model_tools.parse_vmd_text(text)
+        if error:
+            return []
+        found = []
+        for node in root.iter():
+            if not isinstance(node.tag, str):
+                continue
+            tag = node.tag.upper()
+            if tag == "VARIANT_MESH":
+                model = model_tools.norm_path(node.get("model"))
+                if model.endswith(model_tools.RIGID_EXT) and model not in found:
+                    found.append(model)
+                    if len(found) >= limit:
+                        break
+            elif tag == "VARIANT_MESH_REFERENCE":
+                child = model_tools.norm_path(node.get("definition"))
+                if child.endswith(model_tools.VMD_EXT):
+                    for model in self._model_collect_rigid_models(view, child, visited, limit):
+                        if model not in found:
+                            found.append(model)
+                        if len(found) >= limit:
+                            break
+                    if len(found) >= limit:
+                        break
+        return found
+
+    def _model_export_gltf(self, rigid_path: str, pack_path: str = "",
+                           official: bool = False) -> dict:
+        preview_dir = cfgmod.CACHE_DIR / "model_preview"
+        preview_dir.mkdir(parents=True, exist_ok=True)
+        temp_path = preview_dir / ("export_" + os.urandom(8).hex() + ".gltf")
+        with self.rpfm.op_lock:
+            self.rpfm.ensure_running()
+            session = self.rpfm.session()
+            ok, status = session.call_tool("session_status", {}, timeout=60)
+            if not ok:
+                raise RpfmError("RPFM session_status 失败：%s" % status)
+            game = str((status or {}).get("game") or "")
+            if game != "attila":
+                ok, result = session.call_tool("set_game", {"game": "attila"}, timeout=900)
+                if not ok:
+                    raise RpfmError("RPFM set_game attila 失败：%s" % result)
+            pack_key = ""
+            try:
+                if official or not pack_path:
+                    source = "game_files"
+                else:
+                    ok, opened = session.call_tool("open_pack", {"paths": [str(pack_path)]}, timeout=900)
+                    if not ok:
+                        raise RpfmError("RPFM 打开 pack 失败：%s" % opened)
+                    pack_key = str((opened or {}).get("key") or "")
+                    if not pack_key:
+                        raise RpfmError("RPFM open_pack 没有返回 pack key")
+                    source = {"pack": pack_key}
+                ok, result = session.call_tool("export_gltf", {
+                    "file": {"source": source, "path": rigid_path},
+                    "destination": str(temp_path),
+                }, timeout=900)
+                if not ok:
+                    raise RpfmError("RPFM export_gltf 失败：%s" % result)
+            finally:
+                if pack_key:
+                    try:
+                        session.call_tool("close_pack", {"pack": pack_key}, timeout=120)
+                    except Exception:
+                        pass
+        try:
+            if not temp_path.is_file():
+                raise RpfmError("RPFM 没有生成 glTF 文件：%s" % temp_path)
+            gltf = json.loads(temp_path.read_text(encoding="utf-8"))
+        except RpfmError:
+            raise
+        except Exception as exc:
+            raise RpfmError("读取 glTF 输出失败：%s" % exc)
+        finally:
+            try:
+                temp_path.unlink()
+            except Exception:
+                pass
+        return gltf
+
+    def model_preview(self, path: str, kind: str = "") -> dict:
+        key = model_tools.norm_path(path)
+        kind = str(kind or "").strip().lower()
+        if not key:
+            raise ValueError("缺少模型路径")
+        with self._data_view() as view:
+            rigid_paths = self._model_collect_rigid_models(view, key)
+            if not rigid_paths:
+                raise ValueError("当前模型没有找到可预览的 RigidModel")
+            rigid_path = rigid_paths[0]
+            overlay = view.get("overlay")
+            if overlay is not None:
+                changes = {
+                    model_tools.norm_path(change.get("path")): change
+                    for change in overlay.effective_file_changes(include_deleted=True)
+                }
+                change = changes.get(rigid_path)
+                if change:
+                    raise ValueError("当前工程新增或修改的 RigidModel 暂不支持部件级 3D 预览；请先导出工程")
+            record = self.resources.base_file(view["sid"], rigid_path)
+            if not record:
+                raise ValueError("RigidModel 不在当前快照/加载层中：%s" % rigid_path)
+            layer = record.get("layer") or {}
+            layer_kind = str(layer.get("kind") or "").lower()
+            layer_group = str(layer.get("layer_group") or "").lower()
+            official = layer_kind == "official" or layer_group == "official"
+            pack_path = str(record.get("pack_path") or "")
+            cache_key = model_tools.sha256_text("|".join([
+                str(view["sid"]), pack_path, rigid_path, str(record.get("size") or 0),
+            ]))
+            cache_dir = cfgmod.CACHE_DIR / "model_preview"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cache_file = cache_dir / (cache_key + ".json")
+            if cache_file.is_file():
+                try:
+                    gltf = json.loads(cache_file.read_text(encoding="utf-8"))
+                except Exception:
+                    gltf = None
+                if gltf is not None:
+                    return {
+                        "path": key, "kind": kind, "rigid_path": rigid_path,
+                        "rigid_count": len(rigid_paths), "gltf": gltf,
+                        "snapshot": view["sid"], "project_id": view.get("project_id"),
+                        "cached": True,
+                    }
+            gltf = self._model_export_gltf(rigid_path, pack_path=pack_path, official=official)
+            gltf = model_preview_tools.convert_dds_images(gltf)
+            try:
+                cache_file.write_text(json.dumps(gltf, ensure_ascii=False), encoding="utf-8")
+            except Exception:
+                pass
+            return {
+                "path": key, "kind": kind, "rigid_path": rigid_path,
+                "rigid_count": len(rigid_paths), "gltf": gltf,
+                "snapshot": view["sid"], "project_id": view.get("project_id"),
+                "cached": False,
+            }
+
+    def model_slot_apply(self, object_type: str, key: str, row_key: str,
+                         slot_path, kind: str, old_path: str, new_path: str,
+                         apply_all: bool = False, new_variant_name: str = "",
+                         note: str | None = None, plan_only: bool = False) -> dict:
+        session = self._edit_session()
+        object_type = str(object_type or "")
+        key = str(key or "")
+        row_key = str(row_key or "")
+        slot_list = slot_path if isinstance(slot_path, list) else [
+            part for part in str(slot_path or "").split("/") if part
+        ]
+        slot_list = [str(part) for part in slot_list]
+        kind = "rigid" if str(kind or "").lower() == "rigid" else "vmd"
+        old_norm = model_tools.norm_path(old_path)
+        new_norm = model_tools.norm_path(new_path)
+        if not object_type or not key:
+            raise ValueError("缺少业务对象类型或 key")
+        if not slot_list or not old_norm or not new_norm:
+            raise ValueError("缺少槽位或部件路径")
+        if old_norm == new_norm:
+            raise ValueError("新旧部件相同，没有发生变化")
+        info = self.object_model_info(object_type, key, row_key or None)
+        if info.get("system") != "vmd_variants":
+            raise ValueError("该对象没有可编辑的 VMD 变体")
+        rows = info.get("variant_rows") or []
+        selected = next((row for row in rows if row.get("row_key") == row_key), None)
+        if selected is None:
+            raise ValueError("当前选中的变体行不存在")
+        if object_type == "mounts":
+            apply_all = False
+        current_variant = str(selected.get("variant") or "")
+        if not current_variant:
+            raise ValueError("当前变体行没有 variant")
+        current_model = info.get("model") or {}
+        selected_group = next((
+            group for group in (current_model.get("slots") or [])
+            if (group.get("slot_path") or []) == slot_list
+            and group.get("kind") == kind
+            and model_tools.norm_path(group.get("path")) == old_norm
+        ), None)
+        if selected_group is None:
+            raise ValueError("当前 VMD 的该槽位里没有这个部件")
+        bindings = self._model_bindings().get("vmd_objects") or {}
+        binding = bindings.get(object_type) if isinstance(bindings.get(object_type), dict) else {}
+        variant_table = str(binding.get("variant_table") or "")
+        variant_column = str(binding.get("variant_column") or "variant")
+        variant_field = str(binding.get("variant_field") or "")
+        with self._data_view() as view:
+            entries = self._view_resource_entries(view)
+            if new_norm not in entries:
+                raise ValueError("目标部件不存在：%s" % new_path)
+            expected_kind = "component" if kind == "vmd" else "rigid"
+            if model_tools.model_asset_kind(new_norm) != expected_kind:
+                raise ValueError("目标部件类型不匹配：需要%s部件" % ("VMD " if kind == "vmd" else "RigidModel "))
+            content, _source, _change = self._view_resource_content(view, current_model.get("path") or "")
+            if content is None:
+                raise ValueError("当前 VMD 文件不存在")
+            text, _encoding = self._model_decode_text(content)
+            root, error = model_tools.parse_vmd_text(text)
+            if error:
+                raise ValueError(error)
+            new_reference = model_tools.reference_text_from_path(new_norm)
+            replaced = model_tools.replace_component_reference(
+                root, slot_list, kind, old_norm, new_reference
+            )
+            if not replaced:
+                raise ValueError("没有找到要替换的部件引用")
+            new_text = model_tools.vmd_to_text(root)
+            new_signature = model_tools.vmd_signature_root(root)
+            index = self._model_vmd_index(view)
+            matches = [
+                item for item in (index.get("signatures") or {}).get(new_signature, [])
+                if item.get("variant") != current_variant
+            ]
+            created = False
+            matched = False
+            target_variant = ""
+            new_file_path = ""
+            file_content = None
+            variants_rows = self._view_table_rows(view, "variants")
+            variant_names = {
+                str(row.get("variant_name") or "")
+                for row in variants_rows.values()
+            }
+            if plan_only:
+                if matches:
+                    matched_names = sorted(item.get("variant") or "" for item in matches)
+                    return {
+                        "applied": False, "plan_only": True, "needs_name": False,
+                        "matched": matched_names, "target_variant": matched_names[0],
+                        "default_name": "", "signature": new_signature,
+                        "message": "已找到相同组合的现有 VMD",
+                    }
+                existing_names = set(variant_names)
+                for items in (index.get("signatures") or {}).values():
+                    for item in items:
+                        existing_names.add(str(item.get("variant") or ""))
+                default_name = model_tools.default_variant_name(
+                    key, slot_list[-1] if slot_list else "part", existing_names
+                )
+                return {
+                    "applied": False, "plan_only": True, "needs_name": True,
+                    "matched": [], "target_variant": "",
+                    "default_name": default_name, "signature": new_signature,
+                    "message": "没有找到相同组合的 VMD，需要新建变体",
+                }
+            if matches:
+                target_variant = sorted(item.get("variant") or "" for item in matches)[0]
+                matched = True
+            else:
+                requested = str(new_variant_name or "").strip().casefold()
+                if not requested:
+                    existing_names = set(variant_names)
+                    for items in (index.get("signatures") or {}).values():
+                        for item in items:
+                            existing_names.add(str(item.get("variant") or ""))
+                    default_name = model_tools.default_variant_name(
+                        key, slot_list[-1] if slot_list else "part", existing_names
+                    )
+                    return {
+                        "applied": False, "needs_name": True,
+                        "default_name": default_name,
+                        "matched": [], "target_variant": "",
+                        "signature": new_signature,
+                        "message": "没有找到相同组合的 VMD，请输入新变体名称",
+                    }
+                ok, reason = model_tools.valid_model_name(requested)
+                if not ok:
+                    raise ValueError(reason)
+                if requested in variant_names:
+                    raise ValueError("变体名称已存在：%s" % requested)
+                target_variant = requested
+                new_file_path = model_tools.vmd_path_for_variant(requested)
+                if new_file_path in entries:
+                    raise ValueError("VMD 文件已存在：%s" % new_file_path)
+                file_content = new_text.encode("utf-8")
+                created = True
+            target_rows = rows if (apply_all and variant_table) else [selected]
+            changes = []
+            if object_type == "mounts":
+                if str((selected or {}).get("variant") or "") != target_variant:
+                    if not variant_field:
+                        raise ValueError("坐骑模型字段未配置")
+                    changes.append({
+                        "kind": "db", "operation": "update", "table_name": "mounts",
+                        "row_key": key, "column": variant_field, "new_value": target_variant,
+                    })
+            else:
+                if not variant_table:
+                    raise ValueError("当前对象没有变体表配置")
+                for row in target_rows:
+                    if str(row.get("variant") or "") == target_variant:
+                        continue
+                    changes.append({
+                        "kind": "db", "operation": "update", "table_name": variant_table,
+                        "row_key": row.get("row_key"), "column": variant_column,
+                        "new_value": target_variant,
+                    })
+            if target_variant not in variant_names:
+                changes.append({
+                    "kind": "db", "operation": "insert", "table_name": "variants",
+                    "values": {"variant_name": target_variant},
+                })
+            files = []
+            if created:
+                files.append({
+                    "path": new_file_path, "operation": "add", "content": file_content,
+                })
+            if not changes and not files:
+                raise ValueError("没有发生变化")
+            current_layer = next(
+                (layer for layer in (session.get("layers") or [])
+                 if layer.get("id") == session.get("current_layer_id")),
+                {},
+            )
+            operation = {
+                "kind": "model_edit",
+                "name": "替换模型部件：%s" % (
+                    selected_group.get("part_type") or " / ".join(slot_list)
+                ),
+                "source_type": current_layer.get("source_type") or "manual",
+                "source_detail": "%s / %s / %s" % (object_type, key, " / ".join(slot_list)),
+                "target": {
+                    "type": "model", "object_id": object_type, "object_key": key,
+                    "row_key": selected.get("row_key") or "", "slot_path": slot_list,
+                    "old_path": old_norm, "new_path": new_norm,
+                    "target_variant": target_variant, "matched": matched,
+                    "created": created, "apply_all": bool(apply_all and variant_table),
+                },
+                "note": str(note or "").strip(),
+            }
+            result = self.projects.add_changes_and_files(
+                session["open_project_id"], int(session["current_layer_id"]),
+                changes=changes, files=files, operation=operation,
+            )
+            return {
+                "applied": True, "needs_name": False, "matched": matched,
+                "created": created, "target_variant": target_variant,
+                "new_file_path": new_file_path if created else "",
+                "target_rows": len(target_rows), "updated_rows": sum(
+                    1 for change in changes
+                    if change.get("operation") == "update" and change.get("table_name") != "variants"
+                ),
+                "operation_id": result.get("operation_id"),
+                "revision": result.get("revision"),
+                "signature": new_signature,
+            }
+
+    def model_rename(self, path: str, new_name: str, note: str | None = None) -> dict:
+        session = self._edit_session()
+        old_path = model_tools.norm_path(path)
+        new_name = str(new_name or "").strip().casefold()
+        if not old_path:
+            raise ValueError("缺少模型路径")
+        ok, reason = model_tools.valid_model_name(new_name)
+        if not ok:
+            raise ValueError(reason)
+        kind = model_tools.model_asset_kind(old_path)
+        if kind not in ("variant", "component", "rigid"):
+            raise ValueError("当前模型类型不支持重命名")
+        directory = old_path.rsplit("/", 1)[0] if "/" in old_path else ""
+        ext = model_tools.RIGID_EXT if kind == "rigid" else model_tools.VMD_EXT
+        new_path = (directory + "/" if directory else "") + new_name + ext
+        if new_path == old_path:
+            raise ValueError("新名称与当前名称相同")
+        with self._data_view() as view:
+            entries = self._view_resource_entries(view)
+            if new_path in entries:
+                raise ValueError("模型文件已存在：%s" % new_path)
+            content, _source, _change = self._view_resource_content(view, old_path)
+            if content is None:
+                raise ValueError("模型文件不存在：%s" % old_path)
+            old_variant = model_tools.variant_name_from_vmd_path(old_path)
+            new_reference = model_tools.reference_text_from_path(new_path)
+            index = self._model_vmd_index(view)
+            if kind == "rigid":
+                parents = list(index.get("rigid_parents", {}).get(old_path, []))
+            else:
+                parents = list(index.get("parents", {}).get(old_path, []))
+            if len(parents) > 200:
+                raise ValueError("引用该模型的父模型太多（%d 个），暂不支持批量重命名" % len(parents))
+            changes = []
+            file_changes = []
+            db_refs = {"items": [], "total": 0, "truncated": False}
+            variants_rows = self._view_table_rows(view, "variants")
+            variant_names = {str(row.get("variant_name") or "") for row in variants_rows.values()}
+            if kind == "variant":
+                if new_name in variant_names:
+                    raise ValueError("变体名称已存在：%s" % new_name)
+                db_refs = self._model_db_references(view, old_variant, limit=None)
+                if db_refs.get("total", 0) > 200:
+                    raise ValueError("引用该变体的数据行太多（%d 行），暂不支持批量重命名" % db_refs.get("total", 0))
+                for ref in db_refs.get("items") or []:
+                    changes.append({
+                        "kind": "db", "operation": "update",
+                        "table_name": ref.get("table"), "row_key": ref.get("row_key"),
+                        "column": ref.get("column"), "new_value": new_name,
+                    })
+                if new_name not in variant_names:
+                    changes.append({
+                        "kind": "db", "operation": "insert", "table_name": "variants",
+                        "values": {"variant_name": new_name},
+                    })
+            for parent_path in parents:
+                parent_content, _psource, _pchange = self._view_resource_content(view, parent_path)
+                if parent_content is None:
+                    continue
+                ptext, _pencoding = self._model_decode_text(parent_content)
+                proot, perror = model_tools.parse_vmd_text(ptext)
+                if perror:
+                    continue
+                if kind == "rigid":
+                    replaced = model_tools.replace_all_rigid_references(proot, old_path, new_reference)
+                else:
+                    replaced = model_tools.replace_all_definition_references(proot, old_path, new_reference)
+                if replaced:
+                    file_changes.append({
+                        "path": parent_path, "operation": "replace",
+                        "content": model_tools.vmd_to_text(proot).encode("utf-8"),
+                    })
+            file_changes.append({"path": new_path, "operation": "add", "content": content})
+            deleted_old = False
+            if self.resources.base_file(view["sid"], old_path) is None:
+                file_changes.append({"path": old_path, "operation": "delete"})
+                deleted_old = True
+            if not changes and not file_changes:
+                raise ValueError("没有发生变化")
+            current_layer = next(
+                (layer for layer in (session.get("layers") or [])
+                 if layer.get("id") == session.get("current_layer_id")),
+                {},
+            )
+            operation = {
+                "kind": "model_rename",
+                "name": "重命名模型：%s → %s" % (
+                    model_tools.component_name(old_path), new_name),
+                "source_type": current_layer.get("source_type") or "manual",
+                "source_detail": "模型对象 / %s" % old_path,
+                "target": {
+                    "type": "model_asset", "path": old_path, "new_path": new_path,
+                    "old_name": model_tools.component_name(old_path),
+                    "new_name": new_name, "kind": kind,
+                    "db_refs": db_refs.get("total", 0), "parent_refs": len(parents),
+                },
+                "note": str(note or "").strip(),
+            }
+            result = self.projects.add_changes_and_files(
+                session["open_project_id"], int(session["current_layer_id"]),
+                changes=changes, files=file_changes, operation=operation,
+            )
+            return {
+                "applied": True, "old_path": old_path, "new_path": new_path,
+                "old_name": model_tools.component_name(old_path), "new_name": new_name,
+                "kind": kind, "db_refs": db_refs.get("total", 0),
+                "parent_refs": len(parents), "deleted_old": deleted_old,
+                "operation_id": result.get("operation_id"),
+                "revision": result.get("revision"),
+            }
+
+    def _model_dictionary_labels(self, table: str) -> dict:
+        try:
+            curated = self.dictionary.load_curated(table)
+        except Exception:
+            return {}
+        values = {}
+        for entry in (curated.get("columns") or {}).values():
+            if not isinstance(entry, dict):
+                continue
+            for item in entry.get("values") or []:
+                raw = item.get("value")
+                if raw is None:
+                    continue
+                label = str((item.get("zh") or {}).get("text") or "").strip()
+                if label:
+                    values[str(raw)] = label
+        return values
+
+    def _model_ref_display(self, ref_table: str, value) -> str:
+        text = str(value or "")
+        if not ref_table or not text:
+            return text
+        labels = self._model_dictionary_labels(ref_table)
+        label = labels.get(text)
+        return label or text
+
+    def _model_weapon_classifier(self, view) -> model_tools.WeaponClassifier:
+        melee_rows = list(self._view_table_rows(view, "melee_weapons").values())
+        missile_rows = list(self._view_table_rows(view, "missile_weapons").values())
+        return model_tools.WeaponClassifier(
+            melee_rows, missile_rows,
+            self._model_dictionary_labels("melee_weapons"),
+            self._model_dictionary_labels("missile_weapons"),
+            self._model_dictionary_labels("unit_melee_weapons_enum"),
+        )
+
+    def _model_analyze_vmd(self, text: str, classifier: model_tools.WeaponClassifier,
+                           include_raw: bool = False) -> dict:
+        root, error = model_tools.parse_vmd_text(text)
+        if error:
+            result = {
+                "parse_error": error, "signature": "", "slots": [], "weapons": [],
+                "weapon_types": [], "weapon_summary": [],
+            }
+            if include_raw:
+                result["raw_xml"] = text
+            return result
+        groups = model_tools.flatten_slots(root)
+        weapons = []
+        summary = {}
+        for group in groups:
+            weapon = classifier.classify(group.get("name") or "")
+            group["weapon"] = weapon
+            if weapon.get("type_key"):
+                item = {
+                    "slot_path": group.get("slot_path") or [],
+                    "slot": group.get("slot") or "",
+                    "name": group.get("name") or "",
+                    "path": group.get("path") or "",
+                    "occurrences": group.get("occurrences") or 0,
+                    **weapon,
+                }
+                weapons.append(item)
+                bucket = summary.setdefault(weapon["type_key"], {
+                    "type_key": weapon["type_key"], "type_label": weapon.get("type_label") or "",
+                    "names": [], "slots": [],
+                })
+                display_name = weapon.get("weapon_name") or item["name"]
+                if display_name and display_name not in bucket["names"]:
+                    bucket["names"].append(display_name)
+                slot_label = " / ".join(item["slot_path"]) or item["slot"]
+                if slot_label and slot_label not in bucket["slots"]:
+                    bucket["slots"].append(slot_label)
+        weapon_types = [
+            {"type_key": key, "type_label": value.get("type_label") or ""}
+            for key, value in summary.items()
+        ]
+        result = {
+            "parse_error": "", "signature": model_tools.vmd_signature_root(root),
+            "slots": groups, "weapons": weapons, "weapon_types": weapon_types,
+            "weapon_summary": list(summary.values()),
+        }
+        if include_raw:
+            result["raw_xml"] = text
+        return result
+
+    def _model_vmd_info(self, view, variant: str, classifier: model_tools.WeaponClassifier,
+                        include_raw: bool = False) -> dict:
+        path = model_tools.vmd_path_for_variant(variant)
+        content, source, change = self._view_resource_content(view, path) if path else (None, None, None)
+        info = {
+            "variant": str(variant or ""), "path": path, "exists": content is not None,
+            "source": source, "operation": change.get("operation") if change else None,
+            "size": 0, "encoding": "",
+        }
+        if content is None:
+            info.update({
+                "parse_error": "VMD 文件不存在", "signature": "", "slots": [],
+                "weapons": [], "weapon_types": [], "weapon_summary": [],
+            })
+            if include_raw:
+                info["raw_xml"] = ""
+            return info
+        text, encoding = self._model_decode_text(content)
+        analysis = self._model_analyze_vmd(text, classifier, include_raw=include_raw)
+        info.update(analysis)
+        info.update({"size": len(content), "encoding": encoding})
+        return info
+
+    def _model_object_value(self, view, object_id: str, key: str, spec: str) -> str:
+        value = str(spec or "")
+        if value in ("key", ""):
+            return str(key or "")
+        if value == "land_unit":
+            row = self._view_row(view, "main_units", key)
+            return str((row.get("data") or {}).get("land_unit") or "")
+        if value == "land_units.mount":
+            land_key = self._model_object_value(view, object_id, key, "land_unit")
+            if not land_key:
+                return ""
+            row = self._view_row(view, "land_units", land_key)
+            return str((row.get("data") or {}).get("mount") or "")
+        return ""
+
+    def _model_context(self, view, context: dict, key_value: str):
+        context = context if isinstance(context, dict) else {}
+        table = str(context.get("table") or "")
+        row = self._view_row(view, table, key_value) if table and key_value else {
+            "present": False, "data": {}, "source": None,
+        }
+        data = row.get("data") or {}
+        fields = []
+        for spec in context.get("fields") or []:
+            if not isinstance(spec, dict):
+                continue
+            column = str(spec.get("column") or "")
+            raw = data.get(column)
+            if raw is None:
+                raw = ""
+            ref_table = str(spec.get("ref_table") or "")
+            display = self._model_ref_display(ref_table, raw) if ref_table else raw
+            fields.append({
+                "column": column, "label": spec.get("label") or column,
+                "value": raw, "display": display, "ref_table": ref_table,
+            })
+        return {
+            "table": table, "key": str(key_value or ""), "present": bool(row.get("present")),
+            "source": row.get("source"), "fields": fields,
+        }, data
+
+    def _model_variant_rows(self, view, binding: dict, role_values: dict) -> list[dict]:
+        variant_table = str(binding.get("variant_table") or "")
+        variant_column = str(binding.get("variant_column") or "variant")
+        match_column = str(binding.get("match_column") or "unit")
+        if not variant_table or not role_values:
+            return []
+        role_order = {}
+        for index, spec in enumerate(binding.get("unit_key_columns") or []):
+            if isinstance(spec, dict):
+                role_order[str(spec.get("role") or "")] = index
+        rows = self._view_table_rows(view, variant_table)
+        out = []
+        for row_key, data in rows.items():
+            unit_value = str(data.get(match_column) or "")
+            role_info = role_values.get(unit_value)
+            if role_info is None:
+                continue
+            role, role_label = role_info
+            row = self._view_row(view, variant_table, row_key)
+            out.append({
+                "row_key": row_key,
+                "faction": str(data.get("faction") or ""),
+                "unit_key": unit_value,
+                "unit_role": role,
+                "unit_role_label": role_label,
+                "variant": str(data.get(variant_column) or ""),
+                "unit_card": str(data.get("unit_card") or ""),
+                "source": row.get("source"),
+            })
+        out.sort(key=lambda item: (
+            role_order.get(item.get("unit_role"), 99),
+            0 if item.get("faction") else 1,
+            item.get("faction") or "",
+            item.get("variant") or "",
+            item.get("unit_key") or "",
+        ))
+        return out
+
+    def _model_card_info(self, view, binding: dict, card_key: str) -> dict:
+        template = str(binding.get("card_icon_template") or "")
+        card_key = str(card_key or "")
+        if not template or not card_key:
+            return {"key": card_key, "path": "", "exists": False}
+        path = model_tools.norm_path(template.format(value=card_key))
+        content, source, _change = self._view_resource_content(view, path)
+        card = {
+            "key": card_key, "path": path, "exists": content is not None,
+            "source": source, "size": len(content) if content is not None else 0,
+        }
+        if content is not None:
+            try:
+                preview = build_preview(path, content)
+                if preview.get("image"):
+                    card["image"] = preview["image"]
+                    card["width"] = preview.get("width")
+                    card["height"] = preview.get("height")
+            except Exception:
+                pass
+        return card
+
+    def _model_related_vmd(self, view, binding: dict, object_id: str, key: str,
+                           classifier: model_tools.WeaponClassifier) -> list[dict]:
+        out = []
+        for spec in binding.get("related_vmd") or []:
+            if not isinstance(spec, dict):
+                continue
+            target_key = self._model_object_value(view, object_id, key, str(spec.get("key_from") or ""))
+            if not target_key:
+                continue
+            table = str(spec.get("table") or "")
+            variant_column = str(spec.get("variant_column") or "variant")
+            row = self._view_row(view, table, target_key)
+            data = row.get("data") or {}
+            variant = str(data.get(variant_column) or "")
+            fields = []
+            for field_spec in spec.get("context_fields") or []:
+                if not isinstance(field_spec, dict):
+                    continue
+                column = str(field_spec.get("column") or "")
+                fields.append({
+                    "column": column, "label": field_spec.get("label") or column,
+                    "value": data.get(column) or "", "display": data.get(column) or "",
+                })
+            model = self._model_vmd_info(view, variant, classifier) if variant else {
+                "variant": "", "path": "", "exists": False, "parse_error": "VMD 文件不存在",
+                "slots": [], "weapons": [], "weapon_types": [], "weapon_summary": [],
+            }
+            out.append({
+                "id": spec.get("id") or "related",
+                "label": spec.get("label") or "关联模型",
+                "object_type": spec.get("object_type") or "",
+                "object_key": target_key,
+                "variant": variant,
+                "variant_exists": model.get("exists"),
+                "fields": fields,
+                "source": row.get("source"),
+            })
+        return out
+
+    def _model_warnings(self, object_id: str, context_data: dict, selected_row: dict | None,
+                        model: dict, classifier: model_tools.WeaponClassifier,
+                        card: dict | None) -> list[dict]:
+        warnings = []
+        if not model.get("exists"):
+            warnings.append({
+                "code": "vmd_missing", "severity": "warning",
+                "message": "当前 variant 没有对应的 VMD 文件：%s" % (model.get("path") or ""),
+            })
+            return warnings
+        if model.get("parse_error"):
+            warnings.append({
+                "code": "vmd_parse_error", "severity": "warning",
+                "message": model.get("parse_error") or "VMD 解析失败",
+            })
+            return warnings
+        weapons = model.get("weapons") or []
+        weapon_types = {
+            item.get("type_key") for item in weapons
+            if item.get("type_key") and item.get("type_key") != "ammo"
+        }
+        if object_id == "units":
+            data = context_data or {}
+            animation = str(data.get("man_animation") or "")
+            animation_types = set(model_tools.animation_types(animation))
+            for column, label in [
+                ("primary_melee_weapon", "主近战武器"),
+                ("primary_missile_weapon", "主远程武器"),
+            ]:
+                weapon_key = str(data.get(column) or "")
+                if not weapon_key:
+                    continue
+                info = classifier.classify_weapon_key(weapon_key)
+                type_key = info.get("type_key") or ""
+                type_label = info.get("type_label") or ""
+                if not type_key:
+                    continue
+                if type_key not in weapon_types:
+                    warnings.append({
+                        "code": "weapon_model_mismatch", "severity": "warning",
+                        "message": "数据%s是%s（%s），但当前 VMD 没有识别到%s类部件" % (
+                            label, type_label or type_key, weapon_key, type_label or type_key),
+                    })
+                if animation and not model_tools.animation_allows(type_key, animation_types):
+                    warnings.append({
+                        "code": "weapon_animation_mismatch", "severity": "warning",
+                        "message": "数据%s类型“%s”在 man_animation（%s）中找不到对应动作" % (
+                            label, type_label or type_key, animation),
+                    })
+            card_key = str((selected_row or {}).get("unit_card") or "")
+            if card_key:
+                hint = model_tools.card_type_hint(card_key)
+                if hint and weapon_types and hint not in weapon_types:
+                    hint_label = (
+                        model_tools.MISSILE_TYPE_LABELS.get(hint)
+                        or model_tools.ANIMATION_TYPE_LABELS.get(hint) or hint
+                    )
+                    warnings.append({
+                        "code": "unit_card_type_mismatch", "severity": "warning",
+                        "message": "单位卡 key“%s”看起来是%s，但当前 VMD 没有识别到%s类部件；请人工确认卡片" % (
+                            card_key, hint_label, hint_label),
+                    })
+        if card is not None and card.get("key") and not card.get("exists"):
+            warnings.append({
+                "code": "unit_card_missing", "severity": "warning",
+                "message": "单位卡图片不存在：%s" % (card.get("path") or ""),
+            })
+        return warnings
+
+    def _model_field_groups(self, view, object_id: str, key: str, binding: dict) -> list[dict]:
+        groups = []
+        for section in binding.get("sections") or []:
+            if not isinstance(section, dict):
+                continue
+            table = str(section.get("table") or "")
+            match = section.get("match") if isinstance(section.get("match"), dict) else {}
+            match_column = str(match.get("column") or "")
+            match_value = self._model_object_value(
+                view, object_id, key, str(match.get("key_from") or "key")
+            )
+            rows = self._view_table_rows(view, table)
+            fields = [f for f in (section.get("fields") or []) if isinstance(f, dict)]
+            label_columns = [str(x) for x in (section.get("label_columns") or []) if x]
+            limit = int(section.get("limit") or 100)
+            items = []
+            total = 0
+            for row_key, data in rows.items():
+                if match_column and str(data.get(match_column) or "") != str(match_value):
+                    continue
+                total += 1
+                if len(items) >= limit:
+                    continue
+                source_row = self._view_row(view, table, row_key)
+                values = {}
+                for column in label_columns:
+                    values[column] = data.get(column) or ""
+                for field in fields:
+                    column = str(field.get("column") or "")
+                    raw = data.get(column)
+                    values[column] = raw if raw is not None else ""
+                items.append({
+                    "row_key": row_key,
+                    "values": values,
+                    "source": source_row.get("source"),
+                })
+            items.sort(key=lambda item: tuple(str(item["values"].get(c) or "") for c in label_columns))
+            groups.append({
+                "id": section.get("id") or table,
+                "name_zh": section.get("name_zh") or table,
+                "table": table,
+                "match_column": match_column,
+                "match_value": match_value,
+                "fields": [
+                    {
+                        "column": f.get("column") or "",
+                        "label": f.get("label") or f.get("column") or "",
+                        "ref_table": f.get("ref_table") or "",
+                    }
+                    for f in fields
+                ],
+                "label_columns": label_columns,
+                "items": items, "total": total, "truncated": total > len(items),
+            })
+        fields = [f for f in (binding.get("fields") or []) if isinstance(f, dict)]
+        if fields:
+            table = str(binding.get("table") or "")
+            row = self._view_row(view, table, key) if table else {
+                "present": False, "data": {}, "source": None,
+            }
+            data = row.get("data") or {}
+            values = {}
+            for field in fields:
+                column = str(field.get("column") or "")
+                raw = data.get(column)
+                values[column] = raw if raw is not None else ""
+            groups.append({
+                "id": "%s_model_fields" % object_id,
+                "name_zh": binding.get("name_zh") or "模型字段",
+                "table": table,
+                "match_column": str(binding.get("key_column") or ""),
+                "match_value": key,
+                "fields": [
+                    {
+                        "column": f.get("column") or "",
+                        "label": f.get("label") or f.get("column") or "",
+                        "ref_table": f.get("ref_table") or "",
+                    }
+                    for f in fields
+                ],
+                "label_columns": [],
+                "items": ([{
+                    "row_key": str(key), "values": values, "source": row.get("source"),
+                }] if row.get("present") else []),
+                "total": 1 if row.get("present") else 0,
+                "truncated": False,
+            })
+        return groups
+
+    def object_model_info(self, object_id: str, key: str, row_key: str | None = None) -> dict:
+        bindings = self._model_bindings()
+        with self._data_view() as view:
+            common = {
+                "snapshot": view["sid"], "project_id": view.get("project_id"),
+                "object_type": object_id, "object_key": key,
+            }
+            vmd_binding = (bindings.get("vmd_objects") or {}).get(object_id)
+            if isinstance(vmd_binding, dict):
+                return self._object_model_info_vmd(view, object_id, key, row_key, vmd_binding, common)
+            field_binding = (bindings.get("field_objects") or {}).get(object_id)
+            if isinstance(field_binding, dict):
+                common.update({
+                    "system": "model_fields",
+                    "name_zh": field_binding.get("name_zh") or "模型字段",
+                    "groups": self._model_field_groups(view, object_id, key, field_binding),
+                })
+                return common
+            common.update({"system": "none", "groups": []})
+            return common
+
+    def _object_model_info_vmd(self, view, object_id: str, key: str, row_key: str | None,
+                               binding: dict, common: dict) -> dict:
+        classifier = self._model_weapon_classifier(view)
+        context_spec = binding.get("context") if isinstance(binding.get("context"), dict) else {}
+        context_key = self._model_object_value(
+            view, object_id, key, str(context_spec.get("key_from") or "key")
+        )
+        context, context_data = self._model_context(view, context_spec, context_key)
+        unit_columns = [c for c in (binding.get("unit_key_columns") or []) if isinstance(c, dict)]
+        role_values = {}
+        if object_id == "units":
+            role_by_column = {str(c.get("source_column") or ""): c for c in unit_columns}
+            main_spec = role_by_column.get("unit") or {"role": "main", "label": "主单位 key"}
+            land_spec = role_by_column.get("land_unit") or {"role": "land", "label": "陆地单位 key"}
+            main_key = key
+            land_key = self._model_object_value(view, object_id, key, "land_unit")
+            role_values[main_key] = (str(main_spec.get("role") or "main"), str(main_spec.get("label") or "主单位 key"))
+            if land_key and land_key != main_key:
+                role_values[land_key] = (str(land_spec.get("role") or "land"), str(land_spec.get("label") or "陆地单位 key"))
+        else:
+            spec = unit_columns[0] if unit_columns else {"role": "naval", "label": "单位 key"}
+            role_values[str(key)] = (str(spec.get("role") or "naval"), str(spec.get("label") or "单位 key"))
+        variant_rows = self._model_variant_rows(view, binding, role_values)
+        variant_table = str(binding.get("variant_table") or "")
+        if variant_table:
+            pass
+        elif binding.get("variant_field"):
+            variant = str((context_data or {}).get(str(binding.get("variant_field"))) or "")
+            variant_rows = [{
+                "row_key": "field:%s:%s" % (context.get("table") or object_id, str(binding.get("variant_field"))),
+                "faction": "", "unit_key": key, "unit_role": "mount",
+                "unit_role_label": "坐骑", "variant": variant,
+                "unit_card": "", "source": context.get("source"),
+            }]
+        selected = None
+        if row_key:
+            selected = next((r for r in variant_rows if r.get("row_key") == row_key), None)
+        if selected is None and variant_rows:
+            selected = variant_rows[0]
+        variant = str((selected or {}).get("variant") or "")
+        model = self._model_vmd_info(view, variant, classifier) if variant else {
+            "variant": "", "path": "", "exists": False, "parse_error": "VMD 文件不存在",
+            "slots": [], "weapons": [], "weapon_types": [], "weapon_summary": [],
+        }
+        card = self._model_card_info(view, binding, str((selected or {}).get("unit_card") or ""))
+        warnings = self._model_warnings(object_id, context_data or {}, selected, model, classifier, card)
+        related = self._model_related_vmd(view, binding, object_id, key, classifier)
+        common.update({
+            "system": "vmd_variants",
+            "name_zh": binding.get("name_zh") or "模型",
+            "variant_rows": variant_rows,
+            "selected_row_key": (selected or {}).get("row_key") or "",
+            "context": context,
+            "card": card,
+            "model": model,
+            "warnings": warnings,
+            "related": related,
+            "apply_all": bool(variant_table),
+        })
+        return common
 
     # ---------- 资源文件 ----------
 

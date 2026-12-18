@@ -274,6 +274,7 @@
     '/api/object/change', '/api/object/section/change',
     '/api/object/row/add', '/api/object/row/clone',
     '/api/object/effect/save', '/api/project/business-operation',
+    '/api/model/slot/apply', '/api/model/rename',
     '/api/ui/save',
   ]);
   const NOTE_POST_LABELS = {
@@ -285,6 +286,8 @@
     '/api/object/row/clone': '克隆业务对象',
     '/api/object/effect/save': '保存效果语义/数值',
     '/api/project/business-operation': '批量/业务操作',
+    '/api/model/slot/apply': '替换模型部件',
+    '/api/model/rename': '重命名模型',
     '/api/ui/save': '保存 UI 布局',
   };
   AP.post = async (path, body = {}) => {
