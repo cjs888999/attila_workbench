@@ -5013,7 +5013,7 @@ class Workbench:
             })
         return out
 
-    def _model_warnings(self, object_id: str, context_data: dict, selected_row: dict | None,
+    def _model_warnings(self, view, object_id: str, context_data: dict, selected_row: dict | None,
                         model: dict, classifier: model_tools.WeaponClassifier,
                         card: dict | None) -> list[dict]:
         warnings = []
@@ -5038,6 +5038,17 @@ class Workbench:
             data = context_data or {}
             animation = str(data.get("man_animation") or "")
             animation_types = set(model_tools.animation_types(animation))
+            if animation:
+                try:
+                    tables, _source, _change = self._animation_tables_in_view(view)
+                    table = next((
+                        item for item in tables
+                        if str(item.get("name") or "").casefold() == animation.casefold()
+                    ), None)
+                    for fragment in (table or {}).get("fragments") or []:
+                        animation_types.update(model_tools.animation_types(str(fragment)))
+                except Exception:
+                    pass
             for column, label in [
                 ("primary_melee_weapon", "主近战武器"),
                 ("primary_missile_weapon", "主远程武器"),
@@ -5288,7 +5299,7 @@ class Workbench:
             "slots": [], "weapons": [], "weapon_types": [], "weapon_summary": [],
         }
         card = self._model_card_info(view, binding, str((selected or {}).get("unit_card") or ""))
-        warnings = self._model_warnings(object_id, context_data or {}, selected, model, classifier, card)
+        warnings = self._model_warnings(view, object_id, context_data or {}, selected, model, classifier, card)
         related = self._model_related_vmd(view, binding, object_id, key, classifier)
         action = None
         if object_id == "units" and action_land_unit:
