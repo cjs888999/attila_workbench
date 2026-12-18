@@ -43,6 +43,15 @@ REFERENCE_TYPE_HINTS = {
     ),
 }
 
+# 已知引擎哨兵/占位引用：这些值不要求目标表存在同名行；校验时忽略，
+# 并把白名单说明展示在工程校验面板，避免以后误删或误建目标行。
+REFERENCE_SENTINELS = {
+    ("factions", "settler_rebellion_faction"): {
+        "values": {"att_faction_false"},
+        "note": "游戏哨兵值，表示没有指定定居者叛军派系；不要求 factions 表存在同名行，校验时忽略。",
+    },
+}
+
 SOURCE_TYPES = {
     "manual": "手动编辑",
     "ai_suggestion": "AI 建议",
@@ -1427,6 +1436,9 @@ class ProjectManager:
                 value = data.get(from_column)
                 if value is None or value == "":
                     continue
+                sentinel = REFERENCE_SENTINELS.get((table, from_column))
+                if sentinel and value in sentinel.get("values", set()):
+                    continue
                 target = target_values(to_table, to_column)
                 if target is None:
                     continue
@@ -1946,6 +1958,15 @@ class ProjectManager:
             "truncated": any(len(buckets[k]) >= max_items and counts[plural[k]] > max_items
                              for k in buckets),
             "generated_at": now_iso(),
+            "reference_sentinels": [
+                {
+                    "table": table,
+                    "column": column,
+                    "values": sorted(spec.get("values") or []),
+                    "note": spec.get("note") or "",
+                }
+                for (table, column), spec in REFERENCE_SENTINELS.items()
+            ],
         }
 
     # ---------- 层与改动 ----------

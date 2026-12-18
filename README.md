@@ -120,6 +120,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 
 - 业务对象 Excel 导出的列表模式不含关联区；详情模式可勾选关联区 sheet，关联区列头覆盖当前常见列、未知列回退列名；不导出字段来源。
 - 工程导入 pack 支持 DB 表、loc 和其他资源文件（忽略 `*.rpfm_reserved` 元数据）；资源文件按路径写入导入层并随工程导出，带压缩/特殊标记的 pack 的资源文件暂不支持，无法解析的 `db/` 文件仍会拒绝；导入差异基于导入时工程生效数据，之后关闭更早层可能与单独导入 pack 的叠加结果不同；导入为同步操作，大 pack 可能需要较长等待。
+- 工程校验对 `factions.settler_rebellion_faction = att_faction_false` 使用已知哨兵白名单，并在工程校验面板显示说明；不会生成同名 factions 行。
 - Pack 合并是同步操作，选择 `data.pack` 等大包会耗时很长并生成很大的输出；缺 RPFM schema 的表只能按文件级合并，输出仅做文件清单校验、不逐行回读全部 DB 行，仍需按项目流程做游戏内验证。
 - 派系特性字段按数据库中的统治政党和派系组解析，不读取 startpos 的领袖 `political_party`；如果 mod 改了 startpos 队伍归属，实际开局政党/特性可能与字段不同。派系组特性和效果包效果修改会影响所有共享该效果包的对象；效果包新增效果时应设置 `advancement_stage`，未在 `effect_bundles.json` 字典中收录的新 effect bundle 会回退显示原始 key。
 - 效果包详情的两个使用者区只按统治政党特性/派系组特性反查派系；其他系统引用（建筑、科技、行动等）仍看「被谁使用（反向引用）」。候选效果的范围分类按现有效果包数据中的效果包目标和 `effect_scope` 搭配统计，未在效果包中使用过的效果没有分类标签；默认同类效果包过滤可能隐藏稀有/全新搭配，需要时切换「全部效果」。`effect_bundle_targets` 表当前未加载，目标中文名使用本地映射。

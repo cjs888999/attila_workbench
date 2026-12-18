@@ -551,7 +551,11 @@
     }).join('');
     const head = `<div class="section-head"><div><h3 class="section-title">工程校验</h3>
       <div class="section-sub">错误 ${AP.fmtCount(c.errors || 0)} · 警告 ${AP.fmtCount(c.warnings || 0)} · 提示 ${AP.fmtCount(c.infos || 0)}。错误默认阻止导出，可在确认后忽略并记录。</div></div></div>`;
-    return `<div class="card panel">${head}${blocks || '<div class="notice success">校验未发现错误、警告或提示。</div>'}</div>`;
+    const sentinels = (validation.reference_sentinels || []).map((item) => {
+      const values = (item.values || []).map((v) => `<span class="code">${esc(v)}</span>`).join(' / ');
+      return `<div class="notice small" style="margin-bottom:8px">已知引用白名单：<span class="code">${esc(item.table)}.${esc(item.column)}</span> = ${values}；${esc(item.note || '')}</div>`;
+    }).join('');
+    return `<div class="card panel">${head}${sentinels}${blocks || '<div class="notice success">校验未发现错误、警告或提示。</div>'}</div>`;
   }
 
   function manifestSummary(record) {
