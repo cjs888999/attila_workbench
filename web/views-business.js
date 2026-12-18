@@ -283,7 +283,7 @@
       ? esc(AP.fmtVal(f.value))
       : '<span class="null">—</span>';
     const valHtml = f.link_object && f.found && f.value !== null && f.value !== undefined && f.value !== ''
-      ? `<button class="btn btn-sm btn-ghost" data-biz-field-link-object="${esc(f.link_object)}" data-biz-field-link-key="${esc(AP.fmtVal(f.link_key || f.value))}" title="打开 ${esc(f.link_object)}">${val}</button>`
+      ? `<button class="btn btn-sm btn-ghost" data-biz-field-link-object="${esc(f.link_object)}" data-biz-field-link-key="${esc(AP.fmtVal(f.link_key || f.raw || f.value))}" title="打开 ${esc(f.link_object)}">${val}</button>`
       : val;
     const extras = [];
     if (f.source) extras.push(`<div class="object-field-source">${AP.renderSource(f.source)}</div>`);

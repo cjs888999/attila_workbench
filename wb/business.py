@@ -3056,7 +3056,7 @@ class BusinessResolver:
                 "related_source": result.get("related_source"),
                 "relation": result.get("relation"),
                 "target_key": result.get("target_key"),
-                "link_key": result.get("link_key"),
+                "link_key": result.get("link_key") or result.get("raw"),
                 "related_key": result.get("related_key"),
                 "inputs": result.get("inputs") or [],
                 "items": result.get("items") or [],
