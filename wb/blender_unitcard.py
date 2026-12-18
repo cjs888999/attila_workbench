@@ -75,6 +75,20 @@ def clear_custom_normals_and_smooth(scene):
         obj.data.update()
 
 
+def hide_bone_shapes(scene):
+    """Blender's glTF importer may create an Icosphere as a bone custom shape."""
+    shapes = set()
+    for obj in scene.objects:
+        if obj.type != "ARMATURE":
+            continue
+        for pose_bone in obj.pose.bones:
+            if pose_bone.custom_shape:
+                shapes.add(pose_bone.custom_shape)
+    for shape in shapes:
+        shape.hide_render = True
+        shape.hide_viewport = True
+
+
 def normal_map_node_of(bsdf):
     if not bsdf:
         return None
@@ -206,17 +220,28 @@ def tune_materials(scene):
 def scene_bounds(scene):
     mins = Vector((1e9, 1e9, 1e9))
     maxs = Vector((-1e9, -1e9, -1e9))
+    depsgraph = bpy.context.evaluated_depsgraph_get()
     for obj in scene.objects:
         if obj.type != "MESH":
             continue
-        for corner in obj.bound_box:
-            point = obj.matrix_world @ Vector(corner)
+        if obj.hide_render:
+            continue
+        evaluated = obj.evaluated_get(depsgraph)
+        try:
+            mesh = evaluated.to_mesh()
+        except Exception:
+            mesh = None
+        if mesh is None:
+            continue
+        for vertex in mesh.vertices:
+            point = evaluated.matrix_world @ vertex.co
             mins.x = min(mins.x, point.x)
             mins.y = min(mins.y, point.y)
             mins.z = min(mins.z, point.z)
             maxs.x = max(maxs.x, point.x)
             maxs.y = max(maxs.y, point.y)
             maxs.z = max(maxs.z, point.z)
+        evaluated.to_mesh_clear()
     if mins.x > maxs.x:
         return Vector((0, 0, 0)), Vector((0, 1, 0))
     return (mins + maxs) * 0.5, maxs - mins
@@ -284,6 +309,8 @@ def main():
         scene.camera = camera
     else:
         print("CAMERA_MISSING")
+    print("ARMATURES", [obj.name for obj in scene.objects if obj.type == "ARMATURE"])
+    hide_bone_shapes(scene)
     clear_custom_normals_and_smooth(scene)
     fix_normal_maps(scene)
     tune_materials(scene)

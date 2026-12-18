@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import struct
 
 
@@ -59,6 +60,17 @@ def _mat4(rotation: list[list[float]], translation: tuple[float, float, float]) 
         [rotation[1][0], rotation[1][1], rotation[1][2], translation[1]],
         [rotation[2][0], rotation[2][1], rotation[2][2], translation[2]],
         [0.0, 0.0, 0.0, 1.0],
+    ]
+
+
+def _rot_y(degrees: float) -> list[list[float]]:
+    radians = math.radians(degrees)
+    cosine = math.cos(radians)
+    sine = math.sin(radians)
+    return [
+        [cosine, 0.0, sine],
+        [0.0, 1.0, 0.0],
+        [-sine, 0.0, cosine],
     ]
 
 
@@ -178,8 +190,9 @@ def parse_skeleton_anim(data: bytes) -> dict:
 
 
 def standing_pose(skeleton: dict, left_arm_degrees: float = 40.0,
-                  right_arm_degrees: float = -40.0) -> dict:
-    """从绑定姿势生成一个静态站姿：只旋转左右上臂骨使手臂下垂。
+                  right_arm_degrees: float = -40.0,
+                  finger_degrees: float = -58.0) -> dict:
+    """从绑定姿势生成一个静态站姿：旋转左右上臂使手臂下垂，并收拢手指。
 
     身体和衣服的网格使用 rest pose 的 inverse bind，再由这些 pose 骨骼驱动。
     武器/盾仍按手骨的 pose 世界矩阵挂接。
@@ -213,6 +226,19 @@ def standing_pose(skeleton: dict, left_arm_degrees: float = 40.0,
             _matmul3(_transpose3(parent_rot), world_rot),
             _matmul3(parent_rot, old_rot),
         )
+        locals_[index] = _mat4(new_rot, _translation_of(old_local))
+    finger_names = (
+        "bn_lefthandindex1", "bn_righthandindex1",
+        "bn_lefthandindex2", "bn_righthandindex2",
+        "bn_lefthandring1", "bn_righthandring1",
+        "bn_lefthandring2", "bn_righthandring2",
+    )
+    for name in finger_names:
+        if name not in by_name:
+            continue
+        index = by_name[name]
+        old_local = locals_[index]
+        new_rot = _matmul3(_rotation_of(old_local), _rot_y(finger_degrees))
         locals_[index] = _mat4(new_rot, _translation_of(old_local))
     worlds = [None] * len(bones)
 

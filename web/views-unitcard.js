@@ -152,10 +152,11 @@
     const partsHtml = parts.map((part, index) => {
       const label = (part.slot_path || []).join(' / ') || part.name || part.path || '';
       const hand = part.hand ? ` · ${part.hand}` : '';
+      const role = part.role_label ? ` · ${part.role_label}` : '';
       return `<label class="unitcard-part" title="${esc(part.path || '')}">
         <input type="checkbox" data-unitcard-part="${index}" ${st.partVisible[index] === false ? '' : 'checked'}>
         <span class="mono small">${esc(label)}</span>
-        <span class="faint small">${esc(part.attach_point || '')}${esc(hand)}</span>
+        <span class="faint small">${esc(part.attach_point || '')}${esc(hand)}${esc(role)}</span>
         <span class="unitcard-part-error tag error" data-unitcard-part-error="${index}" style="display:none">加载失败</span>
       </label>`;
     }).join('');
@@ -172,7 +173,7 @@
         <div class="card panel unitcard-stage">
           <div class="section-head">
             <div><h3 class="section-title">完整兵模</h3>
-              <div class="section-sub">Three.js 交互预览（用于构图和部件显隐）；最终卡面请用 Blender 拍照。VMD 递归展开后的第一个候选；身体按骨骼权重摆成手臂下垂姿势，武器/盾按手骨位置挂接并固定展示朝向。鼠标左键旋转、滚轮缩放、右键平移。</div></div>
+              <div class="section-sub">Three.js 交互预览（用于构图和部件显隐）；最终卡面请用 Blender 拍照。VMD 递归展开后的第一个候选；身体有骨架和权重，固定站立姿势并收拢手指，主武器右手、盾牌左手、其余武器背后。自动取景以身体和盾牌为准，长主武器可能超出画框；滚轮可缩小。鼠标左键旋转、滚轮缩放、右键平移。</div></div>
           </div>
           <div class="unitcard-canvas-wrap" id="unitcard-canvas-wrap">
             <canvas id="unitcard-canvas"></canvas>
@@ -208,13 +209,13 @@
               : ''}
             ${preview.mount_type ? '<div class="notice warn small">当前兵种是骑乘兵；第一版不会拼装坐骑，无法生成卡面。</div>' : ''}
             ${preview.blender && preview.blender.available
-              ? '<div class="notice small">Blender headless 可用。点击「Blender 拍照」会用当前视角和部件显隐做最终渲染；服装/盾牌/头盔/武器会按阵营制服色套用 Mask 染色。</div>'
+              ? '<div class="notice small">Blender headless 可用。点击「Blender 拍照」会用当前视角和部件显隐做最终渲染；导出的 GLB 带骨架和权重，Blender 会以可编辑 Armature 导入；服装/盾牌/头盔/武器会按阵营制服色套用 Mask 染色。</div>'
               : '<div class="notice warn small">未找到 Blender。请在设置页配置 blender_path，或把便携版 Blender 放到 data/tools；当前只能使用 Three.js 快速预览。</div>'}
             ${(preview.warnings || []).length ? `<div class="notice warn small">${esc(preview.warnings[0].message || preview.warnings[0].code || '')}</div>` : ''}
           </div>
           <div class="card panel">
             <div class="section-head"><div><h3 class="section-title">模型部件</h3>
-              <div class="section-sub">勾选要出现在卡面中的部件。身体/衣服/头盔/头发没有 attach_point，会按骨骼权重摆成手臂下垂的静态站姿；武器/盾按 attach_point 挂到手骨并取 LOD0。</div></div></div>
+              <div class="section-sub">勾选要出现在卡面中的部件。身体/衣服/头盔/头发没有 attach_point，会随骨架摆成站立姿势；主武器在右手、盾牌在左手，其余武器/弹药挂背后。Blender 最终渲染使用带骨架和权重的 GLB。</div></div></div>
             <div class="unitcard-parts">${partsHtml || '<div class="empty-state">没有解析到部件。</div>'}</div>
           </div>
           <div class="card panel">
@@ -240,7 +241,7 @@
               </div>
             </div>
             <div class="notice small" style="margin-top:8px">
-              第一版是手臂下垂的静态站姿，不是原版战斗动作姿势；武器/盾取 LOD0 并固定展示朝向。Blender 拍照使用当前视角与部件显隐；调整后请重新渲染。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
+              固定站立姿势并收拢手指，不是原版战斗动作动画；主武器右手、盾牌左手（无盾则左手空着）、其余武器/弹药背后。Blender 拍照使用当前视角与部件显隐；调整后请重新渲染。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
             </div>
           </div>
         </div>
@@ -385,11 +386,17 @@
     const render = st && st.render;
     if (!THREE || !THREE.GLTFExporter) throw new Error('GLTFExporter 没有加载');
     if (!render) throw new Error('3D 场景还没有加载完成');
+    if (render.loading) throw new Error('3D 场景还在加载，请稍等');
     render.controls.update();
     const signature = currentPreviewSignature(st);
-    const exportScene = new THREE.Scene();
-    exportScene.name = 'unitcard';
-    exportScene.add(render.rootGroup.clone(true));
+    let exportScene = typeof render.buildExportScene === 'function'
+      ? render.buildExportScene()
+      : null;
+    if (!exportScene) {
+      exportScene = new THREE.Scene();
+      exportScene.name = 'unitcard';
+      exportScene.add(render.rootGroup.clone(true));
+    }
     const camera = new THREE.PerspectiveCamera(
       render.camera.fov, CARD_ASPECT, render.camera.near, render.camera.far,
     );
@@ -502,11 +509,12 @@
       for (const bone of skeletonFrame.bones) boneWorld[bone.name] = bone;
     }
     const partObjects = [];
+    const rigParts = [];
     const partErrors = {};
     const gltfCache = new Map();
     const loader = new THREE.GLTFLoader();
 
-    function buildSkeletonFrame(defs) {
+    function buildSkeletonFrame(defs, targetScene) {
       if (!defs.length) return null;
       const bones = [];
       const root = new THREE.Group();
@@ -527,7 +535,7 @@
         if (Number.isFinite(parent) && parent >= 0 && bones[parent]) bones[parent].add(bones[index]);
         else root.add(bones[index]);
       }
-      scene.add(root);
+      (targetScene || scene).add(root);
       root.updateMatrixWorld(true);
       const skeleton = new THREE.Skeleton(bones);
       let posed = false;
@@ -610,6 +618,34 @@
       return output;
     }
 
+    function namedMaterialClone(material, partIndex, meshIndex) {
+      const originals = Array.isArray(material) ? material : [material];
+      const copies = originals.map((item, materialIndex) => {
+        const copy = item && item.clone ? item.clone() : item;
+        if (copy) {
+          copy.name = `uc_${partIndex}_${meshIndex}` + (originals.length > 1 ? `_${materialIndex}` : '');
+        }
+        return copy;
+      });
+      return Array.isArray(material) ? copies : copies[0];
+    }
+
+    function weaponDisplayBasis(part) {
+      const text = String(part && (part.weapon_type || part.path) || '').toLowerCase();
+      if (text === 'bow' || text.includes('bow')) {
+        return [
+          new THREE.Vector3(0, -1, 0),
+          new THREE.Vector3(0, 0, 1),
+          new THREE.Vector3(1, 0, 0),
+        ];
+      }
+      return [
+        new THREE.Vector3(0, -1, 0),
+        new THREE.Vector3(1, 0, 0),
+        new THREE.Vector3(0, 0, 1),
+      ];
+    }
+
     function buildLodGroup(model, skin, applySkin, partIndex) {
       const meshes = [];
       model.updateMatrixWorld(true);
@@ -630,19 +666,117 @@
         }
         node = node.clone(false);
         node.geometry = geometry;
-        const originalMaterials = Array.isArray(node.material) ? node.material : [node.material];
-        const materialNames = originalMaterials.map((material, materialIndex) => {
-          const copy = material && material.clone ? material.clone() : material;
-          if (copy) {
-            copy.name = `uc_${partIndex}_${index}` + (originalMaterials.length > 1 ? `_${materialIndex}` : '');
-          }
-          return copy;
-        });
-        node.material = Array.isArray(node.material) ? materialNames : materialNames[0];
+        node.material = namedMaterialClone(node.material, partIndex, index);
         group.add(node);
       }
       return group.children.length ? group : null;
     }
+
+    function buildSkinnedLodGroup(partIndex, model, skin, targetSkeleton) {
+      const meshes = [];
+      model.updateMatrixWorld(true);
+      model.traverse((node) => {
+        if (node.isMesh && node.geometry) meshes.push(node);
+      });
+      let limit = meshes.length;
+      if (skin && Number.isFinite(skin.lod0_mesh_count)) {
+        limit = Math.max(0, Math.min(meshes.length, skin.lod0_mesh_count));
+      }
+      const blocks = (skin && skin.mesh_blocks) || [];
+      const group = new THREE.Group();
+      for (let index = 0; index < limit; index++) {
+        const source = meshes[index];
+        const block = blocks[index];
+        if (!block) continue;
+        const geometry = source.geometry.clone();
+        const position = geometry.attributes.position;
+        if (!position || Number(block.vertex_count) !== position.count) continue;
+        const skinIndices = new Uint16Array(position.count * 4);
+        const skinWeights = new Float32Array(position.count * 4);
+        const joints = block.joints || [];
+        const weights = block.weights || [];
+        for (let vertex = 0; vertex < position.count; vertex++) {
+          const offset = vertex * 4;
+          const sum = (weights[offset] || 0) + (weights[offset + 1] || 0)
+            + (weights[offset + 2] || 0) + (weights[offset + 3] || 0);
+          for (let influence = 0; influence < 4; influence++) {
+            skinIndices[offset + influence] = joints[offset + influence] || 0;
+            skinWeights[offset + influence] = sum > 1e-7
+              ? (weights[offset + influence] || 0) / sum
+              : 0;
+          }
+        }
+        geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+        geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+        const skinned = new THREE.SkinnedMesh(
+          geometry, namedMaterialClone(source.material, partIndex, index),
+        );
+        skinned.name = `uc_skinned_${partIndex}_${index}`;
+        skinned.frustumCulled = false;
+        skinned.matrixAutoUpdate = false;
+        skinned.matrix.identity();
+        skinned.bind(targetSkeleton, new THREE.Matrix4());
+        group.add(skinned);
+      }
+      return group;
+    }
+
+    function buildExportScene() {
+      const defs = (st.preview && st.preview.skeleton_bones) || [];
+      if (!defs.length) return null;
+      const exportScene = new THREE.Scene();
+      exportScene.name = 'unitcard_rig';
+      const exportSkeleton = buildSkeletonFrame(defs, exportScene);
+      if (!exportSkeleton) return null;
+      exportSkeleton.root.updateMatrixWorld(true);
+      const exportBones = {};
+      for (const bone of exportSkeleton.bones) exportBones[bone.name] = bone;
+      let added = 0;
+      for (let index = 0; index < rigParts.length; index++) {
+        const rig = rigParts[index];
+        if (!rig) continue;
+        if (st.partVisible[index] === false) continue;
+        const part = rig.part || {};
+        const bodyPart = !part.attach_point;
+        if (bodyPart) {
+          if (!rig.skin) continue;
+          const group = buildSkinnedLodGroup(
+            index, rig.model, rig.skin, exportSkeleton.skeleton,
+          );
+          if (!group || !group.children.length) continue;
+          const holder = new THREE.Group();
+          holder.name = `uc_part_${index}`;
+          holder.add(group);
+          exportScene.add(holder);
+          added += 1;
+        } else {
+          const group = buildLodGroup(rig.model, rig.skin, false, index);
+          if (!group || !group.children.length) continue;
+          const holder = new THREE.Group();
+          holder.name = `uc_part_${index}`;
+          holder.matrixAutoUpdate = false;
+          const previewHolder = partObjects[index];
+          const boneName = part.attach_bone || part.hand || '';
+          const bone = boneName ? exportBones[boneName] : null;
+          if (bone && previewHolder) {
+            const local = new THREE.Matrix4().copy(bone.matrixWorld)
+              .invert().multiply(previewHolder.matrix);
+            holder.matrix.copy(local);
+            bone.add(holder);
+          } else if (previewHolder) {
+            holder.matrix.copy(previewHolder.matrix);
+            exportScene.add(holder);
+          } else {
+            continue;
+          }
+          holder.add(group);
+          added += 1;
+        }
+      }
+      exportScene.updateMatrixWorld(true);
+      return added ? exportScene : null;
+    }
+
     const cleanup = () => {
       if (!alive) return;
       alive = false;
@@ -674,6 +808,7 @@
       }
       for (const holder of rootGroup.children) {
         if (holder.userData && holder.userData.skinnedBody) continue;
+        if (holder.userData && holder.userData.partRole === 'main') continue;
         const holderBox = new THREE.Box3().setFromObject(holder);
         if (!holderBox.isEmpty()) box.union(holderBox);
       }
@@ -695,7 +830,7 @@
     };
     st.render = {
       renderer, scene, camera, controls, rootGroup, partObjects, cleanup, fitCamera,
-      loading: true,
+      loading: true, rigParts, buildExportScene,
     };
 
     async function loadOne(path) {
@@ -738,6 +873,7 @@
           const model = loaded.model;
           const skin = loaded.skin;
           if (!alive) return;
+          rigParts[index] = { part, model, skin };
           const holder = new THREE.Group();
           const bodyPart = skeletonFrame && !part.attach_point;
           if (bodyPart) {
@@ -751,25 +887,43 @@
             }
           } else {
             holder.matrixAutoUpdate = false;
-            const handBone = part.hand ? boneWorld[part.hand] : null;
+            const attachBone = part.attach_bone || part.hand || '';
+            const handBone = attachBone ? boneWorld[attachBone] : null;
             if (handBone) {
               const position = new THREE.Vector3().setFromMatrixPosition(handBone.matrixWorld);
               const matrix = new THREE.Matrix4();
-              if (String(part.path || '').toLowerCase().includes('shield')) {
+              const role = part.role || '';
+              if (role !== 'back') {
+                position.copy(new THREE.Vector3(0.06, 0.0, 0.01).applyMatrix4(handBone.matrixWorld));
+              }
+              if (role === 'back') {
+                const slot = Number.isFinite(Number(part.back_index)) ? Number(part.back_index) : 0;
+                const shifts = [
+                  [-0.11, 0.03, -0.19, 0.38],
+                  [0.11, 0.03, -0.19, -0.38],
+                  [0.0, -0.16, -0.19, 0.0],
+                  [0.0, 0.18, -0.19, 0.0],
+                ];
+                const shift = shifts[slot % shifts.length];
+                position.x += shift[0];
+                position.y += shift[1];
+                position.z += shift[2];
+                matrix.makeBasis(...weaponDisplayBasis(part));
+                matrix.multiply(new THREE.Matrix4().makeRotationZ(shift[3]));
+                matrix.setPosition(position);
+              } else if (role === 'shield' || String(part.path || '').toLowerCase().includes('shield')) {
                 matrix.makeBasis(
                   new THREE.Vector3(1, 0, 0),
                   new THREE.Vector3(0, 1, 0),
                   new THREE.Vector3(0, 0, 1),
                 );
+                position.z += 0.11;
               } else {
-                matrix.makeBasis(
-                  new THREE.Vector3(0, -1, 0),
-                  new THREE.Vector3(1, 0, 0),
-                  new THREE.Vector3(0, 0, 1),
-                );
+                matrix.makeBasis(...weaponDisplayBasis(part));
               }
               matrix.setPosition(position);
               holder.matrix.copy(matrix);
+              holder.userData.attachBone = attachBone;
             } else {
               holder.matrix.set(...(part.matrix || [
                 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
@@ -779,6 +933,7 @@
             holder.add(group || model.clone(true));
           }
           holder.visible = st.partVisible[index] !== false;
+          holder.userData.partRole = part.role || '';
           rootGroup.add(holder);
           partObjects[index] = holder;
           loadedCount += 1;

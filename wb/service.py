@@ -4216,6 +4216,77 @@ class Workbench:
                 return colors
         return {}
 
+    def _unit_card_assign_roles(self, parts: list[dict], info: dict) -> list[dict]:
+        """给 VMD 部件标注主武器/盾牌/背后，供固定站姿和 Blender 骨架使用。
+
+        判定规则：远程单位优先取 missile 部件作主武器，否则取 melee 主武器；
+        盾牌单独走左手；其余武器、弹药和副武器放背后。分类来自当前 VMD
+        顶层槽位的武器分类（model.slots[].weapon）。
+        """
+        slots = (info.get("model") or {}).get("slots") or []
+        action = info.get("action") or {}
+        for part in parts:
+            path = [str(item) for item in (part.get("slot_path") or [])]
+            matched = {}
+            for slot in slots:
+                candidate = [str(item) for item in (slot.get("slot_path") or [])]
+                if candidate and len(candidate) <= len(path) and path[:len(candidate)] == candidate:
+                    matched = slot
+                    break
+            weapon = matched.get("weapon") or {}
+            part["weapon_type"] = str(weapon.get("type_key") or "")
+            part["weapon_kind"] = str(weapon.get("weapon_kind") or "")
+            part["weapon_key"] = str(weapon.get("weapon_key") or "")
+            part["weapon_name"] = str(weapon.get("weapon_name") or "")
+            part["weapon_label"] = str(
+                weapon.get("type_label") or weapon.get("weapon_name") or ""
+            )
+
+        def path_text(part):
+            return " ".join(str(item) for item in (part.get("slot_path") or [])).casefold()
+
+        weapon_parts = [
+            part for part in parts
+            if "shield" not in path_text(part) and (
+                part.get("weapon_kind") or part.get("weapon_type") or "weapons" in path_text(part)
+            )
+        ]
+        main = None
+        if str(action.get("primary_missile_weapon") or ""):
+            main = next(
+                (part for part in weapon_parts if part.get("weapon_kind") == "missile"),
+                None,
+            )
+        if main is None:
+            main = next(
+                (part for part in weapon_parts if part.get("weapon_kind") == "melee"),
+                None,
+            )
+        if main is None:
+            main = next(
+                (part for part in weapon_parts if part.get("weapon_type") != "ammo"),
+                None,
+            )
+        if main is None:
+            main = next(iter(weapon_parts), None)
+        back_index = 0
+        for part in parts:
+            if "shield" in path_text(part):
+                part["role"] = "shield"
+                part["role_label"] = "盾牌"
+            elif part is main:
+                part["role"] = "main"
+                part["role_label"] = "主武器"
+            elif part in weapon_parts:
+                part["role"] = "back"
+                part["role_label"] = "背后"
+                part["back_index"] = back_index
+                back_index += 1
+            else:
+                part["role"] = ""
+                part["role_label"] = ""
+        return parts
+
     def unit_card_preview(self, object_type: str, key: str,
                           row_key: str | None = None) -> dict:
         object_type = str(object_type or "")
@@ -4236,6 +4307,7 @@ class Workbench:
             parts = self._unit_card_resolve_parts(view, model.get("path") or "")
             if not parts:
                 raise ValueError("没有从 VMD 解析到可渲染的 RigidModel 部件")
+            self._unit_card_assign_roles(parts, info)
             skeleton_content, _source, _change = self._view_resource_content(
                 view, "animations/skeletons/%s.anim" % skeleton_name,
             )
@@ -4276,13 +4348,29 @@ class Workbench:
                 "weapon_04": "bn_lefthand",
                 "weapon_05": "bn_righthand",
             }
+            back_bone = next((
+                name for name in ("bn_spine2", "bn_spine1", "bn_spine", "bn_hips")
+                if name in world
+            ), "")
             identity = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
                         0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
             for part in parts:
                 attach = str(part.get("attach_point") or "")
-                hand_bone = hand_mapping.get(attach)
-                matrix = world.get(hand_bone) if hand_bone else None
-                part["hand"] = hand_bone if hand_bone in world else ""
+                original = hand_mapping.get(attach)
+                role = str(part.get("role") or "")
+                if role == "main":
+                    target = "bn_righthand"
+                elif role == "shield":
+                    target = "bn_lefthand"
+                elif role == "back":
+                    target = back_bone
+                else:
+                    target = original
+                if target not in world:
+                    target = original if original in world else ""
+                matrix = world.get(target) if target else None
+                part["attach_bone"] = target
+                part["hand"] = target
                 part["matrix"] = (
                     [matrix[r][c] for r in range(4) for c in range(4)]
                     if matrix else list(identity)
@@ -4304,7 +4392,7 @@ class Workbench:
             "variant_path": model.get("path") or "",
             "skeleton": skeleton_name,
             "skeleton_bones": skeleton_bones,
-            "pose": "arms_down",
+            "pose": "standing",
             "land_unit": action.get("land_unit") or "",
             "mount_key": action.get("mount_key") or "",
             "mount_type": action.get("mount_type") or "",
