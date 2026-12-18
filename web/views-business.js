@@ -141,6 +141,8 @@
     b.key = key;
     b.detail = null;
     b.modelRowKey = null;
+    b.modelPending = [];
+    b.modelApplyAll = false;
     b.q = '';
     b.items = [];
     b.total = 0;
@@ -230,6 +232,8 @@
         b.key = row.dataset.bizKey;
         b.detail = null;
         b.modelRowKey = null;
+        b.modelPending = [];
+        b.modelApplyAll = false;
         await AP.renderView();
         return;
       }
@@ -395,6 +399,71 @@
     }).join(' ');
   }
 
+  function modelPendingList(b) {
+    return Array.isArray(b && b.modelPending) ? b.modelPending : [];
+  }
+
+  function modelPendingKey(group) {
+    return JSON.stringify(group.slot_path || []) + '|' + (group.kind || '') + '|' + (group.path || '');
+  }
+
+  function modelPendingFor(b, group) {
+    const key = modelPendingKey(group);
+    return modelPendingList(b).find((item) => item.key === key) || null;
+  }
+
+  function modelClearPending(b) {
+    if (!b) return;
+    b.modelPending = [];
+    b.modelApplyAll = false;
+  }
+
+  function modelRemovePending(b, group) {
+    if (!b) return;
+    const key = modelPendingKey(group);
+    b.modelPending = modelPendingList(b).filter((item) => item.key !== key);
+  }
+
+  function modelSetPending(b, group, selected) {
+    if (!b) return;
+    const key = modelPendingKey(group);
+    const pending = modelPendingList(b).filter((item) => item.key !== key);
+    if (!selected || selected.path === group.path) {
+      b.modelPending = pending;
+      return;
+    }
+    b.modelPending = pending.concat([{
+      key,
+      slot_path: group.slot_path || [],
+      kind: group.kind || 'vmd',
+      old_path: group.path || '',
+      new_path: selected.path,
+      new_name: selected.name || '',
+      new_weapon: selected.weapon || null,
+    }]);
+  }
+
+  function modelPreviewBarHtml(info, b, sessionReady) {
+    const pending = modelPendingList(b);
+    const count = pending.length;
+    const rowsCount = (info.variant_rows || []).length;
+    const canApplyAll = !!(info.apply_all && rowsCount > 1);
+    const enabled = sessionReady && count > 0;
+    return `<div class="model-preview-bar">
+      <div class="model-preview-note">
+        <span class="tag warning">预览</span>
+        部件替换现在只是预览，不会立刻生成新 VMD；可以连续选择多个部件，点右侧「保存预览」后才会合并成一次模型改动并写入当前工程。保存后会重新识别模型武器并刷新部件列表。
+        ${count ? `<div class="small" style="margin-top:4px">待保存 ${AP.fmtCount(count)} 项；当前只改选中的变体行。</div>` : ''}
+      </div>
+      <div class="model-preview-actions">
+        ${canApplyAll ? `<label class="checkbox-row"><input type="checkbox" data-model-apply-all ${b.modelApplyAll ? 'checked' : ''} ${enabled ? '' : 'disabled'}>
+          同时应用到该兵种所有变体行（${AP.fmtCount(rowsCount)} 行）</label>` : ''}
+        <button class="btn btn-sm btn-ghost" data-model-discard-preview ${enabled ? '' : 'disabled'}>放弃全部</button>
+        <button class="btn btn-sm btn-primary" data-model-save-preview ${enabled ? '' : 'disabled'}>保存预览${count ? `（${count}）` : ''}</button>
+      </div>
+    </div>`;
+  }
+
   function modelVariantRowsHtml(info) {
     const rows = info.variant_rows || [];
     if (!rows.length) return '<div class="notice warn small">没有找到 unit_variants 行。</div>';
@@ -415,7 +484,7 @@
     </table></div>`;
   }
 
-  function modelSlotsHtml(info) {
+  function modelSlotsHtml(info, b) {
     const model = info.model || {};
     const slots = model.slots || [];
     if (!model.exists) return `<div class="notice warn">${esc(model.parse_error || 'VMD 文件不存在')}</div>`;
@@ -423,16 +492,24 @@
     if (!slots.length) return '<div class="faint small">当前 VMD 没有解析到部件。</div>';
     const sessionReady = !!(S.session && S.session.edit_ready);
     const rows = slots.map((group) => {
+      const pending = modelPendingFor(b, group);
       const slotPath = (group.slot_path || []).join(' / ') || group.slot || '';
-      const weaponText = modelWeaponLabel(group.weapon || {});
+      const weaponText = modelWeaponLabel((pending && pending.new_weapon) || group.weapon || {});
       const kindLabel = group.kind === 'rigid' ? 'RigidModel' : 'VMD';
       const disabled = sessionReady ? '' : 'disabled';
       const title = sessionReady ? '替换该部件' : '请先在工程页打开工程并选择当前编辑层';
-      return `<tr>
+      const previewPath = pending ? pending.new_path : (group.path || '');
+      const previewTitle = pending
+        ? `预览新部件：${pending.new_name || pending.new_path}`
+        : '预览该部件的首个 RigidModel';
+      const pendingHtml = pending
+        ? `<div class="model-pending-part"><span class="faint small">待保存 →</span> <span class="mono small">${esc(pending.new_name || pending.new_path)}</span></div>`
+        : '';
+      return `<tr class="${pending ? 'pending' : ''}">
         <td class="mono small">${esc(slotPath)}${group.attach_point ? `<div class="faint small">挂点：${esc(group.attach_point)}</div>` : ''}</td>
         <td>${esc(group.part_type || '—')}</td>
         <td>${esc(kindLabel)}</td>
-        <td class="mono small">${esc(group.name || '')}${group.occurrences > 1 ? ` <span class="faint">×${group.occurrences}</span>` : ''}</td>
+        <td class="mono small">${esc(group.name || '')}${group.occurrences > 1 ? ` <span class="faint">×${group.occurrences}</span>` : ''}${pendingHtml}</td>
         <td class="small">${weaponText ? esc(weaponText) : '<span class="faint">—</span>'}</td>
         <td>
           <button class="btn btn-sm" title="${esc(title)}"
@@ -441,12 +518,17 @@
             data-model-kind="${esc(group.kind || '')}"
             data-model-part-path="${esc(group.path || '')}"
             data-model-part-name="${esc(group.name || '')}"
-            ${disabled}>替换</button>
-          <button class="btn btn-sm btn-ghost" title="预览该部件的首个 RigidModel"
+            ${disabled}>${pending ? '重新选择' : '替换'}</button>
+          ${pending ? `<button class="btn btn-sm btn-ghost" title="移除这个部件的预览"
+            data-model-discard-pending
+            data-model-slot="${esc(JSON.stringify(group.slot_path || []))}"
+            data-model-kind="${esc(group.kind || '')}"
+            data-model-part-path="${esc(group.path || '')}">撤销</button>` : ''}
+          <button class="btn btn-sm btn-ghost" title="${esc(previewTitle)}"
             data-model-preview
-            data-model-preview-path="${esc(group.path || '')}"
+            data-model-preview-path="${esc(previewPath)}"
             data-model-preview-kind="${esc(group.kind || '')}"
-            data-model-preview-title="${esc(((group.slot_path || []).join(' / ') || '') + ' · ' + (group.name || ''))}">3D</button>
+            data-model-preview-title="${esc(((group.slot_path || []).join(' / ') || '') + ' · ' + (pending ? (pending.new_name || pending.new_path) : (group.name || '')))}">${pending ? '3D 预览' : '3D'}</button>
         </td>
       </tr>`;
     }).join('');
@@ -533,7 +615,7 @@
     }).join('');
   }
 
-  function modelCardHtml(detail, info, sessionReady) {
+  function modelCardHtml(detail, info, sessionReady, b) {
     if (!info || !info.system || info.system === 'none') return '';
     if (info.system === 'model_fields') {
       return `<div class="card panel model-card" id="biz-model-card" style="margin-top:14px">
@@ -548,6 +630,7 @@
     const model = info.model || {};
     const rows = info.variant_rows || [];
     const selected = rows.find((row) => row.row_key === info.selected_row_key) || rows[0] || {};
+    const pendingCount = modelPendingList(b).length;
     const card = info.card || {};
     const modelPath = model.path || '';
     const sourceLine = modelPath
@@ -561,6 +644,7 @@
         <div><h3 class="section-title">${esc(info.name_zh || '模型')} <span class="muted small">${AP.fmtCount(rows.length)} 个变体行</span></h3>
           <div class="section-sub">兵种外观由 variant → VMD 控制；VMD 内部按槽位引用部件。模型信息基于当前工程视角。</div></div>
         <div class="toolbar">
+          <button class="btn btn-sm" data-model-change-variant ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '直接更换当前变体行的模型 key' : '请先在工程页打开工程并选择当前编辑层'}">更换模型 key</button>
           ${modelPath ? `<button class="btn btn-sm" data-model-open-asset="${esc(modelPath)}">在模型对象中打开</button>` : ''}
           ${model.exists ? `<button class="btn btn-sm" data-model-open-resource="${esc(modelPath)}">原始 XML</button>` : ''}
         </div>
@@ -571,6 +655,7 @@
         <div class="model-selected-head">
           <div class="model-selected-title"><span class="mono">${esc(model.variant || selected.variant || '')}</span>
             <span class="tag">${esc(selected.unit_role_label || selected.unit_role || '')}</span>
+            ${pendingCount ? `<span class="tag warning">预览 ${AP.fmtCount(pendingCount)} 项</span>` : ''}
             ${selected.unit_card ? `<span class="faint small">card: ${esc(selected.unit_card)}</span>` : ''}
             ${model.size ? `<span class="faint small">${esc(AP.fmtBytes(model.size))}</span>` : ''}
           </div>
@@ -579,7 +664,12 @@
         ${cardImage}
         ${modelWarningsHtml(info.warnings || [])}
         <div class="model-weapon-summary"><span class="faint small">模型武器：</span>${modelWeaponSummaryHtml(model)}</div>
-        ${modelSlotsHtml(info)}
+        <div class="model-parts-head">
+          <div><div class="section-title" style="font-size:14px">模型部件列表</div>
+            <div class="section-sub">按 VMD 槽位展平；替换先进入预览，保存后才会生成或切换模型 key。</div></div>
+        </div>
+        ${modelPreviewBarHtml(info, b, sessionReady)}
+        ${modelSlotsHtml(info, b)}
       </div>
       ${modelRelatedHtml(info)}
     </div>`;
@@ -593,11 +683,17 @@
       const info = await AP.get('/api/model/info' + AP.query({
         type: b.typeId, key: b.key, row_key: b.modelRowKey || undefined,
       }));
-      holder.outerHTML = modelCardHtml(detail, info, !!(S.session && S.session.edit_ready));
-      bindModelCard(root, b, detail, info);
+      renderModelCardInPlace(root, b, detail, info);
     } catch (e) {
       if (!(e && e.canceled)) AP.toast(e.message || String(e), 'error');
     }
+  }
+
+  function renderModelCardInPlace(root, b, detail, info) {
+    const holder = root.querySelector('#biz-model-card');
+    if (!holder) return;
+    holder.outerHTML = modelCardHtml(detail, info, !!(S.session && S.session.edit_ready), b);
+    bindModelCard(root, b, detail, info);
   }
 
   function bindModelCard(root, b, detail, info) {
@@ -607,6 +703,7 @@
       btn.addEventListener('click', async () => {
         if (btn.dataset.modelRow === b.modelRowKey) return;
         b.modelRowKey = btn.dataset.modelRow;
+        modelClearPending(b);
         await refreshModelCard(root, b, detail);
       });
     });
@@ -643,6 +740,45 @@
         }
       });
     });
+    card.querySelectorAll('[data-model-change-variant]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!(S.session && S.session.edit_ready)) {
+          AP.toast('请先在工程页打开工程并选择当前编辑层', 'error');
+          return;
+        }
+        await openModelVariantModal(b, detail, info, root);
+      });
+    });
+    card.querySelectorAll('[data-model-apply-all]').forEach((input) => {
+      input.addEventListener('change', () => {
+        b.modelApplyAll = !!input.checked;
+      });
+    });
+    card.querySelectorAll('[data-model-save-preview]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await saveModelPreview(root, b, detail, info);
+      });
+    });
+    card.querySelectorAll('[data-model-discard-preview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modelClearPending(b);
+        renderModelCardInPlace(root, b, detail, info);
+      });
+    });
+    card.querySelectorAll('[data-model-discard-pending]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        let slotPath = [];
+        try { slotPath = JSON.parse(btn.dataset.modelSlot || '[]'); } catch (_) { slotPath = []; }
+        const group = ((info.model || {}).slots || []).find((item) => (
+          JSON.stringify(item.slot_path || []) === JSON.stringify(slotPath)
+          && item.kind === btn.dataset.modelKind
+          && item.path === btn.dataset.modelPartPath
+        ));
+        if (!group) return;
+        modelRemovePending(b, group);
+        renderModelCardInPlace(root, b, detail, info);
+      });
+    });
     card.querySelectorAll('[data-model-replace]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (!(S.session && S.session.edit_ready)) {
@@ -676,16 +812,13 @@
     });
   }
 
-  async function applyModelPart(ctx, newName) {
-    return AP.post('/api/model/slot/apply', {
+  async function applyModelChanges(ctx, newName) {
+    return AP.post('/api/model/slots/apply', {
       type: ctx.b.typeId,
       key: ctx.b.key,
       row_key: ctx.info.selected_row_key,
-      slot_path: ctx.group.slot_path,
-      kind: ctx.group.kind,
-      old_path: ctx.group.path,
-      new_path: ctx.selectedPath,
-      apply_all: !!ctx.applyAll,
+      changes: ctx.changes,
+      apply_all: !!ctx.b.modelApplyAll,
       new_variant_name: newName || '',
     });
   }
@@ -696,33 +829,68 @@
     await AP.renderView();
   }
 
+  async function saveModelPreview(root, b, detail, info) {
+    const pending = modelPendingList(b);
+    if (!pending.length) return;
+    if (!(S.session && S.session.edit_ready)) {
+      AP.toast('请先在工程页打开工程并选择当前编辑层', 'error');
+      return;
+    }
+    const changes = pending.map((item) => ({
+      slot_path: item.slot_path,
+      kind: item.kind,
+      old_path: item.old_path,
+      new_path: item.new_path,
+    }));
+    const plan = await AP.post('/api/model/slots/plan', {
+      type: b.typeId,
+      key: b.key,
+      row_key: info.selected_row_key,
+      changes,
+      apply_all: !!b.modelApplyAll,
+    });
+    const ctx = { b, detail, info, root, changes };
+    if (plan.needs_name) {
+      openModelNewVariantModal(plan, ctx);
+      return;
+    }
+    if (plan.matched && plan.matched.length) {
+      const result = await applyModelChanges(ctx, '');
+      modelClearPending(b);
+      await finishModelEdit(root, `已保存预览并复用现有模型：${result.target_variant || plan.target_variant || ''}`);
+      return;
+    }
+    throw new Error('无法判断新模型组合，请重试');
+  }
+
   function openModelNewVariantModal(plan, ctx) {
     let modal;
-    const applyHint = ctx.applyAll
+    const applyHint = ctx.b.modelApplyAll
       ? '<div class="notice small" style="margin-top:8px">将同时应用到该兵种所有变体行。</div>'
       : '';
     modal = AP.showModal({
-      title: '新建 VMD 变体',
-      subtitle: '没有找到相同组合的 VMD',
+      title: '保存新 VMD 变体',
+      subtitle: `${ctx.changes.length} 个部件预览合并成一个新模型`,
       html: `<div class="stack" style="gap:10px">
         <div class="field">
           <label class="field-label" for="model-new-variant-name">新变体名称 *</label>
           <input id="model-new-variant-name" class="input mono" value="${esc(plan.default_name || '')}" autocomplete="off">
-          <div class="field-hint">默认 cj_vmd_*；保存会新建 VMD 文件并写入当前工程。</div>
+          <div class="field-hint">默认 cj_vmd_*；保存会新建一个 VMD 文件，包含本次全部预览替换，并写入当前工程。</div>
         </div>
-        <div class="small">新部件：<span class="mono">${esc(ctx.selectedPath || '')}</span></div>
+        <div class="small">预览替换：<span class="mono">${ctx.changes.length} 项</span></div>
         ${applyHint}
       </div>`,
       actions: [
         { label: '取消' },
         {
-          label: '创建并替换',
+          label: '保存并创建',
           primary: true,
           onClick: async () => {
             const input = modal.body.querySelector('#model-new-variant-name');
             const value = input ? input.value.trim() : '';
             if (!value) throw new Error('请输入新变体名称');
-            const result = await applyModelPart(ctx, value);
+            const result = await applyModelChanges(ctx, value);
+            modelClearPending(ctx.b);
             await finishModelEdit(ctx.root, `已生成新 VMD：${result.target_variant || value}`);
             return true;
           },
@@ -738,9 +906,11 @@
 
   async function openModelReplaceModal(b, detail, info, group, root) {
     const optionsKind = group.kind === 'rigid' ? 'rigid' : 'vmd';
-    const variantCount = (info.variant_rows || []).length;
-    const canApplyAll = !!(info.apply_all && variantCount > 1);
+    const existingPending = modelPendingFor(b, group);
+    const optionMap = new Map();
     let selectedPath = '';
+    let selectedName = '';
+    let selectedWeapon = null;
     let modal;
 
     async function loadOptions() {
@@ -749,6 +919,9 @@
       const holder = modal.body.querySelector('#model-component-list');
       if (!holder) return;
       selectedPath = '';
+      selectedName = '';
+      selectedWeapon = null;
+      optionMap.clear();
       holder.innerHTML = '<div class="empty-state">加载部件…</div>';
       try {
         const data = await AP.get('/api/model/components' + AP.query({
@@ -763,6 +936,7 @@
         const totalEl = modal.body.querySelector('#model-component-total');
         const items = data.items || [];
         const total = data.total || 0;
+        for (const item of items) optionMap.set(item.path, item);
         if (folderEl) folderEl.textContent = data.show_all ? '全部文件夹' : (data.folder ? '文件夹：' + data.folder : '');
         if (totalEl) totalEl.textContent = total > items.length
           ? `显示前 ${AP.fmtCount(items.length)} / ${AP.fmtCount(total)} 项`
@@ -774,30 +948,37 @@
         holder.innerHTML = items.map((item) => {
           const weaponText = modelWeaponLabel(item.weapon || {});
           const isCurrent = item.path === group.path;
+          const isPending = existingPending && item.path === existingPending.new_path;
           return `<label class="model-component-row${isCurrent ? ' current' : ''}">
-            <input type="radio" name="model-component-choice" value="${esc(item.path)}" ${isCurrent ? 'disabled' : ''}>
+            <input type="radio" name="model-component-choice" value="${esc(item.path)}" ${isCurrent ? 'disabled' : ''} ${isPending ? 'checked' : ''}>
             <span class="mono small">${esc(item.name || '')}</span>
             <span class="faint small mono model-component-path">${esc(item.path || '')}</span>
             ${weaponText ? `<span class="tag">${esc(weaponText)}</span>` : ''}
             ${isCurrent ? '<span class="tag">当前</span>' : ''}
+            ${isPending ? '<span class="tag warning">预览中</span>' : ''}
           </label>`;
         }).join('');
+        if (existingPending && optionMap.has(existingPending.new_path)) {
+          const pendingItem = optionMap.get(existingPending.new_path);
+          selectedPath = pendingItem.path;
+          selectedName = pendingItem.name || '';
+          selectedWeapon = pendingItem.weapon || null;
+        }
       } catch (e) {
         holder.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
       }
     }
 
     modal = AP.showModal({
-      title: '替换模型部件',
+      title: '预览替换模型部件',
       subtitle: `${group.slot_path ? group.slot_path.join(' / ') : ''} · ${group.name || ''}`,
       wide: true,
       html: `<div class="stack" style="gap:10px">
         <div class="notice small">
-          当前部件：<span class="mono">${esc(group.path || '')}</span>
-          <div class="faint small" style="margin-top:4px">当前 variant：${esc((info.model || {}).variant || '')}；默认只修改当前选中的变体行。</div>
+          当前保存的部件：<span class="mono">${esc(group.path || '')}</span>
+          ${existingPending ? `<div class="faint small" style="margin-top:4px">当前预览：<span class="mono">${esc(existingPending.new_name || existingPending.new_path)}</span>。重新选择会更新预览。</div>` : ''}
+          <div class="faint small" style="margin-top:4px">这里只加入预览，不会立刻生成 VMD；回到模型部件列表后点击「保存预览」才会把预览写入当前工程。当前 variant：${esc((info.model || {}).variant || '')}，默认只改选中的变体行。</div>
         </div>
-        ${canApplyAll ? `<label class="checkbox-row"><input type="checkbox" id="model-apply-all">
-          应用到该兵种所有变体行（${AP.fmtCount(variantCount)} 行）</label>` : ''}
         <div class="toolbar">
           <input id="model-component-search" class="input" placeholder="搜索部件名称或路径…" autocomplete="off">
           <label class="checkbox-row"><input type="checkbox" id="model-component-all"> 显示全部文件夹</label>
@@ -810,34 +991,20 @@
       actions: [
         { label: '取消' },
         {
-          label: '替换',
+          label: existingPending ? '更新预览' : '加入预览',
           primary: true,
-          onClick: async (close) => {
+          onClick: async () => {
             if (!selectedPath) throw new Error('请选择一个新部件');
-            const allBox = modal.body.querySelector('#model-apply-all');
-            const applyAll = !!(allBox && allBox.checked);
-            const ctx = { b, detail, info, group, selectedPath, applyAll, root };
-            const plan = await AP.post('/api/model/slot/plan', {
-              type: b.typeId,
-              key: b.key,
-              row_key: info.selected_row_key,
-              slot_path: group.slot_path,
-              kind: group.kind,
-              old_path: group.path,
-              new_path: selectedPath,
-              apply_all: applyAll,
+            const item = optionMap.get(selectedPath) || {
+              path: selectedPath, name: selectedName, weapon: selectedWeapon,
+            };
+            modelSetPending(b, group, {
+              path: item.path || selectedPath,
+              name: item.name || selectedName || '',
+              weapon: item.weapon || selectedWeapon || null,
             });
-            if (plan.needs_name) {
-              openModelNewVariantModal(plan, ctx);
-              return false;
-            }
-            if (plan.matched && plan.matched.length) {
-              close();
-              const result = await applyModelPart(ctx, '');
-              await finishModelEdit(root, `已复用现有模型组合：${result.target_variant || plan.target_variant || ''}`);
-              return false;
-            }
-            throw new Error('无法判断新模型组合，请重试');
+            renderModelCardInPlace(root, b, detail, info);
+            return true;
           },
         },
       ],
@@ -850,7 +1017,115 @@
     if (list) {
       list.addEventListener('change', (ev) => {
         const input = ev.target && ev.target.closest ? ev.target.closest('input[name="model-component-choice"]') : null;
-        if (input) selectedPath = input.value;
+        if (input) {
+          selectedPath = input.value;
+          const item = optionMap.get(selectedPath);
+          selectedName = item ? (item.name || '') : '';
+          selectedWeapon = item ? (item.weapon || null) : null;
+        }
+      });
+    }
+    await loadOptions();
+  }
+
+  async function openModelVariantModal(b, detail, info, root) {
+    const currentVariant = (info.model && info.model.variant) || '';
+    const variantCount = (info.variant_rows || []).length;
+    const canApplyAll = !!(info.apply_all && variantCount > 1);
+    const pendingCount = modelPendingList(b).length;
+    let selectedVariant = '';
+    let modal;
+
+    async function loadOptions() {
+      const search = modal.body.querySelector('#model-variant-search');
+      const holder = modal.body.querySelector('#model-variant-list');
+      const totalEl = modal.body.querySelector('#model-variant-total');
+      if (!holder) return;
+      selectedVariant = '';
+      holder.innerHTML = '<div class="empty-state">加载模型 key…</div>';
+      try {
+        const data = await AP.get('/api/models' + AP.query({
+          kind: 'variant',
+          q: search ? search.value.trim() : '',
+          limit: 300,
+        }));
+        const items = data.items || [];
+        const total = data.total || 0;
+        if (totalEl) totalEl.textContent = total > items.length
+          ? `显示前 ${AP.fmtCount(items.length)} / ${AP.fmtCount(total)} 项，可搜索缩小范围`
+          : `${AP.fmtCount(total)} 项`;
+        const currentRow = currentVariant
+          ? `<label class="model-component-row current">
+              <input type="radio" name="model-variant-choice" value="${esc(currentVariant)}">
+              <span class="mono small">${esc(currentVariant)}</span>
+              <span class="tag">当前</span>
+              <span class="faint small">当前选中行使用的模型 key</span>
+            </label>`
+          : '';
+        const rows = items.filter((item) => item.name !== currentVariant).map((item) => (
+          `<label class="model-component-row">
+            <input type="radio" name="model-variant-choice" value="${esc(item.name || '')}">
+            <span class="mono small">${esc(item.name || '')}</span>
+            ${item.operation ? `<span class="tag modified">${esc(item.operation)}</span>` : ''}
+            <span class="faint small mono model-component-path">${esc(item.path || '')}</span>
+            ${item.size ? `<span class="faint small">${esc(AP.fmtBytes(item.size))}</span>` : ''}
+            <span>${AP.renderSource(item.source)}</span>
+          </label>`
+        )).join('');
+        holder.innerHTML = currentRow + rows || '<div class="empty-state">没有匹配的模型 key。</div>';
+      } catch (e) {
+        holder.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+      }
+    }
+
+    modal = AP.showModal({
+      title: '更换模型 key',
+      subtitle: `当前 variant：${currentVariant}`,
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice small">选择一个新的模型 key 会让当前变体行指向该 VMD；保存后模型部件列表会刷新为新 key 指向的模型。${pendingCount ? '更换模型 key 会丢弃尚未保存的部件预览。' : ''}</div>
+        ${canApplyAll ? `<label class="checkbox-row"><input type="checkbox" id="model-variant-apply-all">
+          同时应用到该兵种所有变体行（${AP.fmtCount(variantCount)} 行）</label>` : ''}
+        <div class="toolbar">
+          <input id="model-variant-search" class="input" placeholder="搜索模型 key 或路径…" autocomplete="off">
+          <span class="spacer"></span>
+          <span class="faint small" id="model-variant-total"></span>
+        </div>
+        <div id="model-variant-list" class="model-component-list"><div class="empty-state">加载模型 key…</div></div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '更换模型 key',
+          primary: true,
+          onClick: async () => {
+            if (!selectedVariant) throw new Error('请选择目标模型 key');
+            const allBox = modal.body.querySelector('#model-variant-apply-all');
+            const applyAll = !!(allBox && allBox.checked);
+            if (!applyAll && selectedVariant === currentVariant) {
+              throw new Error('模型 key 没有变化');
+            }
+            const result = await AP.post('/api/model/variant/apply', {
+              type: b.typeId,
+              key: b.key,
+              row_key: info.selected_row_key,
+              new_variant: selectedVariant,
+              apply_all: applyAll,
+            });
+            modelClearPending(b);
+            await finishModelEdit(root, `已更换模型 key：${result.target_variant || selectedVariant}`);
+            return true;
+          },
+        },
+      ],
+    });
+    const search = modal.body.querySelector('#model-variant-search');
+    const list = modal.body.querySelector('#model-variant-list');
+    if (search) search.addEventListener('input', AP.debounce(() => loadOptions(), 250));
+    if (list) {
+      list.addEventListener('change', (ev) => {
+        const input = ev.target && ev.target.closest ? ev.target.closest('input[name="model-variant-choice"]') : null;
+        if (input) selectedVariant = input.value;
       });
     }
     await loadOptions();
@@ -1037,7 +1312,7 @@
         <div class="object-fields">${(detail.fields || []).map(fieldHtml).join('')}</div>
       </div>
       ${effectDefinitionHtml(detail)}
-      ${modelCardHtml(detail, modelInfo, !!(session && session.edit_ready))}
+      ${modelCardHtml(detail, modelInfo, !!(session && session.edit_ready), b)}
       <div class="stack" style="margin-top:14px">
         ${(detail.sections || []).map(sectionHtml).join('')}
       </div>
@@ -2420,6 +2695,8 @@
     b.campaign = campaign || null;
     b.detail = null;
     b.modelRowKey = null;
+    b.modelPending = [];
+    b.modelApplyAll = false;
     b.items = [];
     b.total = 0;
     b.offset = 0;

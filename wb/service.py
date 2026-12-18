@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import base64
 import bisect
+import hashlib
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -40,6 +43,10 @@ def _json_path_for(column: str) -> str:
     return '$."' + column.replace('"', '""') + '"'
 
 
+STARTPOS_CAMPAIGNS = ("main_attila", "bel_attila", "cha_attila", "pro_attila")
+STARTPOS_MIN_MAIN_BYTES = 5_000_000
+
+
 class Workbench:
     def __init__(self):
         cfgmod.ensure_dirs()
@@ -53,6 +60,8 @@ class Workbench:
         self._export_lock = threading.Lock()
         self._model_index_cache: dict[tuple, dict] = {}
         self._model_cache_lock = threading.RLock()
+        self._startpos_state: dict | None = None
+        self._startpos_result: dict | None = None
         try:
             self._ensure_mod_load_list()
         except Exception:
@@ -2538,6 +2547,396 @@ class Workbench:
                 "cached": False,
             }
 
+    # ---------- Startpos 生成 ----------
+
+    def _startpos_paths(self, campaign: str) -> dict:
+        cfg = cfgmod.load_config()
+        game_root_text = str(cfg.get("game_root") or "")
+        game_root = Path(game_root_text) if game_root_text else None
+        game_data = (game_root / "data") if game_root else None
+        appdata_text = os.environ.get("APPDATA") or ""
+        app_root = (Path(appdata_text) / "The Creative Assembly" / "Attila") if appdata_text else None
+        cache_dir = cfgmod.CACHE_DIR / "startpos"
+        return {
+            "game_root": game_root,
+            "game_data": game_data,
+            "app_root": app_root,
+            "user_script": (app_root / "scripts" / "user.script.txt") if app_root else None,
+            "victory_objectives": (game_data / campaign / "victory_objectives.txt") if game_data else None,
+            "appdata_startpos": (app_root / "maps" / "campaigns" / campaign / "startpos.esf") if app_root else None,
+            "cache_dir": cache_dir,
+        }
+
+    def _startpos_require_campaign(self, campaign: str) -> str:
+        value = str(campaign or "main_attila").strip()
+        if not value or not re.fullmatch(r"[A-Za-z0-9_]+", value):
+            raise ValueError("战役 key 无效：%s" % value)
+        return value
+
+    def _startpos_require_pack(self, path: str) -> Path:
+        text = str(path or "").strip()
+        if not text:
+            raise ValueError("请选择 startpos 生成源包")
+        pack = Path(text).expanduser()
+        if not pack.is_file():
+            raise ValueError("生成源包不存在：%s" % pack)
+        if pack.suffix.lower() != ".pack":
+            raise ValueError("生成源包必须是 .pack 文件：%s" % pack)
+        return pack.resolve()
+
+    def _startpos_pack_in_game_data(self, pack: Path) -> bool:
+        paths = self._startpos_paths("main_attila")
+        game_data = paths.get("game_data")
+        if not game_data:
+            return False
+        try:
+            pack.resolve().relative_to(Path(game_data).resolve())
+            return True
+        except Exception:
+            return False
+
+    def _startpos_guard_idle(self) -> None:
+        if self._startpos_state:
+            raise ValueError("已有 startpos 生成任务在等待收集，请先收集结果或取消")
+
+    def _startpos_public_state(self) -> dict | None:
+        if not self._startpos_state:
+            return None
+        state = self._startpos_state
+        return {
+            "pack_path": state.get("pack_path") or "",
+            "campaign": state.get("campaign") or "",
+            "started_at": state.get("started_at") or "",
+            "job": state.get("job"),
+            "appdata_startpos": state.get("appdata_startpos") or "",
+        }
+
+    def _startpos_public_result(self) -> dict | None:
+        return dict(self._startpos_result) if self._startpos_result else None
+
+    def _startpos_wait_job(self, session, job, timeout: int = 300) -> dict | None:
+        if job is None:
+            return None
+        ok, result = session.call_tool(
+            "wait_for_job", {"job": job, "timeout_secs": timeout}, timeout=timeout + 60
+        )
+        if not ok:
+            raise ValueError("RPFM startpos 作业失败：%s" % result)
+        return result
+
+    def _startpos_game_running(self) -> bool:
+        try:
+            result = subprocess.run(
+                ["tasklist", "/FI", "IMAGENAME eq Attila.exe"],
+                capture_output=True, text=True, timeout=10,
+            )
+            return "Attila.exe" in (result.stdout or "")
+        except Exception:
+            return False
+
+    def _startpos_close_packs(self, session, pack_key: str = "") -> None:
+        try:
+            if pack_key:
+                session.call_tool("close_pack", {"pack": pack_key}, timeout=120)
+            else:
+                session.call_tool("close_all_packs", {}, timeout=120)
+        except Exception:
+            pass
+
+    def startpos_status(self, campaign: str = "main_attila") -> dict:
+        campaign = self._startpos_require_campaign(campaign)
+        paths = self._startpos_paths(campaign)
+        startpos_files = []
+        try:
+            with self._data_view() as view:
+                for key, entry in self._view_resource_entries(view).items():
+                    match = re.match(r"^campaigns/([^/]+)/startpos\.esf$", key)
+                    if not match:
+                        continue
+                    startpos_files.append({
+                        "campaign": match.group(1),
+                        "path": entry.get("path") or key,
+                        "size": int(entry.get("size") or 0),
+                        "source": entry.get("source"),
+                        "operation": entry.get("operation"),
+                    })
+        except Exception:
+            startpos_files = []
+        startpos_files.sort(key=lambda item: item.get("path") or "")
+        cleanup = []
+        for label, path in (
+            ("准备脚本 user.script.txt", paths.get("user_script")),
+            ("生成用 victory_objectives.txt", paths.get("victory_objectives")),
+            ("AppData 生成的 startpos.esf", paths.get("appdata_startpos")),
+        ):
+            if path is None:
+                continue
+            exists = path.is_file()
+            cleanup.append({
+                "label": label, "path": str(path), "exists": exists,
+                "size": path.stat().st_size if exists else 0,
+            })
+        return {
+            "campaign": campaign,
+            "campaigns": list(STARTPOS_CAMPAIGNS),
+            "startpos_files": startpos_files,
+            "game_root": str(paths.get("game_root") or ""),
+            "game_data_path": str(paths.get("game_data") or ""),
+            "appdata_startpos": str(paths.get("appdata_startpos") or ""),
+            "cleanup": cleanup,
+            "cache_dir": str(paths.get("cache_dir") or ""),
+            "game_running": self._startpos_game_running(),
+            "state": self._startpos_public_state(),
+            "result": self._startpos_public_result(),
+        }
+
+    def startpos_validate(self, pack_path: str, campaign: str = "main_attila") -> dict:
+        self._startpos_guard_idle()
+        pack = self._startpos_require_pack(pack_path)
+        campaign = self._startpos_require_campaign(campaign)
+        pack_key = ""
+        with self.rpfm.op_lock:
+            self.rpfm.ensure_running()
+            session = self.rpfm.session()
+            try:
+                session.call_tool("set_game", {"game": "attila"}, timeout=300)
+                session.call_tool("close_all_packs", {}, timeout=120)
+                ok, opened = session.call_tool("open_pack", {"paths": [str(pack)]}, timeout=300)
+                if not ok:
+                    raise ValueError("打开生成源包失败：%s" % opened)
+                pack_key = opened.get("key") if isinstance(opened, dict) else ""
+                if not pack_key:
+                    raise ValueError("RPFM 没有返回生成源包 key")
+                ok, started = session.call_tool(
+                    "validate_startpos", {"campaign": campaign, "pack": pack_key}, timeout=600
+                )
+                if not ok:
+                    raise ValueError("startpos 校验启动失败：%s" % started)
+                job = started.get("job") if isinstance(started, dict) else None
+                job_result = self._startpos_wait_job(session, job, 300)
+                issues = []
+                job_state = ""
+                if isinstance(job_result, dict):
+                    job_state = str(job_result.get("state") or "")
+                    inner = job_result.get("result")
+                    if isinstance(inner, dict):
+                        issues = inner.get("issues") or []
+                return {
+                    "ok": bool(not issues),
+                    "campaign": campaign,
+                    "pack_path": str(pack),
+                    "issues": issues,
+                    "job": job,
+                    "state": job_state,
+                }
+            finally:
+                self._startpos_close_packs(session, pack_key)
+
+    def startpos_start(self, pack_path: str, campaign: str = "main_attila") -> dict:
+        self._startpos_guard_idle()
+        pack = self._startpos_require_pack(pack_path)
+        campaign = self._startpos_require_campaign(campaign)
+        if not self._startpos_pack_in_game_data(pack):
+            raise ValueError(
+                "生成源包必须先手动复制到游戏 data 目录并确认已启用；"
+                "工作台不会写游戏目录。请选择游戏 data 下的那份 .pack。"
+            )
+        if self._startpos_game_running():
+            raise ValueError("Attila 正在运行，请先退出游戏再开始生成，避免回调文件冲突")
+        paths = self._startpos_paths(campaign)
+        appdata_startpos = paths.get("appdata_startpos")
+        before_mtime_ns = appdata_startpos.stat().st_mtime_ns if appdata_startpos and appdata_startpos.is_file() else 0
+        pack_key = ""
+        with self.rpfm.op_lock:
+            self.rpfm.ensure_running()
+            session = self.rpfm.session()
+            try:
+                session.call_tool("set_game", {"game": "attila"}, timeout=300)
+                session.call_tool("close_all_packs", {}, timeout=120)
+                ok, opened = session.call_tool("open_pack", {"paths": [str(pack)]}, timeout=300)
+                if not ok:
+                    raise ValueError("打开生成源包失败：%s" % opened)
+                pack_key = opened.get("key") if isinstance(opened, dict) else ""
+                if not pack_key:
+                    raise ValueError("RPFM 没有返回生成源包 key")
+                ok, started = session.call_tool(
+                    "start_startpos", {"campaign": campaign, "pack": pack_key}, timeout=600
+                )
+                if not ok:
+                    raise ValueError("启动 startpos 生成失败：%s" % started)
+                job = started.get("job") if isinstance(started, dict) else None
+                self._startpos_state = {
+                    "pack_key": pack_key, "pack_path": str(pack),
+                    "campaign": campaign,
+                    "started_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                    "job": job,
+                    "before_mtime_ns": before_mtime_ns,
+                    "appdata_startpos": str(appdata_startpos or ""),
+                }
+                self._startpos_result = None
+                return {
+                    "started": True,
+                    "campaign": campaign,
+                    "pack_path": str(pack),
+                    "job": job,
+                    "state": self._startpos_public_state(),
+                    "appdata_startpos": str(appdata_startpos or ""),
+                }
+            except Exception:
+                if pack_key:
+                    self._startpos_close_packs(session, pack_key)
+                self._startpos_state = None
+                raise
+
+    def startpos_collect(self, campaign: str = "") -> dict:
+        state = self._startpos_state
+        if not state:
+            raise ValueError("没有待收集的 startpos 生成任务")
+        active_campaign = self._startpos_require_campaign(campaign or state.get("campaign") or "main_attila")
+        if active_campaign != state.get("campaign"):
+            raise ValueError("当前生成任务的战役是 %s，不能按 %s 收集" % (state.get("campaign"), active_campaign))
+        if self._startpos_game_running():
+            raise ValueError("Attila 仍在运行，请等生成结束并完全退出游戏后再收集")
+        paths = self._startpos_paths(active_campaign)
+        appdata_startpos = paths.get("appdata_startpos")
+        if appdata_startpos is None or not appdata_startpos.is_file():
+            raise ValueError("还没有找到游戏生成的 startpos.esf：%s" % (appdata_startpos or ""))
+        current_mtime_ns = appdata_startpos.stat().st_mtime_ns
+        before_mtime_ns = int(state.get("before_mtime_ns") or 0)
+        if before_mtime_ns and current_mtime_ns == before_mtime_ns:
+            raise ValueError("startpos.esf 还没有更新；请确认游戏已经运行并完成生成后再收集")
+        pack_key = str(state.get("pack_key") or "")
+        finish_info = None
+        with self.rpfm.op_lock:
+            try:
+                self.rpfm.ensure_running()
+                session = self.rpfm.session()
+                try:
+                    session.call_tool("set_game", {"game": "attila"}, timeout=300)
+                    ok, finished = session.call_tool("finish_startpos", {}, timeout=600)
+                    if ok:
+                        job = finished.get("job") if isinstance(finished, dict) else None
+                        finish_info = self._startpos_wait_job(session, job, 180)
+                    else:
+                        finish_info = {"ok": False, "error": finished}
+                except Exception as exc:
+                    finish_info = {"ok": False, "error": str(exc)}
+            finally:
+                try:
+                    session = self.rpfm.session()
+                    self._startpos_close_packs(session, pack_key)
+                except Exception:
+                    pass
+        content = appdata_startpos.read_bytes()
+        if not content:
+            raise ValueError("生成的 startpos.esf 为空：%s" % appdata_startpos)
+        cache_dir = paths.get("cache_dir")
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_name = "startpos_%s_%s_%s.esf" % (
+            active_campaign, time.strftime("%Y%m%d_%H%M%S"), os.urandom(3).hex()
+        )
+        cache_path = cache_dir / cache_name
+        cache_path.write_bytes(content)
+        sha256 = hashlib.sha256(content).hexdigest()
+        size = len(content)
+        warning = ""
+        if active_campaign == "main_attila" and size < STARTPOS_MIN_MAIN_BYTES:
+            warning = "生成文件只有 %d 字节，明显小于 main_attila 常见体积（约 5MB 以上），请先在游戏里验证新战役。" % size
+        result = {
+            "campaign": active_campaign,
+            "cache_path": str(cache_path),
+            "source_path": str(appdata_startpos),
+            "size": size,
+            "sha256": sha256,
+            "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "imported": False,
+            "warning": warning,
+            "finish": finish_info,
+        }
+        self._startpos_result = result
+        self._startpos_state = None
+        return result
+
+    def startpos_cancel(self) -> dict:
+        state = self._startpos_state
+        if not state:
+            return {"cancelled": False, "message": "没有待取消的 startpos 生成任务"}
+        pack_key = str(state.get("pack_key") or "")
+        message = ""
+        with self.rpfm.op_lock:
+            try:
+                self.rpfm.ensure_running()
+                session = self.rpfm.session()
+                try:
+                    ok, finished = session.call_tool(
+                        "finish_startpos", {"cancel": True}, timeout=300
+                    )
+                    if ok and isinstance(finished, dict) and finished.get("job") is not None:
+                        self._startpos_wait_job(session, finished.get("job"), 60)
+                    elif not ok:
+                        message = str(finished)
+                except Exception as exc:
+                    message = str(exc)
+                finally:
+                    self._startpos_close_packs(session, pack_key)
+            finally:
+                self._startpos_state = None
+        return {"cancelled": True, "message": message}
+
+    def startpos_import(self, campaign: str = "", note: str | None = None) -> dict:
+        result = self._startpos_result
+        if not result:
+            raise ValueError("还没有可加入工程的 startpos 生成结果")
+        if result.get("imported"):
+            raise ValueError("这个 startpos 结果已经加入过工程；如需重复加入，请重新生成")
+        active_campaign = self._startpos_require_campaign(campaign or result.get("campaign") or "main_attila")
+        if active_campaign != result.get("campaign"):
+            raise ValueError("生成结果属于 %s，不是 %s" % (result.get("campaign"), active_campaign))
+        cache_path = Path(str(result.get("cache_path") or ""))
+        if not cache_path.is_file():
+            raise ValueError("生成结果缓存文件不存在：%s" % cache_path)
+        session = self._edit_session()
+        content = cache_path.read_bytes()
+        target_path = "campaigns/%s/startpos.esf" % active_campaign
+        layer = next(
+            (item for item in (session.get("layers") or [])
+             if item.get("id") == session.get("current_layer_id")),
+            {},
+        )
+        operation = {
+            "kind": "startpos_import",
+            "name": "写入生成的 startpos：%s" % active_campaign,
+            "source_type": layer.get("source_type") or "manual",
+            "source_detail": "Startpos 生成 / %s" % active_campaign,
+            "target": {
+                "type": "startpos", "campaign": active_campaign,
+                "path": target_path, "source_path": result.get("source_path"),
+                "cache_path": result.get("cache_path"), "size": result.get("size"),
+                "sha256": result.get("sha256"),
+            },
+            "note": str(note or "").strip(),
+        }
+        added = self.projects.add_file_changes(
+            session["open_project_id"], int(session["current_layer_id"]),
+            [{"path": target_path, "operation": "replace", "content": content}],
+            operation=operation,
+        )
+        result["imported"] = True
+        result["imported_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        result["imported_layer_id"] = int(session["current_layer_id"])
+        result["imported_project_id"] = session["open_project_id"]
+        return {
+            "imported": True,
+            "campaign": active_campaign,
+            "path": target_path,
+            "size": result.get("size"),
+            "sha256": result.get("sha256"),
+            "layer_id": int(session["current_layer_id"]),
+            "operation_id": added.get("operation_id"),
+            "revision": added.get("revision"),
+            "result": self._startpos_public_result(),
+        }
+
     def model_slot_apply(self, object_type: str, key: str, row_key: str,
                          slot_path, kind: str, old_path: str, new_path: str,
                          apply_all: bool = False, new_variant_name: str = "",
@@ -2744,6 +3143,366 @@ class Workbench:
                 "operation_id": result.get("operation_id"),
                 "revision": result.get("revision"),
                 "signature": new_signature,
+            }
+
+    def model_slots_apply(self, object_type: str, key: str, row_key: str,
+                          changes, apply_all: bool = False,
+                          new_variant_name: str = "", note: str | None = None,
+                          plan_only: bool = False) -> dict:
+        """一次性把一个 VMD 里的多个部件替换合并成一次 VMD 变更。"""
+        session = self._edit_session()
+        object_type = str(object_type or "")
+        key = str(key or "")
+        row_key = str(row_key or "")
+        if not object_type or not key:
+            raise ValueError("缺少业务对象类型或 key")
+        if not isinstance(changes, list) or not changes:
+            raise ValueError("缺少模型部件改动")
+        normalized = []
+        seen = {}
+        for raw in changes:
+            if not isinstance(raw, dict):
+                raise ValueError("模型部件改动格式无效")
+            slot_list = raw.get("slot_path") if isinstance(raw.get("slot_path"), list) else [
+                part for part in str(raw.get("slot_path") or "").split("/") if part
+            ]
+            slot_list = [str(part) for part in slot_list]
+            kind = "rigid" if str(raw.get("kind") or "").lower() == "rigid" else "vmd"
+            old_norm = model_tools.norm_path(raw.get("old_path") or "")
+            new_norm = model_tools.norm_path(raw.get("new_path") or "")
+            if not slot_list or not old_norm or not new_norm:
+                raise ValueError("缺少槽位或部件路径")
+            if old_norm == new_norm:
+                raise ValueError("新旧部件相同，没有发生变化")
+            change_key = (tuple(slot_list), kind, old_norm)
+            if change_key in seen:
+                if seen[change_key] != new_norm:
+                    raise ValueError("同一槽位部件存在多个不同的新部件")
+                continue
+            seen[change_key] = new_norm
+            normalized.append({
+                "slot_path": slot_list, "kind": kind,
+                "old_path": old_norm, "new_path": new_norm,
+            })
+        info = self.object_model_info(object_type, key, row_key or None)
+        if info.get("system") != "vmd_variants":
+            raise ValueError("该对象没有可编辑的 VMD 变体")
+        rows = info.get("variant_rows") or []
+        selected = next((row for row in rows if row.get("row_key") == row_key), None)
+        if selected is None:
+            raise ValueError("当前选中的变体行不存在")
+        if object_type == "mounts":
+            apply_all = False
+        current_variant = str(selected.get("variant") or "")
+        if not current_variant:
+            raise ValueError("当前变体行没有 variant")
+        current_model = info.get("model") or {}
+        slots = current_model.get("slots") or []
+        selected_groups = []
+        for item in normalized:
+            group = next((
+                slot for slot in slots
+                if (slot.get("slot_path") or []) == item["slot_path"]
+                and slot.get("kind") == item["kind"]
+                and model_tools.norm_path(slot.get("path")) == item["old_path"]
+            ), None)
+            if group is None:
+                raise ValueError("当前 VMD 的该槽位里没有这个部件：%s" % " / ".join(item["slot_path"]))
+            selected_groups.append(group)
+        bindings = self._model_bindings().get("vmd_objects") or {}
+        binding = bindings.get(object_type) if isinstance(bindings.get(object_type), dict) else {}
+        variant_table = str(binding.get("variant_table") or "")
+        variant_column = str(binding.get("variant_column") or "variant")
+        variant_field = str(binding.get("variant_field") or "")
+        with self._data_view() as view:
+            entries = self._view_resource_entries(view)
+            for item in normalized:
+                new_norm = item["new_path"]
+                if new_norm not in entries:
+                    raise ValueError("目标部件不存在：%s" % new_norm)
+                expected_kind = "component" if item["kind"] == "vmd" else "rigid"
+                if model_tools.model_asset_kind(new_norm) != expected_kind:
+                    raise ValueError("目标部件类型不匹配：需要%s部件" % (
+                        "VMD " if item["kind"] == "vmd" else "RigidModel "
+                    ))
+            content, _source, _change = self._view_resource_content(view, current_model.get("path") or "")
+            if content is None:
+                raise ValueError("当前 VMD 文件不存在")
+            text, _encoding = self._model_decode_text(content)
+            root, error = model_tools.parse_vmd_text(text)
+            if error:
+                raise ValueError(error)
+            for item in normalized:
+                new_reference = model_tools.reference_text_from_path(item["new_path"])
+                replaced = model_tools.replace_component_reference(
+                    root, item["slot_path"], item["kind"], item["old_path"], new_reference
+                )
+                if not replaced:
+                    raise ValueError("没有找到要替换的部件引用：%s" % " / ".join(item["slot_path"]))
+            new_text = model_tools.vmd_to_text(root)
+            new_signature = model_tools.vmd_signature_root(root)
+            index = self._model_vmd_index(view)
+            matches = [
+                item for item in (index.get("signatures") or {}).get(new_signature, [])
+                if item.get("variant") != current_variant
+            ]
+            created = False
+            matched = False
+            target_variant = ""
+            new_file_path = ""
+            file_content = None
+            variants_rows = self._view_table_rows(view, "variants")
+            variant_names = {
+                str(row.get("variant_name") or "")
+                for row in variants_rows.values()
+            }
+            name_slot = normalized[-1]["slot_path"][-1] if normalized[-1]["slot_path"] else "part"
+
+            def existing_variant_names():
+                names = set(variant_names)
+                for items in (index.get("signatures") or {}).values():
+                    for item in items:
+                        names.add(str(item.get("variant") or ""))
+                return names
+
+            if plan_only:
+                if matches:
+                    matched_names = sorted({item.get("variant") or "" for item in matches if item.get("variant")})
+                    return {
+                        "applied": False, "plan_only": True, "needs_name": False,
+                        "matched": matched_names, "target_variant": matched_names[0],
+                        "default_name": "", "signature": new_signature,
+                        "changes": normalized,
+                        "message": "已找到相同组合的现有 VMD",
+                    }
+                default_name = model_tools.default_variant_name(
+                    key, name_slot, existing_variant_names()
+                )
+                return {
+                    "applied": False, "plan_only": True, "needs_name": True,
+                    "matched": [], "target_variant": "",
+                    "default_name": default_name, "signature": new_signature,
+                    "changes": normalized,
+                    "message": "没有找到相同组合的 VMD，需要新建变体",
+                }
+            if matches:
+                target_variant = sorted({item.get("variant") or "" for item in matches if item.get("variant")})[0]
+                matched = True
+            else:
+                requested = str(new_variant_name or "").strip().casefold()
+                if not requested:
+                    return {
+                        "applied": False, "needs_name": True,
+                        "default_name": model_tools.default_variant_name(
+                            key, name_slot, existing_variant_names()
+                        ),
+                        "matched": [], "target_variant": "",
+                        "signature": new_signature, "changes": normalized,
+                        "message": "没有找到相同组合的 VMD，请输入新变体名称",
+                    }
+                ok, reason = model_tools.valid_model_name(requested)
+                if not ok:
+                    raise ValueError(reason)
+                if requested in variant_names:
+                    raise ValueError("变体名称已存在：%s" % requested)
+                target_variant = requested
+                new_file_path = model_tools.vmd_path_for_variant(requested)
+                if new_file_path in entries:
+                    raise ValueError("VMD 文件已存在：%s" % new_file_path)
+                file_content = new_text.encode("utf-8")
+                created = True
+            target_rows = rows if (apply_all and variant_table) else [selected]
+            changes_db = []
+            if object_type == "mounts":
+                if str((selected or {}).get("variant") or "") != target_variant:
+                    if not variant_field:
+                        raise ValueError("坐骑模型字段未配置")
+                    changes_db.append({
+                        "kind": "db", "operation": "update", "table_name": "mounts",
+                        "row_key": key, "column": variant_field, "new_value": target_variant,
+                    })
+            else:
+                if not variant_table:
+                    raise ValueError("当前对象没有变体表配置")
+                for row in target_rows:
+                    if str(row.get("variant") or "") == target_variant:
+                        continue
+                    changes_db.append({
+                        "kind": "db", "operation": "update", "table_name": variant_table,
+                        "row_key": row.get("row_key"), "column": variant_column,
+                        "new_value": target_variant,
+                    })
+            if target_variant not in variant_names:
+                changes_db.append({
+                    "kind": "db", "operation": "insert", "table_name": "variants",
+                    "values": {"variant_name": target_variant},
+                })
+            files = []
+            if created:
+                files.append({
+                    "path": new_file_path, "operation": "add", "content": file_content,
+                })
+            if not changes_db and not files:
+                raise ValueError("没有发生变化")
+            current_layer = next(
+                (layer for layer in (session.get("layers") or [])
+                 if layer.get("id") == session.get("current_layer_id")),
+                {},
+            )
+            part_types = []
+            for group in selected_groups:
+                label = str(group.get("part_type") or "").strip()
+                if label and label not in part_types:
+                    part_types.append(label)
+            if len(normalized) == 1:
+                op_name = "替换模型部件：%s" % (
+                    part_types[0] if part_types else " / ".join(normalized[-1]["slot_path"])
+                )
+            else:
+                suffix = "（%s）" % "、".join(part_types[:3]) if part_types else ""
+                op_name = "替换模型部件：%d 项%s" % (len(normalized), suffix)
+            revision_target = {
+                "type": "model", "object_id": object_type, "object_key": key,
+                "row_key": selected.get("row_key") or "",
+                "slot_path": normalized[-1]["slot_path"] if len(normalized) == 1 else [],
+                "old_path": normalized[-1]["old_path"] if len(normalized) == 1 else "",
+                "new_path": normalized[-1]["new_path"] if len(normalized) == 1 else "",
+                "changes": [
+                    {
+                        "slot_path": item["slot_path"], "kind": item["kind"],
+                        "old_path": item["old_path"], "new_path": item["new_path"],
+                    }
+                    for item in normalized
+                ],
+                "target_variant": target_variant, "matched": matched,
+                "created": created, "apply_all": bool(apply_all and variant_table),
+            }
+            operation = {
+                "kind": "model_edit", "name": op_name,
+                "source_type": current_layer.get("source_type") or "manual",
+                "source_detail": "%s / %s / %d 个部件" % (object_type, key, len(normalized)),
+                "target": revision_target,
+                "note": str(note or "").strip(),
+            }
+            result = self.projects.add_changes_and_files(
+                session["open_project_id"], int(session["current_layer_id"]),
+                changes=changes_db, files=files, operation=operation,
+            )
+            return {
+                "applied": True, "needs_name": False, "matched": matched,
+                "created": created, "target_variant": target_variant,
+                "new_file_path": new_file_path if created else "",
+                "target_rows": len(target_rows), "updated_rows": sum(
+                    1 for change in changes_db
+                    if change.get("operation") == "update" and change.get("table_name") != "variants"
+                ),
+                "changes": normalized,
+                "operation_id": result.get("operation_id"),
+                "revision": result.get("revision"),
+                "signature": new_signature,
+            }
+
+    def model_variant_apply(self, object_type: str, key: str, row_key: str,
+                            new_variant: str, apply_all: bool = False,
+                            note: str | None = None) -> dict:
+        """把兵种/海军/坐骑的 variant key 直接改为另一个现有 VMD。"""
+        session = self._edit_session()
+        object_type = str(object_type or "")
+        key = str(key or "")
+        row_key = str(row_key or "")
+        target_variant = str(new_variant or "").strip().casefold()
+        if not object_type or not key:
+            raise ValueError("缺少业务对象类型或 key")
+        if not target_variant:
+            raise ValueError("缺少目标模型 key")
+        info = self.object_model_info(object_type, key, row_key or None)
+        if info.get("system") != "vmd_variants":
+            raise ValueError("该对象没有可更换的模型 key")
+        rows = info.get("variant_rows") or []
+        selected = next((row for row in rows if row.get("row_key") == row_key), None)
+        if selected is None:
+            raise ValueError("当前选中的变体行不存在")
+        if object_type == "mounts":
+            apply_all = False
+        bindings = self._model_bindings().get("vmd_objects") or {}
+        binding = bindings.get(object_type) if isinstance(bindings.get(object_type), dict) else {}
+        variant_table = str(binding.get("variant_table") or "")
+        variant_column = str(binding.get("variant_column") or "variant")
+        variant_field = str(binding.get("variant_field") or "")
+        with self._data_view() as view:
+            entries = self._view_resource_entries(view)
+            target_path = model_tools.vmd_path_for_variant(target_variant)
+            if target_path not in entries:
+                raise ValueError("目标模型 VMD 不存在：%s" % target_variant)
+            if model_tools.model_asset_kind(target_path) != "variant":
+                raise ValueError("目标模型不是顶层 VMD 变体：%s" % target_variant)
+            changes = []
+            target_rows = rows if (apply_all and variant_table) else [selected]
+            if object_type == "mounts":
+                if str(selected.get("variant") or "") != target_variant:
+                    if not variant_field:
+                        raise ValueError("坐骑模型字段未配置")
+                    changes.append({
+                        "kind": "db", "operation": "update", "table_name": "mounts",
+                        "row_key": key, "column": variant_field, "new_value": target_variant,
+                    })
+            else:
+                if not variant_table:
+                    raise ValueError("当前对象没有变体表配置")
+                for row in target_rows:
+                    if str(row.get("variant") or "") == target_variant:
+                        continue
+                    changes.append({
+                        "kind": "db", "operation": "update", "table_name": variant_table,
+                        "row_key": row.get("row_key"), "column": variant_column,
+                        "new_value": target_variant,
+                    })
+            variants_rows = self._view_table_rows(view, "variants")
+            variant_names = {
+                str(row.get("variant_name") or "")
+                for row in variants_rows.values()
+            }
+            if target_variant not in variant_names:
+                changes.append({
+                    "kind": "db", "operation": "insert", "table_name": "variants",
+                    "values": {"variant_name": target_variant},
+                })
+            if not changes:
+                raise ValueError("模型 key 没有变化")
+            current_layer = next(
+                (layer for layer in (session.get("layers") or [])
+                 if layer.get("id") == session.get("current_layer_id")),
+                {},
+            )
+            previous_variant = str(selected.get("variant") or "")
+            operation = {
+                "kind": "model_key_change",
+                "name": "更换模型 key：%s → %s" % (previous_variant, target_variant),
+                "source_type": current_layer.get("source_type") or "manual",
+                "source_detail": "%s / %s" % (object_type, key),
+                "target": {
+                    "type": "model", "object_id": object_type, "object_key": key,
+                    "row_key": selected.get("row_key") or "",
+                    "previous_variant": previous_variant,
+                    "target_variant": target_variant,
+                    "apply_all": bool(apply_all and variant_table),
+                    "matched": False, "created": False, "method": "variant_key",
+                },
+                "note": str(note or "").strip(),
+            }
+            result = self.projects.add_changes_and_files(
+                session["open_project_id"], int(session["current_layer_id"]),
+                changes=changes, files=[], operation=operation,
+            )
+            return {
+                "applied": True, "target_variant": target_variant,
+                "previous_variant": previous_variant,
+                "target_rows": len(target_rows), "updated_rows": sum(
+                    1 for change in changes
+                    if change.get("operation") == "update" and change.get("table_name") != "variants"
+                ),
+                "operation_id": result.get("operation_id"),
+                "revision": result.get("revision"),
             }
 
     def model_rename(self, path: str, new_name: str, note: str | None = None) -> dict:

@@ -196,6 +196,8 @@ class Handler(BaseHTTPRequestHandler):
                     q1("q"), q1("kind") or "", int(q1("limit", "100") or 100),
                     int(q1("offset", "0") or 0),
                 ))
+            elif path == "/api/startpos":
+                self.send_json(wb.startpos_status(q1("campaign") or "main_attila"))
             elif path == "/api/model":
                 self.send_json(wb.model_asset_detail(q1("path")))
             elif path == "/api/model/components":
@@ -345,6 +347,19 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/project/import-pack":
                 self.send_json(wb.project_import_pack(
                     str(body.get("project_id", "")), str(body.get("path", ""))))
+            elif path == "/api/startpos/validate":
+                self.send_json(wb.startpos_validate(
+                    str(body.get("pack_path", "")), str(body.get("campaign", "main_attila"))))
+            elif path == "/api/startpos/start":
+                self.send_json(wb.startpos_start(
+                    str(body.get("pack_path", "")), str(body.get("campaign", "main_attila"))))
+            elif path == "/api/startpos/collect":
+                self.send_json(wb.startpos_collect(str(body.get("campaign", ""))))
+            elif path == "/api/startpos/cancel":
+                self.send_json(wb.startpos_cancel())
+            elif path == "/api/startpos/import":
+                self.send_json(wb.startpos_import(
+                    str(body.get("campaign", "")), note=body.get("note")))
             elif path == "/api/pack/inspect":
                 self.send_json(wb.pack_inspect(str(body.get("path", ""))))
             elif path == "/api/pack/merge":
@@ -393,6 +408,21 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("kind", "vmd")), str(body.get("old_path", "")),
                     str(body.get("new_path", "")), bool(body.get("apply_all", False)),
                     str(body.get("new_variant_name", "")), note=None, plan_only=True,
+                ))
+            elif path in ("/api/model/slots/apply", "/api/model/slots/plan"):
+                self.send_json(wb.model_slots_apply(
+                    str(body.get("type", "")), str(body.get("key", "")),
+                    str(body.get("row_key", "")),
+                    body.get("changes") if isinstance(body.get("changes"), list) else [],
+                    bool(body.get("apply_all", False)),
+                    str(body.get("new_variant_name", "")),
+                    note=body.get("note"), plan_only=path.endswith("/plan"),
+                ))
+            elif path == "/api/model/variant/apply":
+                self.send_json(wb.model_variant_apply(
+                    str(body.get("type", "")), str(body.get("key", "")),
+                    str(body.get("row_key", "")), str(body.get("new_variant", "")),
+                    bool(body.get("apply_all", False)), note=body.get("note"),
                 ))
             elif path == "/api/model/rename":
                 self.send_json(wb.model_rename(

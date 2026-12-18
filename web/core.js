@@ -274,7 +274,9 @@
     '/api/object/change', '/api/object/section/change',
     '/api/object/row/add', '/api/object/row/clone',
     '/api/object/effect/save', '/api/project/business-operation',
-    '/api/model/slot/apply', '/api/model/rename',
+    '/api/model/slot/apply', '/api/model/slots/apply',
+    '/api/model/variant/apply', '/api/model/rename',
+    '/api/startpos/import',
     '/api/ui/save',
   ]);
   const NOTE_POST_LABELS = {
@@ -287,6 +289,9 @@
     '/api/object/effect/save': '保存效果语义/数值',
     '/api/project/business-operation': '批量/业务操作',
     '/api/model/slot/apply': '替换模型部件',
+    '/api/model/slots/apply': '保存模型部件预览',
+    '/api/model/variant/apply': '更换模型 key',
+    '/api/startpos/import': '写入生成的 startpos',
     '/api/model/rename': '重命名模型',
     '/api/ui/save': '保存 UI 布局',
   };
