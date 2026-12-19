@@ -153,6 +153,41 @@
     </div>`;
   }
 
+  function sourceInspectionHtml(result) {
+    const factions = (result.factions || []).filter((item) => item.playable);
+    const regions = result.unowned_regions || [];
+    const factionRows = factions.map((item) => `<tr>
+      <td class="mono small">${esc(item.key)}</td>
+      <td class="mono small">${esc(item.id)}</td>
+      <td class="mono small">${esc(item.leader_id || '')}</td>
+      <td class="num">${esc(item.character_count)}</td>
+      <td class="num">${esc(item.region_count)}</td>
+      <td class="num">${esc(item.army_unit_count)}</td>
+    </tr>`).join('');
+    const regionRows = regions.map((item) => `<tr>
+      <td class="mono small">${esc(item.region || '')}</td>
+      <td class="mono small">${esc(item.id || '')}</td>
+      <td class="mono small">${esc(item.settlement_id || '')}</td>
+      <td class="mono small">${esc(item.settlement_key || '')}</td>
+      <td class="mono small">${esc(item.cultural_originator || '')}</td>
+    </tr>`).join('');
+    return `<div class="stack" style="gap:12px;max-height:70vh;overflow:auto">
+      <div class="notice small">源表包 <span class="mono">${esc(result.pack_path || '')}</span> · 战役 <span class="mono">${esc(result.campaign || '')}</span>。这里只检查 startpos 源表；当前工程里尚未生成进游戏的派系不会出现在源表包里。</div>
+      <div><h3 class="section-title">可作为模板的可玩派系（${AP.fmtCount(factions.length)}）</h3>
+        <div class="table-wrap" style="max-height:340px;overflow:auto"><table class="sys-table">
+          <thead><tr><th>派系 key</th><th>ID</th><th>领袖 ID</th><th>角色数</th><th>控制地区</th><th>陆军单位</th></tr></thead>
+          <tbody>${factionRows || '<tr><td colspan="6" class="muted">没有可玩派系。</td></tr>'}</tbody>
+        </table></div>
+      </div>
+      <div><h3 class="section-title">当前无主地区（${AP.fmtCount(regions.length)}）</h3>
+        <div class="table-wrap" style="max-height:260px;overflow:auto"><table class="sys-table">
+          <thead><tr><th>地区 key</th><th>地区 ID</th><th>定居点 ID</th><th>定居点 key</th><th>文化源</th></tr></thead>
+          <tbody>${regionRows || '<tr><td colspan="5" class="muted">没有无主地区。</td></tr>'}</tbody>
+        </table></div>
+      </div>
+    </div>`;
+  }
+
   function sourceTemplateHtml(source) {
     if (!source) {
       return '<div class="faint small">还没有抽取源表包。抽取后会得到一个包含 db/start_pos_* 和 victory_objectives.txt 的模板源包；它来自游戏当前 startpos，不能反推当前工程里的新增派系。</div>';
@@ -165,6 +200,7 @@
       ${source.warning ? `<div class="notice warn small" style="margin-top:6px">${esc(source.warning)}</div>` : ''}
       <div class="toolbar" style="margin-top:8px">
         <button class="btn btn-sm" data-startpos-use-source="${esc(source.path || '')}">把此路径填入源包输入框</button>
+        <button class="btn btn-sm" data-startpos-inspect-source="${esc(source.path || '')}">检查可玩派系 / 无主地区</button>
         <span class="faint small">开始生成前仍需手动复制到游戏 data 目录。</span>
       </div>
       ${files.length ? `<details style="margin-top:6px"><summary class="small">查看源表文件（${AP.fmtCount(files.length)}）</summary>
@@ -364,6 +400,28 @@
       btn.addEventListener('click', async () => {
         st.packPath = btn.dataset.startposUseSource || '';
         try { await renderStartpos(root); } catch (_) {}
+      });
+    });
+    root.querySelectorAll('[data-startpos-inspect-source]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (st.busy) return;
+        btn.disabled = true;
+        try {
+          const result = await AP.post('/api/startpos/inspect-source', {
+            pack_path: btn.dataset.startposInspectSource || '', campaign: st.campaign,
+          });
+          AP.showModal({
+            title: 'startpos 源表包检查',
+            subtitle: '可选模板派系与无主地区',
+            wide: true,
+            html: sourceInspectionHtml(result),
+            actions: [{ label: '关闭' }],
+          });
+        } catch (e) {
+          AP.toast(e.message || String(e), 'error');
+        } finally {
+          btn.disabled = false;
+        }
       });
     });
     const validateBtn = root.querySelector('[data-startpos-validate]');

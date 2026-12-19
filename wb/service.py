@@ -4906,6 +4906,125 @@ class Workbench:
             finally:
                 self._startpos_close_packs(session, pack_key)
 
+    def startpos_source_inspect(self, pack_path: str, campaign: str = "main_attila") -> dict:
+        """读取 startpos 源表包，列出可选模板派系与无主地区。"""
+        pack = self._startpos_require_pack(pack_path)
+        campaign = self._startpos_require_campaign(campaign)
+        base = "db/start_pos_%s_tables/" + campaign + "_startpos"
+        with self.rpfm.op_lock:
+            self.rpfm.ensure_running()
+            session = self.rpfm.session()
+            pack_key = ""
+            try:
+                session.call_tool("set_game", {"game": "attila"}, timeout=300)
+                session.call_tool("close_all_packs", {}, timeout=120)
+                ok, opened = session.call_tool("open_pack", {"paths": [str(pack)]}, timeout=300)
+                if not ok:
+                    raise ValueError("打开 startpos 源表包失败：%s" % opened)
+                pack_key = str((opened or {}).get("key") or "")
+                if not pack_key:
+                    raise ValueError("RPFM 没有返回 startpos 源表包 key")
+
+                def read_rows(table):
+                    path = base % table
+                    rows, offset = [], 0
+                    columns = []
+                    while True:
+                        ok, data = session.call_tool(
+                            "table_rows",
+                            {"file": {"source": {"pack": pack_key}, "path": path},
+                             "offset": offset, "limit": 2000},
+                            timeout=300,
+                        )
+                        if not ok:
+                            raise ValueError("读取 startpos 源表失败（%s）：%s" % (table, data))
+                        if not columns:
+                            columns = list(data.get("columns") or [])
+                        page_rows = data.get("rows") or []
+                        for item in page_rows:
+                            rows.append(dict(zip(columns, item.get("values") or [])))
+                        if len(page_rows) < 2000:
+                            break
+                        offset += 2000
+                    return rows
+
+                factions = read_rows("factions")
+                characters = read_rows("characters")
+                regions = read_rows("regions")
+                settlements = read_rows("settlements")
+                land_units = read_rows("land_units")
+            finally:
+                self._startpos_close_packs(session, pack_key)
+        character_ids_by_faction = {}
+        leader_by_faction = {}
+        general_ids = set()
+        for character in characters:
+            faction_id = str(character.get("faction") or "")
+            character_id = str(character.get("ID") or "")
+            character_ids_by_faction.setdefault(faction_id, set()).add(character_id)
+            general_ids.add(character_id)
+            if str(character.get("ministerial_position") or "") == "faction_leader":
+                leader_by_faction.setdefault(faction_id, character_id)
+        unit_count_by_general = {}
+        for unit in land_units:
+            general = str(unit.get("general") or "")
+            unit_count_by_general[general] = unit_count_by_general.get(general, 0) + 1
+        region_count_by_faction = {}
+        for region in regions:
+            owner = str(region.get("owning_faction") or "")
+            if owner:
+                region_count_by_faction[owner] = region_count_by_faction.get(owner, 0) + 1
+        faction_items = []
+        for faction in factions:
+            faction_id = str(faction.get("ID") or "")
+            faction_key = str(faction.get("faction") or "")
+            chars = character_ids_by_faction.get(faction_id, set())
+            army = sum(unit_count_by_general.get(cid, 0) for cid in chars)
+            faction_items.append({
+                "id": faction_id,
+                "key": faction_key,
+                "playable": bool(faction.get("playable")),
+                "leader_id": leader_by_faction.get(faction_id, ""),
+                "character_count": len(chars),
+                "region_count": region_count_by_faction.get(faction_id, 0),
+                "army_unit_count": army,
+                "campaign": str(faction.get("campaign") or ""),
+            })
+        faction_items.sort(key=lambda x: (not x["playable"], x["key"].casefold()))
+        settlement_by_region = {}
+        for settlement in settlements:
+            key = str(settlement.get("region") or "")
+            settlement_by_region.setdefault(key, settlement)
+        unowned = []
+        for region in regions:
+            owner = str(region.get("owning_faction") or "").strip()
+            if owner not in ("", "0"):
+                continue
+            region_id = str(region.get("id") or "")
+            settlement = settlement_by_region.get(region_id) or {}
+            unowned.append({
+                "region": str(region.get("region") or ""),
+                "id": region_id,
+                "settlement_id": str(settlement.get("id") or ""),
+                "settlement_key": str(settlement.get("settlement_id") or ""),
+                "cultural_originator": str(region.get("cultural_originator") or ""),
+                "rebel_faction": str(region.get("rebel_faction") or ""),
+                "starting_population": region.get("population"),
+            })
+        unowned.sort(key=lambda x: x["region"].casefold())
+        return {
+            "pack_path": str(pack),
+            "campaign": campaign,
+            "factions": faction_items,
+            "unowned_regions": unowned,
+            "counts": {
+                "factions": len(faction_items),
+                "characters": len(characters),
+                "regions": len(regions),
+                "unowned_regions": len(unowned),
+            },
+        }
+
     def startpos_start(self, pack_path: str, campaign: str = "main_attila") -> dict:
         self._startpos_guard_idle()
         pack = self._startpos_require_pack(pack_path)
