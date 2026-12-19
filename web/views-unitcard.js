@@ -218,7 +218,7 @@
           </div>
           <div class="card panel">
             <div class="section-head"><div><h3 class="section-title">模型部件</h3>
-              <div class="section-sub">勾选要出现在卡面中的部件。身体/衣服/头盔/头发没有 attach_point，会随骨架摆成站立姿势；主武器在右手、盾牌在左手，其余武器/弹药挂背后。坐骑/战犬固定显示，放在人物旁边。Blender 最终渲染使用带骨架和权重的 GLB。</div></div></div>
+              <div class="section-sub">勾选要出现在卡面中的骑手部件。身体/衣服/头盔/头发没有 attach_point，会随骨架摆成站立姿势；主武器在右手、盾牌在左手，其余武器/弹药挂背后。坐骑/战犬来自单独的 mounts/animal VMD，自动放在人物旁边，不在本列表的骑手部件中。Blender 最终渲染使用带骨架和权重的 GLB。</div></div></div>
             <div class="unitcard-parts">${partsHtml || '<div class="empty-state">没有解析到部件。</div>'}</div>
           </div>
           <div class="card panel">

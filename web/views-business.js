@@ -642,6 +642,9 @@
     const pendingCount = modelPendingList(b).length;
     const card = info.card || {};
     const modelPath = model.path || '';
+    const mountRelated = (info.related || []).find((item) => (
+      item.id === 'mount_model' || item.object_type === 'mounts'
+    )) || null;
     const sourceLine = modelPath
       ? `<div class="source-line" style="margin-top:4px">${AP.renderSource(model.source)}${model.operation ? ` <span class="tag modified">${esc(model.operation)}</span>` : ''}</div>`
       : '';
@@ -657,7 +660,7 @@
             ? `<button class="btn btn-sm" data-model-change-card ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '更换当前变体行的单位卡' : '请先在工程页打开工程并选择当前编辑层'}">更换单位卡</button>`
             : ''}
           ${info.object_type === 'units'
-            ? `<button class="btn btn-sm" data-model-generate-card ${sessionReady && !(info.action && info.action.mount_type) ? '' : 'disabled'} title="${!(sessionReady) ? '请先在工程页打开工程并选择当前编辑层' : (info.action && info.action.mount_type) ? '第一版只支持步兵；骑乘兵暂不支持生成卡面' : '在独立页面渲染完整兵模并生成单位卡'}">生成单位卡</button>`
+            ? `<button class="btn btn-sm" data-model-generate-card ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '在独立页面渲染完整兵模并生成单位卡' : '请先在工程页打开工程并选择当前编辑层'}">生成单位卡</button>`
             : ''}
           <button class="btn btn-sm" data-model-change-variant ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '直接更换当前变体行的模型 key' : '请先在工程页打开工程并选择当前编辑层'}">更换模型 key</button>
           ${modelPath ? `<button class="btn btn-sm" data-model-open-asset="${esc(modelPath)}">在模型对象中打开</button>` : ''}
@@ -683,6 +686,10 @@
           <div><div class="section-title" style="font-size:14px">模型部件列表</div>
             <div class="section-sub">按 VMD 槽位展平；替换先进入预览，保存后才会生成或切换模型 key。</div></div>
         </div>
+        ${mountRelated ? `<div class="notice small" style="margin:6px 0">
+          坐骑外观是独立的 VMD，不在骑手部件里；当前坐骑模型：<span class="mono">${esc(mountRelated.variant || '—')}</span>。
+          <button class="btn btn-sm btn-ghost" data-model-open-object="mounts" data-model-object-key="${esc(mountRelated.object_key || '')}">打开坐骑模型</button>
+        </div>` : ''}
         ${modelPreviewBarHtml(info, b, sessionReady)}
         ${modelSlotsHtml(info, b)}
       </div>
