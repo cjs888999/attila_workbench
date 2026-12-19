@@ -440,14 +440,15 @@
     return 'off';
   };
   AP.rpfmLabel = (state) => {
-    if (!state) return 'RPFM：检查中';
+    const tr = (text) => (AP.i18n ? AP.i18n.t(text) : text);
+    if (!state) return tr('RPFM：检查中');
     if (state.running) {
-      const owner = state.ownership === 'external' ? '外部' : '工具启动';
-      return `RPFM：运行中${state.version ? ' v' + state.version : ''} · ${owner}`;
+      const owner = state.ownership === 'external' ? tr('外部') : tr('工具启动');
+      return `${tr('RPFM：运行中')}${state.version ? ' v' + state.version : ''} · ${owner}`;
     }
-    if (state.state === 'starting') return 'RPFM：启动中';
-    if (state.state === 'error') return 'RPFM：异常';
-    return 'RPFM：未运行';
+    if (state.state === 'starting') return tr('RPFM：启动中');
+    if (state.state === 'error') return tr('RPFM：异常');
+    return tr('RPFM：未运行');
   };
 
 })();

@@ -42,6 +42,7 @@ _DEFAULT_BLENDER = os.environ.get(
     "BLENDER_EXE",
     str(WORKBENCH_DIR / "data" / "tools" / "blender-4.5.15-windows-x64" / "blender.exe"),
 )
+_DEFAULT_PYTHON = os.environ.get("ATTILA_WORKBENCH_PYTHON", shutil.which("python") or "")
 
 DEFAULT_CONFIG = {
     "game_root": _DEFAULT_GAME_ROOT,
@@ -49,6 +50,7 @@ DEFAULT_CONFIG = {
     "java_exe": _DEFAULT_JAVA,
     "twuiplug_dir": _DEFAULT_TWUIPLUG,
     "blender_path": _DEFAULT_BLENDER,
+    "python_exe": _DEFAULT_PYTHON,
     "rpfm_port": 45127,
     "auto_start_rpfm": True,
     "mod_load_list": [],
@@ -75,6 +77,7 @@ def load_config() -> dict:
     cfg["java_exe"] = str(cfg.get("java_exe") or "")
     cfg["twuiplug_dir"] = str(cfg.get("twuiplug_dir") or "")
     cfg["blender_path"] = str(cfg.get("blender_path") or "")
+    cfg["python_exe"] = str(cfg.get("python_exe") or "")
     layers = cfg.get("project_edit_layers")
     if not isinstance(layers, dict):
         layers = {}
@@ -196,6 +199,7 @@ def public_config(cfg: dict | None = None) -> dict:
         "blender_path": cfg.get("blender_path", ""),
         "blender_effective_path": resolved_blender,
         "blender_available": bool(resolved_blender and Path(resolved_blender).is_file()),
+        "python_exe": cfg.get("python_exe", ""),
         "rpfm_port": cfg["rpfm_port"],
         "auto_start_rpfm": cfg["auto_start_rpfm"],
         "config_path": str(CONFIG_PATH),

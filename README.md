@@ -2,6 +2,20 @@
 
 本地单用户 Web 工具，用来查看 Total War: ATTILA 1.6.0 的 DB 表和本地化数据、追溯每个值的来源、维护数据字典和表关系，并在工作区内维护工程文件、变更层并导出独立 pack。游戏目录、`data.pack`、已有 mod 包和 `used_mods.txt` 保持只读，不做修改。本项目是独立 Git 项目；`config.local.json`、`data/`、旧原型数据库等本机运行数据不入库。
 
+完整需求规格和从零重建基线见 [docs/19-数据工作台需求规格与重建基线.md](docs/19-数据工作台需求规格与重建基线.md)；安装、语言切换和日常操作见 [docs/20-数据工作台使用手册与安装.md](docs/20-数据工作台使用手册与安装.md)。
+
+## 安装
+
+```powershell
+# 只检查环境，不联网、不安装、不写配置
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -CheckOnly
+
+# 引导安装 Python 依赖、RPFM、Blender、Java、twuiplug；每个第三方服务单独确认
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+安装脚本默认安装到工作台自己的 `data/tools/` 并更新 `config.local.json`；不会写游戏目录。已安装的依赖会跳过。没有 Python 或想用指定 Python 时加 `-PythonExe "C:\...\python.exe"`。
+
 ## 打开
 
 默认地址：<http://127.0.0.1:8765/>
@@ -14,7 +28,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765
 powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 ```
 
-需要本机有 Python 3.12 和 RPFM（`rpfm_server.exe`，默认端口 45127）。单位卡最终渲染需要 Blender 4.5 LTS headless（可用便携版，仓库不打包）；其余功能不依赖 Blender。设置页可以修改 RPFM 路径、游戏根目录、Blender 路径并手动启停 RPFM。
+需要本机有 Python 3.12 和 RPFM（`rpfm_server.exe`，默认端口 45127）。单位卡最终渲染需要 Blender 4.5 LTS headless（可用便携版，仓库不打包）；其余功能不依赖 Blender。设置页可以修改 RPFM 路径、游戏根目录、Blender 路径并手动启停 RPFM。界面默认中文，左侧导航顶部有「语言 / Language」选择，可切换英文。
 
 ## 首次使用
 
@@ -35,6 +49,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 
 ## 当前功能
 
+- 界面语言：默认中文；左侧导航顶部「语言 / Language」选择可切换 English，选择保存在浏览器，刷新后保持。英文词典源在 `meta/i18n/en.json`，`tools/build_i18n.py` 生成 `web/i18n-en.js` 并合入业务对象中英文标签；游戏数据、工程名、层名和原始 key 保持原值。
 - 官方包 + 工作区 Mod 加载清单的加载（当前可用 36 层）；官方包顺序来自 `meta/official_packs.json` 且固定，Mod 顺序来自工作区清单。首次升级时用当前快照的 mod 层初始化清单；`GET /api/mods` 返回已加载 Mod 和可添加候选，`POST /api/mods` 保存顺序。候选自动发现游戏 data 目录、创意工坊、工作区 `mod/pack` 和导出目录中的 pack。
 - 全部 742 张逻辑表（105 张缺 RPFM schema 的只标记、不伪造列）；全部 loc。
 - 行级来源：生效行的加载层、pack、文件、是否 datacore；每行历史版本和字段差异；loc 来源与历史。数据行弹窗还按关系注册表反向查询「影响范围」，分组显示引用该行的其他表行、来源和总数。
@@ -80,8 +95,11 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 仓库根目录（独立项目）：
   server.py            新版入口（调用 wb.http_server）
   start.ps1            启动脚本
-  docs/                需求（16）与技术架构/实现记录（17）
+  install.ps1          环境检查与第三方服务安装脚本（逐项确认）
+  requirements.txt     Python 依赖
+  docs/                需求（16/19）、使用手册（20）与技术架构/实现记录（17）
   tools/twpack.py      pack 只读依赖（随项目自带，不依赖 atilamod 工作区）
+  tools/build_i18n.py  从 meta/i18n/en.json + 业务对象元数据生成 web/i18n-en.js
   wb/                  后端 Python 包
     config.py          路径、默认配置、元数据目录
     rpfm.py            RPFM 服务管理与 MCP 客户端
@@ -101,6 +119,8 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
     http_server.py     HTTP 服务与路由
     jobs.py            后台任务
   web/                 原生 HTML/CSS/JS（core.js、views-*.js、boot.js）
+    i18n-en.js         由 meta/i18n/en.json 生成的英文界面词典
+    i18n.js            语言选择与 DOM 文案翻译
   projects/            工程文件（.atilaproj，工作区源文件）
   meta/                可 diff 的元数据（进 git）
     official_packs.json
@@ -110,6 +130,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
     effect_editor.json      效果语义/数值编辑器配置
     business_validation.json
     relations.json
+    i18n/en.json       英文界面词典源
   config.local.json    本机路径配置和工作区 Mod 加载清单（生成，不进 git）
   data/                快照、pack 缓存、日志、导出（生成，不进 git）
 ```
@@ -126,7 +147,9 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 
 ## 上游资料
 
-- 需求：[docs/16-数据工作台需求.md](docs/16-数据工作台需求.md)
+- 需求（当前完整基线）：[docs/19-数据工作台需求规格与重建基线.md](docs/19-数据工作台需求规格与重建基线.md)
+- 历史需求讨论：[docs/16-数据工作台需求.md](docs/16-数据工作台需求.md)
+- 安装与使用手册：[docs/20-数据工作台使用手册与安装.md](docs/20-数据工作台使用手册与安装.md)
 - 技术架构与实现记录：[docs/17-数据工作台技术架构与实现记录.md](docs/17-数据工作台技术架构与实现记录.md)
 
 ## 限制

@@ -5,6 +5,31 @@
   const S = AP.state;
   const V = AP.views;
   const esc = AP.esc;
+  const uiText = (text) => (AP.i18n ? AP.i18n.t(text) : text);
+  const isEnglish = () => !!(AP.i18n && AP.i18n.lang === 'en');
+  function typeLabel(type) {
+    return isEnglish()
+      ? (type.name_en || type.name_zh || type.id || '')
+      : (type.name_zh || type.id || '');
+  }
+  function viewLabelFor(session, layer) {
+    if (session.open_project_id && session.project) {
+      if (isEnglish()) {
+        return `Project view: ${session.project.name} (revision ${session.project.revision})${layer ? ` · Current layer: ${layer.name}` : ' · No current layer selected'}`;
+      }
+      return `工程视角：${session.project.name}（修订 ${session.project.revision}）${layer ? ` · 当前层：${layer.name}` : ' · 未选择当前层'}`;
+    }
+    return isEnglish() ? 'Snapshot view' : '快照视角';
+  }
+  function labelPair(item, fallback = '') {
+    const zh = item && item.name_zh ? String(item.name_zh) : '';
+    const en = item && item.name_en ? String(item.name_en) : '';
+    const id = item && item.id ? String(item.id) : '';
+    if (isEnglish()) {
+      return { primary: en || zh || id || fallback, secondary: '' };
+    }
+    return { primary: zh || id || fallback, secondary: en };
+  }
 
   const ACTION_TAG_LABELS = {
     spear: '矛', sword: '剑', axe: '斧', lance: '骑枪', pike: '长枪', falx: '弯刀',
@@ -53,9 +78,9 @@
         <div class="grid-cards object-grid">
           ${b.types.map((t) => `<button class="card object-card" data-object-type="${esc(t.id)}">
             <div class="object-card-kicker mono">${esc(t.id)}</div>
-            <div class="object-card-title">${esc(t.name_zh || t.id)}</div>
-            <div class="object-card-en">${esc(t.name_en || '')}</div>
-            <div class="object-card-desc">${esc(t.description || '')}</div>
+            <div class="object-card-title">${esc(typeLabel(t))}</div>
+            <div class="object-card-en">${esc(isEnglish() ? '' : (t.name_en || ''))}</div>
+            <div class="object-card-desc">${esc(uiText(t.description || ''))}</div>
             <div class="object-card-foot"><span class="tag mono">${esc(t.primary_table)}</span><span class="muted small">${AP.fmtCount(t.count)} 条</span></div>
           </button>`).join('')}
         </div>`;
@@ -171,10 +196,8 @@
     const sessionReady = !!session.edit_ready;
     const layer = session.open_project_id && session.layers
       ? (session.layers.find((item) => item.id === session.current_layer_id) || null) : null;
-    const viewLabel = session.open_project_id && session.project
-      ? `工程视角：${session.project.name}（修订 ${session.project.revision}）${layer ? ` · 当前层：${layer.name}` : ' · 未选择当前层'}`
-      : '快照视角';
-    AP.setHeader('业务对象', type.name_zh || type.id, `${type.description || ''}${type.description ? ' · ' : ''}${viewLabel}`);
+    const viewLabel = viewLabelFor(session, layer);
+    AP.setHeader('业务对象', typeLabel(type), `${uiText(type.description || '')}${type.description ? ' · ' : ''}${viewLabel}`);
     root.innerHTML = `
       <button class="back-link" id="biz-back-types">← 返回业务对象</button>
       <div class="toolbar">
@@ -326,8 +349,9 @@
     const editBtn = f.edit && f.edit.editable
       ? `<div class="object-field-edit"><button class="btn btn-sm" data-biz-edit-field="${esc(f.id)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '写入当前工程的当前编辑层' : '请先在工程页开启工程并选择当前编辑层'}">编辑到工程</button></div>`
       : '';
+    const names = labelPair({ id: f.id, name_zh: f.name_zh, name_en: f.name_en }, f.id);
     return `<div class="object-field">
-      <div class="object-field-label"><span>${esc(f.name_zh || f.id)}</span>${f.name_en ? `<span class="faint small">${esc(f.name_en)}</span>` : ''}</div>
+      <div class="object-field-label"><span>${esc(names.primary)}</span>${names.secondary ? `<span class="faint small">${esc(names.secondary)}</span>` : ''}</div>
       <div class="object-field-value">${valHtml}</div>
       ${extras.join('')}
       ${editBtn}
@@ -362,10 +386,11 @@
       </span></td>` : ''}
     </tr>`;
     }).join('');
+    const sectionNames = labelPair(s, s.id);
     return `<div class="card panel section-card">
       <div class="section-head">
-        <div><h3 class="section-title">${esc(s.name_zh || s.id)} <span class="muted small">${AP.fmtCount(s.total)} 条</span>${s.derived ? ' <span class="tag mono">推导</span>' : ''}${edit ? ' <span class="tag schema">可编辑</span>' : ''}</h3>
-          <div class="section-sub">${esc(s.name_en || '')}${s.relation ? ' · relation: ' + esc(s.relation) : ''}</div></div>
+        <div><h3 class="section-title">${esc(sectionNames.primary)} <span class="muted small">${AP.fmtCount(s.total)} 条</span>${s.derived ? ' <span class="tag mono">推导</span>' : ''}${edit ? ' <span class="tag schema">可编辑</span>' : ''}</h3>
+          <div class="section-sub">${esc(sectionNames.secondary)}${s.relation ? ' · relation: ' + esc(s.relation) : ''}</div></div>
         <div class="toolbar" style="gap:6px">
           ${canAdd ? `<button class="btn btn-sm" data-biz-section-add="${esc(s.id)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '选择目标并新增到当前工程' : '请先在工程页开启工程并选择当前编辑层'}">新增</button>` : ''}
           ${s.add_action ? `<button class="btn btn-sm" data-biz-section-action="${esc(s.add_action)}" data-biz-section-id="${esc(s.id)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '打开操作弹窗' : '请先在工程页开启工程并选择当前编辑层'}">${esc(s.add_label || '操作')}</button>` : ''}
@@ -1716,7 +1741,7 @@
       : '<div class="field-hint">该对象当前没有可导出的关联区，将只导出业务字段。</div>';
     const modal = AP.showModal({
       title: `导出 Excel：${detail.display || detail.key}`,
-      subtitle: `${type.name_zh || type.id || ''} · ${detail.key}`,
+      subtitle: `${typeLabel(type) || type.id || ''} · ${detail.key}`,
       html: `<div class="stack" style="gap:12px">
         <div class="field-hint">导出当前生效值（快照 + 当前打开工程），不导出字段来源。</div>
         ${sectionsHtml}
@@ -1780,12 +1805,10 @@
     const mountState = mountInfo ? modelMountState(b, mountInfo) : null;
     const layer = session.open_project_id && session.layers
       ? (session.layers.find((item) => item.id === session.current_layer_id) || null) : null;
-    const viewLabel = session.open_project_id && session.project
-      ? `工程视角：${session.project.name}（修订 ${session.project.revision}）${layer ? ` · 当前层：${layer.name}` : ' · 未选择当前层'}`
-      : '快照视角';
-    AP.setHeader('业务对象', detail.display || detail.key, `${type.name_zh || b.typeId} · ${detail.key} · ${viewLabel}`);
+    const viewLabel = viewLabelFor(session, layer);
+    AP.setHeader('业务对象', detail.display || detail.key, `${typeLabel(type)} · ${detail.key} · ${viewLabel}`);
     root.innerHTML = `
-      <button class="back-link" id="biz-detail-back">${AP.backLabel('← 返回' + (type.name_zh || '列表'))}</button>
+      <button class="back-link" id="biz-detail-back">${AP.backLabel(uiText('← 返回') + (typeLabel(type) || uiText('列表')))}</button>
       <div class="toolbar">
         ${campaignSelectHtml(detail)}
         <span class="faint small">${session.open_project_id ? '显示当前打开工程的叠加结果和来源；未改动字段仍显示原 pack。' : '当前未打开工程，显示快照数据；开启工程后可在此直接编辑。'}</span>

@@ -101,6 +101,19 @@ pre.code-block {
 }
 .chip-live { color: #b7c8dd; border-color: #314156; }
 .chip-readonly { color: #e5c17a; border-color: #5c431d; background: rgba(217, 170, 79, 0.07); }
+.lang-picker {
+  display: flex; align-items: center; gap: 8px; padding: 0 6px;
+}
+.lang-picker label {
+  font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint);
+}
+.lang-picker select {
+  flex: 1; min-width: 0; max-width: 150px; padding: 5px 8px;
+  border: 1px solid var(--line); border-radius: 7px;
+  background: rgba(255, 255, 255, 0.025); color: var(--muted);
+  font-size: 11px; outline: none;
+}
+.lang-picker select:hover { border-color: #40546e; color: var(--text); }
 .nav-label {
   font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--faint); padding: 4px 10px 0;

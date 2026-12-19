@@ -23,6 +23,7 @@
   }
 
   function updateShell() {
+    const tr = (text) => (AP.i18n ? AP.i18n.t(text) : text);
     const ov = S.overview;
     const snap = ov && ov.snapshot;
     const eff = ov && ov.effective && !ov.effective.error ? ov.effective : null;
@@ -50,31 +51,32 @@
     if (rpfmPill) {
       rpfmPill.className = 'status-pill ' + AP.rpfmClass(S.rpfm);
       rpfmPill.innerHTML = `<span class="pill-dot"></span>${esc(AP.rpfmLabel(S.rpfm))}`;
-      rpfmPill.title = '打开 RPFM 设置';
+      rpfmPill.title = tr('打开 RPFM 设置');
     }
     const snapPill = $('#snapshot-pill');
     if (snapPill) {
-      snapPill.textContent = snap ? '快照 ' + shortId(snap.id) : '无快照';
-      snapPill.title = snap ? snap.id : '还没有导入快照';
+      snapPill.textContent = snap ? tr('快照 ') + shortId(snap.id) : tr('无快照');
+      snapPill.title = snap ? snap.id : tr('还没有导入快照');
     }
     const projectPill = $('#project-pill');
     if (projectPill) {
+      projectPill.dataset.i18nIgnore = '1';
       const session = S.session;
       if (session && session.open_project_id && session.project) {
         const name = session.project.name || session.open_project_id;
         const layer = (session.layers || []).find((item) => item.id === session.current_layer_id);
-        const rev = session.project.revision != null ? ' · 修订 ' + session.project.revision : '';
+        const rev = session.project.revision != null ? tr(' · 修订 ') + session.project.revision : '';
         projectPill.textContent = session.edit_ready
-          ? '工程：' + name + rev + ' · 层：' + (layer ? layer.name : '未选择')
-          : '工程：' + name + rev + '（未就绪）';
+          ? tr('工程：') + name + rev + tr(' · 层：') + (layer ? layer.name : tr('未选择'))
+          : tr('工程：') + name + rev + tr('（未就绪）');
         projectPill.className = 'status-pill ' + (session.edit_ready ? 'ok' : 'warn');
         projectPill.title = session.edit_ready
-          ? '当前数据 = 快照 + 工程数据；当前编辑层：' + (layer ? layer.name : '未选择')
+          ? tr('当前数据 = 快照 + 工程数据；当前编辑层：') + (layer ? layer.name : tr('未选择'))
           : (session.blocking_reasons || []).join('；');
       } else {
-        projectPill.textContent = '工程：未打开';
+        projectPill.textContent = tr('工程：未打开');
         projectPill.className = 'status-pill off';
-        projectPill.title = '打开工程页选择要开启的工程';
+        projectPill.title = tr('打开工程页选择要开启的工程');
       }
     }
     updateNavActive();
