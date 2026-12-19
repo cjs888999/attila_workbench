@@ -4,6 +4,7 @@ data/
 projects/*
 !projects/.gitkeep
 attila_workbench.sqlite
+attila_workbench.sqlite-*
 ingest.log
 *.log
 
