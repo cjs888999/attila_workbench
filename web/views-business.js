@@ -2328,7 +2328,10 @@
       )).join('');
       modal.body.innerHTML = `<div class="stack" style="gap:12px">
         <div class="notice warn small">
-          这个操作会先在当前工程克隆派系数据库数据（派系、政党/派系组关联、旗帜/颜色、CAI、科技节点、loc），再生成一个包含新派系 startpos 源表和必要 DB 文件的新源表包。它<strong>不会自动生成章节任务、派系 Lua 脚本</strong>。
+          这个操作会先在当前工程克隆派系数据库数据（派系、政党/派系组关联、旗帜/颜色、CAI、科技节点、loc），再生成包含新派系 startpos 源表和必要 DB 文件的新源表包；同时把源派系的<strong>章节任务定义、派系 Lua 和开场脚本</strong>克隆并写入当前工程。它<strong>不会自动启动游戏</strong>。
+        </div>
+        <div class="notice warn small">
+          <strong>startpos 需要进一次游戏生成：</strong>生成源表包后，请手动复制到游戏 data 目录，在 Startpos 页开始生成并启动一次 Attila；等生成结束并完全退出游戏后，再回到 Startpos 页收集结果并加入工程。
         </div>
         <div class="form-grid">
           <div class="field wide"><label class="field-label">源派系</label><div class="small">${esc(detail.display || detail.key)} <span class="mono faint">${esc(detail.key)}</span></div></div>
@@ -2386,9 +2389,13 @@
                 <div class="notice success">新派系数据库数据已写入当前工程，startpos 源表包已生成。</div>
                 <div class="startpos-state-line">startpos 源表包：<span class="mono" style="word-break:break-all">${esc(startpos.pack_path || '')}</span></div>
                 <div class="startpos-state-line">角色 ${esc(startpos.characters || 0)} 个 · 陆军单位 ${esc(startpos.land_units || 0)} 个 · 科技 ${esc(startpos.technologies || 0)} 个</div>
+                <div class="startpos-state-line">章节任务 ${esc((startpos.chapter_missions || []).length)} 个 · 战役脚本/任务文件 ${esc((startpos.campaign_files || []).length)} 个</div>
                 <div class="startpos-state-line">startpos 校验问题：${esc(issues.length)} 个</div>
                 ${(startpos.warnings || []).map((item) => `<div class="notice warn small">${esc(item)}</div>`).join('')}
-                <div class="notice small">下一步：把上面的源表包手动复制到游戏 data 目录，在 Startpos 页选择它，依次校验/开始生成/收集结果/加入工程。章节任务和派系 Lua 脚本没有自动生成。</div>
+                <div class="notice small">
+                  <div><b>下一步：</b>把上面的源表包手动复制到游戏 data 目录，在 Startpos 页选择它，依次校验 → 开始生成 → <b>启动一次游戏</b> → 游戏结束并完全退出 → 收集结果 → 加入工程。</div>
+                  <div style="margin-top:4px">章节任务、派系 Lua 和开场脚本已写入当前工程；导出工程 pack 时一起生效。startpos 生成不能只靠工作台，必须进一次游戏。</div>
+                </div>
               </div>`,
               actions: [{ label: '关闭' }],
             });

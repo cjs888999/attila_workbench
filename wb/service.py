@@ -5094,6 +5094,7 @@ class Workbench:
             raise ValueError("缺少目标开局地区")
         session = self._edit_session()
         active_id = session.get("open_project_id") or ""
+        layer_id = session.get("current_layer_id")
         _pid, _sid, conns, svc, _meta = self._business_context(active_id)
         try:
             if not svc.resolver._row("factions", source_faction):
@@ -5579,15 +5580,215 @@ class Workbench:
                     "file_count": int((saved or {}).get("file_count") or 0),
                     "size": out_path.stat().st_size if out_path.is_file() else 0,
                     "warnings": [
-                        "本工具只生成 startpos 源表包，不自动生成章节任务、派系 Lua 脚本；"
-                        "新派系需要把该包手动复制到游戏 data 并用 Startpos 页生成，再收集写入工程。",
+                        "本工具生成 startpos 源表包，并把章节任务定义和派系 Lua 脚本写入当前工程；"
+                        "startpos 生成需要把源表包复制到游戏 data 并启动一次游戏。",
                         "新派系数据库数据来自当前工程中已克隆的派系；startpos 源包内附带派系/科技等必要的 DB 源文件。",
                     ],
                 }
+                campaign_plan = self._faction_campaign_plan(
+                    active_id, source_faction, new_faction,
+                )
+                result["campaign_files"] = campaign_plan["files"]
+                result["chapter_missions"] = campaign_plan["mission_keys"]
+                result["campaign_warnings"] = campaign_plan["warnings"]
+                result["warnings"].extend(campaign_plan["warnings"])
+                if campaign_plan["mission_changes"]:
+                    added = self.projects.add_changes(
+                        active_id, int(layer_id), campaign_plan["mission_changes"],
+                        operation={
+                            "kind": "faction_campaign_missions",
+                            "name": "新派系章节任务数据：%s" % new_faction,
+                            "source_type": "manual",
+                            "source_detail": "campaigns / missions / %s" % new_faction,
+                            "target": {"type": "faction", "faction": new_faction},
+                        },
+                    )
+                    result["campaign_revision"] = added.get("revision")
+                if campaign_plan["file_changes"]:
+                    added = self.projects.add_file_changes(
+                        active_id, int(layer_id), campaign_plan["file_changes"],
+                        operation={
+                            "kind": "faction_campaign_files",
+                            "name": "新派系章节任务与派系脚本：%s" % new_faction,
+                            "source_type": "manual",
+                            "source_detail": "campaigns / main_attila / %s" % new_faction,
+                            "target": {"type": "faction", "faction": new_faction},
+                        },
+                    )
+                    result["campaign_revision"] = added.get("revision")
             finally:
                 self._startpos_close_packs(rpfm_session, pack_key)
         self._startpos_clone_result = result
         return dict(result)
+
+    def _faction_campaign_plan(self, active_id: str, source_faction: str,
+                               new_faction: str) -> dict:
+        """为克隆派系准备章节任务和派系脚本；返回待写入工程的 DB/文件改动。"""
+        _pid, _sid, conns, svc, _meta = self._business_context(active_id)
+        plan = {
+            "mission_changes": [], "file_changes": [], "warnings": [],
+            "mission_keys": [], "files": [],
+        }
+        try:
+            with self._data_view() as view:
+                def read_text(path):
+                    content, _source, _change = self._view_resource_content(view, path)
+                    if content is None:
+                        return None
+                    if isinstance(content, (bytes, bytearray)):
+                        return content.decode("utf-8-sig", "replace")
+                    return str(content)
+
+                missions_text = read_text("campaigns/main_attila/missions.txt")
+                source_lua = read_text(
+                    "campaigns/main_attila/factions/%s.lua" % source_faction
+                )
+                intro_lua = read_text(
+                    "campaigns/main_attila/factions/%s_intro.lua" % source_faction
+                )
+            mission_rows = {
+                str((row.get("data") or {}).get("key") or ""): dict(row.get("data") or {})
+                for row in svc.resolver._rows("missions")
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+        if not source_lua:
+            plan["warnings"].append("源派系没有 faction Lua 文件，章节任务和派系脚本未克隆")
+            return plan
+        mission_blocks = {}
+        if missions_text:
+            normalized = missions_text.replace("\r\n", "\n").replace("\r", "\n")
+            cursor = 0
+            while True:
+                match = re.search(r"(?m)^\s*mission\b[^\n]*$", normalized[cursor:])
+                if not match:
+                    break
+                start = cursor + match.start()
+                brace = normalized.find("{", cursor + match.end())
+                if brace < 0:
+                    break
+                depth = 0
+                end = None
+                for pos in range(brace, len(normalized)):
+                    if normalized[pos] == "{":
+                        depth += 1
+                    elif normalized[pos] == "}":
+                        depth -= 1
+                        if depth == 0:
+                            end = pos
+                            break
+                if end is None:
+                    break
+                block = normalized[start:end + 1]
+                key_match = re.search(r"(?m)^\s*key\s+([A-Za-z0-9_]+)\s*;", block)
+                if key_match:
+                    mission_blocks[key_match.group(1)] = block
+                cursor = end + 1
+        trigger_keys = []
+        for match in re.finditer(
+            r"trigger_custom_mission\s*\(\s*[\"']([^\"']+)[\"']\s*,\s*[\"']([^\"']+)[\"']\s*\)",
+            source_lua, re.S,
+        ):
+            trigger_keys.append(match.group(2))
+        trigger_keys = list(dict.fromkeys(trigger_keys))
+        mission_keys = []
+        if trigger_keys and mission_blocks:
+            seen = set()
+            stack = list(trigger_keys)
+            while stack:
+                current = stack.pop()
+                if current in seen:
+                    continue
+                seen.add(current)
+                block = mission_blocks.get(current)
+                if block is None:
+                    plan["warnings"].append("找不到源章节任务定义：%s" % current)
+                    continue
+                for next_key in re.findall(r"issue_mission\s+([A-Za-z0-9_]+)\s*;", block):
+                    if next_key not in seen:
+                        stack.append(next_key)
+            mission_keys = sorted(seen)
+            missing_rows = [key for key in mission_keys if key not in mission_rows]
+            if missing_rows:
+                plan["warnings"].append(
+                    "以下源章节任务缺少 missions 表行：" + "、".join(missing_rows)
+                )
+            mission_map = {
+                key: key + "_" + new_faction
+                for key in mission_keys
+            }
+            existing_keys = set(mission_blocks) | set(mission_rows)
+            collisions = [value for value in mission_map.values() if value in existing_keys]
+            if collisions:
+                plan["warnings"].append(
+                    "新章节任务 key 已存在，跳过重复任务：" + "、".join(collisions)
+                )
+                mission_map = {key: value for key, value in mission_map.items()
+                               if value not in existing_keys}
+                mission_keys = [key for key in mission_keys if key in mission_map]
+            if mission_map:
+                for old_key, new_key in mission_map.items():
+                    row = mission_rows.get(old_key)
+                    if row:
+                        new_row = dict(row)
+                        new_row["key"] = new_key
+                        plan["mission_changes"].append({
+                            "kind": "db", "operation": "insert",
+                            "table_name": "missions", "values": new_row,
+                        })
+                new_blocks = []
+                ordered_keys = sorted(mission_map, key=len, reverse=True)
+                for old_key in mission_keys:
+                    block = mission_blocks.get(old_key)
+                    if block is None:
+                        continue
+                    new_block = block
+                    for key in ordered_keys:
+                        new_block = new_block.replace(key, mission_map[key])
+                    new_block = new_block.replace(source_faction, new_faction)
+                    new_blocks.append(new_block)
+                if missions_text and new_blocks:
+                    newline = "\r\n" if "\r\n" in missions_text else "\n"
+                    text = missions_text.replace("\r\n", "\n").replace("\r", "\n")
+                    text = text.rstrip()
+                    if not text.endswith("}"):
+                        plan["warnings"].append("missions.txt 末尾不是 }，未写入章节任务定义")
+                    else:
+                        text = text[:-1].rstrip() + "\n\n" + "\n\n".join(new_blocks) + "\n}\n"
+                        if newline == "\r\n":
+                            text = text.replace("\n", "\r\n")
+                        plan["file_changes"].append({
+                            "path": "campaigns/main_attila/missions.txt",
+                            "operation": "replace", "content": text.encode("utf-8"),
+                        })
+                        plan["files"].append("campaigns/main_attila/missions.txt")
+                plan["mission_keys"] = [mission_map[key] for key in mission_keys if key in mission_map]
+        elif not trigger_keys:
+            plan["warnings"].append("源派系 Lua 没有 trigger_custom_mission 调用，章节任务未克隆")
+        elif missions_text is None:
+            plan["warnings"].append("找不到当前工程的 missions.txt，章节任务定义未克隆")
+        else:
+            plan["warnings"].append("源派系的章节任务没有找到可克隆的定义")
+        new_lua = source_lua
+        for old_key in sorted(mission_map if trigger_keys and mission_blocks else {}, key=len, reverse=True):
+            new_lua = new_lua.replace(old_key, mission_map[old_key])
+        new_lua = new_lua.replace(source_faction, new_faction)
+        lua_path = "campaigns/main_attila/factions/%s.lua" % new_faction
+        plan["file_changes"].append({
+            "path": lua_path, "operation": "replace", "content": new_lua.encode("utf-8"),
+        })
+        plan["files"].append(lua_path)
+        if intro_lua is not None:
+            intro_path = "campaigns/main_attila/factions/%s_intro.lua" % new_faction
+            plan["file_changes"].append({
+                "path": intro_path, "operation": "replace",
+                "content": intro_lua.replace(source_faction, new_faction).encode("utf-8"),
+            })
+            plan["files"].append(intro_path)
+        else:
+            plan["warnings"].append("源派系没有 intro Lua 文件，未克隆开场脚本")
+        return plan
 
     def startpos_start(self, pack_path: str, campaign: str = "main_attila") -> dict:
         self._startpos_guard_idle()

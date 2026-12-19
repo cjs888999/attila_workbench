@@ -252,6 +252,7 @@
     root.innerHTML = `
       <div class="notice small">
         这里处理 <span class="mono">startpos.esf</span> 的生成与写入。第一版使用已有生成源包，不编辑 <span class="mono">start_pos_*</span> 源表；修改 startpos 只对新战役生效。
+        <strong>startpos 不是工作台直接生成的：</strong>开始生成后必须启动一次 Attila，让游戏本体完成生成并完全退出，之后才能收集结果。
         工作台不会写或删游戏目录，生成源包复制、游戏启动和临时文件清理都需要你手动完成。
       </div>
       <div class="startpos-project-line small">${sessionSummary()}</div>
@@ -292,7 +293,7 @@
           <div class="startpos-state-line">角色 ${esc(status.derived_faction.characters || 0)} · 陆军单位 ${esc(status.derived_faction.land_units || 0)} · 科技 ${esc(status.derived_faction.technologies || 0)} · 校验问题 ${esc((status.derived_faction.validation_issues || []).length)}</div>
           <div class="toolbar" style="margin-top:8px">
             <button class="btn btn-sm" data-startpos-use-source="${esc(status.derived_faction.pack_path || '')}">把此路径填入源包输入框</button>
-            <span class="faint small">先手动复制到游戏 data 目录；章节任务和派系 Lua 未自动生成。</span>
+            <span class="faint small">先手动复制到游戏 data 目录；源包生成后必须启动一次 Attila 完成 startpos 生成，再收集结果。章节任务/派系脚本已写入当前工程。</span>
           </div>
         </div>
       </div>` : ''}
