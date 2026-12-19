@@ -424,6 +424,12 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("faction", "")), str(body.get("chain", "")),
                     str(body.get("campaign", "")), note=body.get("note"),
                 ))
+            elif path == "/api/business/faction/clone":
+                self.send_json(wb.faction_clone(
+                    str(body.get("source_faction", "")), str(body.get("faction", "")),
+                    str(body.get("display_name", "")), str(body.get("screen_adjective", "")),
+                    note=body.get("note"),
+                ))
             elif path == "/api/business/building-chain/add-building":
                 self.send_json(wb.building_chain_add_building(
                     str(body.get("chain", "")), str(body.get("mode", "")),

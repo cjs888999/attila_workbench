@@ -1791,6 +1791,7 @@
         <span class="faint small">${session.open_project_id ? '显示当前打开工程的叠加结果和来源；未改动字段仍显示原 pack。' : '当前未打开工程，显示快照数据；开启工程后可在此直接编辑。'}</span>
         <span class="spacer"></span>
         ${type.id === 'factions' ? '<button class="btn btn-sm" id="biz-tech-tree">打开科技树</button>' : ''}
+        ${type.id === 'factions' ? `<button class="btn btn-sm" id="biz-clone-faction" ${session && session.edit_ready ? '' : 'disabled'} title="${session && session.edit_ready ? '克隆派系数据（不包含 startpos）' : '请先在工程页打开工程并选择当前编辑层'}">克隆派系数据</button>` : ''}
         ${type.id === 'building_chains' ? `<button class="btn btn-sm" id="biz-clone-building-chain" ${session && session.edit_ready ? '' : 'disabled'} title="${session && session.edit_ready ? '克隆当前建筑链的全部等级和关联数据' : '请先在工程页打开工程并选择当前编辑层'}">克隆为新链</button>` : ''}
         <button class="btn btn-sm" id="biz-export-detail">导出 Excel</button>
         <button class="btn btn-sm" data-nav="projects">工程页</button>
@@ -1840,6 +1841,10 @@
     const cloneChainBtn = root.querySelector('#biz-clone-building-chain');
     if (cloneChainBtn) {
       cloneChainBtn.addEventListener('click', () => openBuildingChainCloneWholeModal(detail, b));
+    }
+    const cloneFactionBtn = root.querySelector('#biz-clone-faction');
+    if (cloneFactionBtn) {
+      cloneFactionBtn.addEventListener('click', () => openFactionCloneModal(detail, b));
     }
     bindUnitActionCard(root, b, detail, modelInfo);
     bindCampaignSelect(root, b);
@@ -2220,6 +2225,48 @@
       });
     }
     await loadChains('');
+  }
+
+  async function openFactionCloneModal(detail, b) {
+    const modal = AP.showModal({
+      title: `克隆派系数据：${detail.display || detail.key}`,
+      subtitle: `源派系：${detail.key}`,
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice warn small">
+          此操作只复制派系数据：<span class="mono">factions</span> 主行、派系组/政党关联、旗帜、颜色、CAI 个性覆盖和 loc。它<strong>不会修改 startpos</strong>，所以新派系不会自动出现在新战役里；要作为战役派系使用，还需要生成/写入 startpos、胜利条件、章节任务和派系脚本。
+        </div>
+        <div class="form-grid">
+          <div class="field"><label class="field-label" for="fac-clone-key">新派系 key *</label>
+            <input id="fac-clone-key" class="input mono" placeholder="cj_..." autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="fac-clone-name">新派系显示名 *</label>
+            <input id="fac-clone-name" class="input" autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="fac-clone-adj">屏幕形容词</label>
+            <input id="fac-clone-adj" class="input" placeholder="留空沿用模板" autocomplete="off"></div>
+        </div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '克隆派系数据', primary: true,
+          onClick: async (close) => {
+            const newKey = modal.body.querySelector('#fac-clone-key').value.trim();
+            const name = modal.body.querySelector('#fac-clone-name').value.trim();
+            const adjective = modal.body.querySelector('#fac-clone-adj').value.trim();
+            if (!newKey) throw new Error('请填写新派系 key');
+            if (!name) throw new Error('请填写新派系显示名');
+            const result = await AP.post('/api/business/faction/clone', {
+              source_faction: detail.key, faction: newKey, display_name: name,
+              screen_adjective: adjective,
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            AP.toast(`已克隆派系数据：${result.faction || newKey}（startpos 未修改）`, 'success', { ms: 9000 });
+            return true;
+          },
+        },
+      ],
+    });
   }
 
   async function openBuildingChainAddBuildingModal(detail, b) {

@@ -2043,6 +2043,121 @@ class Workbench:
             "changes": result.get("changes") or [],
         }
 
+    def faction_clone(self, source_faction: str, new_faction: str,
+                      display_name: str = "", screen_adjective: str = "",
+                      note: str | None = None) -> dict:
+        """克隆一个派系的数据（不含 startpos）。"""
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        layer_id = session.get("current_layer_id")
+        _project_id, sid, conns, svc, _meta = self._business_context(active_id)
+        try:
+            source_faction = str(source_faction or "").strip()
+            new_faction = str(new_faction or "").strip()
+            display_name = str(display_name or "").strip()
+            if not source_faction or not new_faction:
+                raise ValueError("缺少源派系或新派系 key")
+            if not display_name:
+                raise ValueError("请填写新派系显示名")
+            source_row = svc.resolver._row("factions", source_faction)
+            if not source_row:
+                raise KeyError("源派系不存在：%s" % source_faction)
+            if svc.resolver._row("factions", new_faction):
+                raise ValueError("目标派系 key 已存在：%s" % new_faction)
+            source_data = dict(source_row.get("data") or {})
+            screen_adjective = str(screen_adjective or source_data.get("screen_adjective") or "").strip()
+            changes = []
+            warnings = []
+            max_index = max(
+                [int((row.get("data") or {}).get("index") or 0)
+                 for row in svc.resolver._rows("factions")] or [0]
+            )
+            faction_row = dict(source_data)
+            faction_row.update({
+                "key": new_faction, "index": max_index + 1,
+                "screen_name": display_name, "screen_adjective": screen_adjective,
+            })
+            changes.append({
+                "kind": "db", "operation": "insert",
+                "table_name": "factions", "values": faction_row,
+            })
+            for table, field in (
+                ("faction_to_faction_groups_junctions", "faction_key"),
+                ("faction_political_parties_junctions", "faction_key"),
+                ("faction_banners", "key"),
+                ("faction_uniform_colours", "faction_name"),
+                ("cai_personality_group_overrides", "faction_key"),
+            ):
+                for row in svc.resolver._rows(table):
+                    data = dict(row.get("data") or {})
+                    if str(data.get(field) or "") != source_faction:
+                        continue
+                    data[field] = new_faction
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": table, "values": data,
+                    })
+            loc_items = {}
+            page = 0
+            while True:
+                page_items = self.loc_list(q=source_faction, limit=500, offset=page)
+                for item in page_items.get("items") or []:
+                    loc_key = str(item.get("key") or "")
+                    if source_faction in loc_key:
+                        loc_items[loc_key] = item.get("text", "")
+                page += 500
+                if page >= int(page_items.get("total") or 0):
+                    break
+            loc_changes = {}
+            for loc_key, text in loc_items.items():
+                new_loc_key = loc_key.replace(source_faction, new_faction)
+                if new_loc_key != loc_key:
+                    loc_changes[new_loc_key] = text
+            name_key = "factions_screen_name_" + new_faction
+            plural_key = name_key + "_plural"
+            adjective_key = "factions_screen_adjective_" + new_faction
+            loc_changes[name_key] = display_name
+            loc_changes[plural_key] = display_name
+            loc_changes[adjective_key] = screen_adjective or display_name
+            for loc_key, text in loc_changes.items():
+                if svc.resolver._loc(loc_key) is not None:
+                    continue
+                changes.append({
+                    "kind": "loc", "operation": "insert",
+                    "key": loc_key, "new_text": str(text or ""),
+                })
+            warnings.append(
+                "已克隆派系数据库行和 loc，但不会修改 startpos；新派系还不会自动出现在新战役中，"
+                "仍需 startpos 源表/生成流程。"
+            )
+            operation = {
+                "kind": "faction_clone",
+                "name": "克隆派系数据：%s → %s" % (source_faction, new_faction),
+                "source_type": "manual",
+                "source_detail": "factions / %s / clone / data-only" % source_faction,
+                "target": {
+                    "type": "faction", "source_faction": source_faction,
+                    "faction": new_faction, "startpos": False,
+                },
+                "note": str(note or "").strip(),
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+        if not changes:
+            raise ValueError("没有可写入的派系克隆改动")
+        result = self.projects.add_changes(
+            active_id, int(layer_id), changes, operation=operation,
+        )
+        return {
+            "snapshot": sid, "project_id": active_id, "layer_id": int(layer_id),
+            "operation_id": result.get("operation_id"), "revision": result.get("revision"),
+            "source_faction": source_faction, "faction": new_faction,
+            "display_name": display_name, "screen_adjective": screen_adjective,
+            "startpos": False, "warnings": warnings,
+            "changes": result.get("changes") or [],
+        }
+
     def building_level_form_spec(self) -> dict:
         """建筑链新增建筑弹窗的字段规格。"""
         _project_id, sid, conns, svc, _meta = self._business_context()
