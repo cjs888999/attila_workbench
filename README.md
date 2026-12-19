@@ -8,15 +8,7 @@ GitHub 仓库：<https://github.com/cjs888999/attila_workbench>。
 
 完整需求规格和从零重建基线见 [docs/19-数据工作台需求规格与重建基线.md](docs/19-数据工作台需求规格与重建基线.md)；安装、语言切换和日常操作见 [docs/20-数据工作台使用手册与安装.md](docs/20-数据工作台使用手册与安装.md)；详细功能、目录和限制见 [docs/21-数据工作台功能清单与项目结构.md](docs/21-数据工作台功能清单与项目结构.md)。
 
-## English
-
-I used AI to create a game mod, then used AI again to build this tool because I wanted more control. Most edits to units, buildings and factions work fine; creating a new faction from scratch may have issues, and the tool has not been rigorously tested. I figured that if a big fat fish has eaten a lot of rice, it might as well be put to use, so I released it. It is particularly useful for editing data in third-party mods.
-
-Attila Data Workbench is a local, single-user web tool for Total War: ATTILA 1.6.0. It lets you browse DB tables and localisation data, trace the provenance of each value, maintain data dictionaries and table relationships, and manage project files, change layers and standalone Mod pack export. The game directory, `data.pack`, existing mod packs and `used_mods.txt` remain read-only.
-
-Third-party dependencies are not bundled: **RPFM** is required for import/export, Startpos and GLTF export; **Java + twuiplug** are needed only for UI layout editing (Java is a runtime dependency of twuiplug); **Blender** is optional for final unit-card rendering; Python 3.12+ with Pillow/numpy/openpyxl is required. Run `install.ps1 -CheckOnly` to check the environment and `install.ps1` to install dependencies step by step; start the tool with `start.ps1`.
-
-The main documentation is currently in Chinese: [requirements](docs/19-数据工作台需求规格与重建基线.md), [installation and usage](docs/20-数据工作台使用手册与安装.md), and [detailed features/project layout](docs/21-数据工作台功能清单与项目结构.md). License: MIT.
+英文说明见页面底部：[English](#english)。
 
 ## 第三方依赖（重点）
 
@@ -87,3 +79,90 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 ## 许可证
 
 本项目采用 **MIT License**，可以自由使用、修改、分发和商用；详见 [LICENSE](LICENSE)。第三方工具（RPFM、Java、twuiplug、Blender 等）不随仓库分发，遵循各自许可证。
+
+---
+
+# English
+
+**Attila Data Workbench v0.3 (Data Browsing + Projects + Direct Editing)**
+
+## Overview
+
+I used AI to create a game mod, then used AI again to build this tool because I wanted more control. Most edits to units, buildings and factions work fine; creating a new faction from scratch may have issues, and the tool has not been rigorously tested. I figured that if a big fat fish has eaten a lot of rice, it might as well be put to use, so I released it. It is particularly useful for editing data in third-party mods.
+
+Attila Data Workbench is a local, single-user web tool for Total War: ATTILA 1.6.0. It lets you browse DB tables and localization data, trace the provenance of each value, maintain data dictionaries and table relationships, and manage project files, change layers and standalone Mod pack export. The game directory, `data.pack`, existing mod packs and `used_mods.txt` remain read-only, and are never modified. This is an independent Git project; machine-specific runtime data such as `config.local.json`, `data/` and the legacy prototype database is not committed.
+
+GitHub repository: <https://github.com/cjs888999/attila_workbench>.
+
+The full requirements and rebuild baseline are in [docs/19](docs/19-数据工作台需求规格与重建基线.md); installation, language switching and daily usage are covered in [docs/20](docs/20-数据工作台使用手册与安装.md); detailed features, project layout and limitations are in [docs/21](docs/21-数据工作台功能清单与项目结构.md). The main documentation is currently in Chinese.
+
+## Third-Party Dependencies (Important)
+
+This repository contains only the workbench's own source code and does **not** bundle third-party tools. RPFM is required for the core workflow; UI layout editing also needs Java + twuiplug; Blender is used only for final unit-card rendering.
+
+| Dependency | Requirement | Purpose | Installation / Notes |
+| --- | --- | --- | --- |
+| **RPFM** (`rpfm_server.exe`) | **Required**: import, export, Startpos and `export_gltf` | Reads schema/packs, exports packs and handles Startpos-related calls | Not bundled; `install.ps1` can download it from the GitHub release after confirmation; run `rpfm_ui.exe` once, select ATTILA and download its schema; default port 45127 |
+| **Java + twuiplug** | **Optional**: needed only for UI layout editing | Converts `.ui` / extensionless layouts to XML and back | Java is a runtime dependency of twuiplug; the install script can install Java through winget, while twuiplug must be supplied separately; set `java_exe` and `twuiplug_dir` in Settings; without them DB, loc, resource browsing and other editing still work |
+| **Blender 4.5 LTS** | Optional: final unit-card rendering | Renders unit-card images with Blender headless | Not bundled; the install script can download the portable build; if missing, Three.js preview is still available |
+| **Python 3.12+** + Pillow / numpy / openpyxl | Required | Runs the workbench and its dependencies | `install.ps1` checks and installs `requirements.txt` |
+
+- RPFM and twuiplug are independent third-party tools; their licenses and release schedules are controlled by their own projects. This project's MIT license covers only the workbench's own code and the content bundled with the repository.
+- When only viewing an existing snapshot, the workbench can read the SQLite snapshot; importing a new snapshot and exporting a pack still require the RPFM service.
+- The install script confirms each third-party service separately and defaults to "do not install"; `install.ps1 -CheckOnly` only checks, without network access, installation or config writes.
+
+## Installation
+
+```powershell
+# Check the environment only; no network access, installation or config writes
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -CheckOnly
+
+# Guided installation of Python dependencies, RPFM, Blender, Java and twuiplug;
+# each third-party service is confirmed separately
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+The install script installs into the workbench's own `data/tools/` and updates `config.local.json`; it never writes to the game directory. Already installed dependencies are skipped. If Python is missing or you want to specify an interpreter, add `-PythonExe "C:\...\python.exe"`.
+
+## Run
+
+Default URL: <http://127.0.0.1:8765/>
+
+```powershell
+# Start from the project root
+powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765
+
+# Start and open the browser
+powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
+```
+
+The Settings page lets you change the RPFM path, game root and Blender path, and start/stop RPFM manually. The UI defaults to Chinese; the top of the left navigation has a "语言 / Language" selector for English.
+
+## First Use
+
+1. Open **Settings**, confirm the game root and the RPFM service path, and optionally start RPFM manually.
+2. Go to **Overview** and click **Import New Snapshot**, or import from the **Snapshots & Layers** page. The dialog lists available official packs and the workspace Mod load list, with usable entries selected by default. You can uncheck packs you do not need (`data.pack` is required and cannot be unchecked), and only the selected packs are loaded. The Mod list is maintained under **Manage Mod List** on the **Snapshots & Layers** page: add, remove, reorder and save. It neither reads nor modifies the game's `used_mods.txt`. A first full import takes about 25 seconds and about 241 MiB.
+3. Browse through **Data Tables / Business Objects / Data Dictionary / Table Relationships / Localization**.
+4. In **Projects**, create a project from the current snapshot, add change layers and edits, preview and export a pack. Output is written only to `data/exports/`.
+
+## Blender (Final Unit-Card Rendering)
+
+The **Blender Snapshot** action on the **Unit Card** page uses Blender 4.5 LTS headless for final card rendering. Blender itself is not bundled with the repository.
+
+- Portable build: download `blender-4.5.15-windows-x64.zip` and extract it to `data/tools/blender-4.5.15-windows-x64/` in this repository (relative to the workspace root: `workbench/data/tools/...`; `data/` is ignored and not committed).
+- Alternatively, set `blender_path` in **Settings** to the absolute path of `blender.exe`.
+- Settings shows `blender_available` and the resolved `blender_effective_path`; when Blender is missing the button is disabled, but Three.js quick preview still works.
+- Backend endpoint: `POST /api/unitcard/render`; the Blender worker is `wb/blender_unitcard.py`.
+- The GLB exported by **Blender Snapshot** contains the skeleton hierarchy, inverse bind data and `JOINTS_0`/`WEIGHTS_0`; Blender imports it as an Armature, with weapons/shields as child bones, so poses can be adjusted in Blender Pose Mode.
+
+## More Documentation
+
+- [docs/21](docs/21-数据工作台功能清单与项目结构.md): detailed features, directory layout, current data facts, upstream references and limitations moved out of the README.
+- [docs/19](docs/19-数据工作台需求规格与重建基线.md): full requirements specification and rebuild baseline.
+- [docs/20](docs/20-数据工作台使用手册与安装.md): installation, first import, daily operations and troubleshooting.
+- [docs/17](docs/17-数据工作台技术架构与实现记录.md): technical architecture and implementation records.
+- [docs/16](docs/16-数据工作台需求.md): historical requirements discussion.
+
+## License
+
+This project is released under the **MIT License**. You may freely use, modify, distribute and use it commercially; see [LICENSE](LICENSE). Third-party tools (RPFM, Java, twuiplug, Blender, etc.) are not bundled and remain under their respective licenses.
