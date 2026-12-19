@@ -2254,6 +2254,8 @@ class BusinessResolver:
                 "items": [], "total": 0, "truncated": False,
                 "relation": spec.get("relation", ""), "error": None,
                 "derived": True, "target_object": target_id, "note": "",
+                "add_action": spec.get("add_action") or "",
+                "add_label": spec.get("add_label") or "",
             }
             try:
                 resolver = spec.get("resolver")
@@ -2968,6 +2970,8 @@ class BusinessResolver:
                 "columns": section.get("columns") or [], "items": [], "total": 0, "truncated": False,
                 "relation": section.get("relation", ""), "error": None,
                 "note": section.get("note", ""),
+                "add_action": section.get("add_action") or "",
+                "add_label": section.get("add_label") or "",
             }
             edit_spec = self._section_edit_spec(section)
             if edit_spec:

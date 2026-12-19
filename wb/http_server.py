@@ -152,6 +152,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.object_list(
                     q1("type"), q1("q"), int(q1("limit", "100") or 100), int(q1("offset", "0") or 0),
                     q1("project_id") or None))
+            elif path == "/api/business/building-level/form-spec":
+                self.send_json(wb.building_level_form_spec())
+            elif path == "/api/business/building-levels":
+                self.send_json(wb.building_level_options(
+                    q1("chain"), q1("exclude_chain"), q1("q"),
+                    int(q1("limit", "200") or 200),
+                ))
             elif path == "/api/business/effect-options":
                 self.send_json(wb.effect_options(
                     q1("q"), q1("bundle_target"), q1("category"), q1("mode"),
@@ -409,6 +416,16 @@ class Handler(BaseHTTPRequestHandler):
                     body.get("row_key"), body.get("target_key"),
                     body.get("values") if isinstance(body.get("values"), dict) else {},
                     note=body.get("note"),
+                ))
+            elif path == "/api/business/faction/add-building-chain":
+                self.send_json(wb.faction_add_building_chain(
+                    str(body.get("faction", "")), str(body.get("chain", "")),
+                    str(body.get("campaign", "")), note=body.get("note"),
+                ))
+            elif path == "/api/business/building-chain/add-building":
+                self.send_json(wb.building_chain_add_building(
+                    str(body.get("chain", "")), str(body.get("mode", "")),
+                    body, note=body.get("note"),
                 ))
             elif path == "/api/model/slot/apply":
                 self.send_json(wb.model_slot_apply(

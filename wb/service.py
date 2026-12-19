@@ -50,6 +50,163 @@ STARTPOS_CAMPAIGNS = ("main_attila", "bel_attila", "cha_attila", "pro_attila")
 STARTPOS_MIN_MAIN_BYTES = 5_000_000
 ANIMATION_TABLES_PATH = "animations/animation_tables/animation_tables.txt"
 
+BUILDING_LEVEL_FIELD_LABELS = {
+    "building_levels.level_name": "建筑等级 key",
+    "building_levels.chain": "建筑链",
+    "building_levels.level": "等级（0 起）",
+    "building_levels.create_time": "建造时间",
+    "building_levels.create_cost": "建造费用",
+    "building_levels.upkeep_cost": "维护费用",
+    "building_levels.commodity": "商品",
+    "building_levels.commodity_vol": "商品数量",
+    "building_levels.only_in_capital": "仅首府",
+    "building_levels.military_prestige": "军事威望",
+    "building_levels.naval_prestige": "海军威望",
+    "building_levels.economic_prestige": "经济威望",
+    "building_levels.enlightenment_prestige": "启蒙威望",
+    "building_levels.destruction_terminator": "毁灭终点",
+    "building_levels.faction_unique": "派系独有",
+    "building_levels.religion_requirement": "宗教需求",
+    "building_levels.first_in_world_bundle": "世界首建效果包",
+    "building_levels.resource_requirement": "资源需求",
+    "building_levels.unique_index": "唯一索引",
+    "building_levels.can_convert": "可转化",
+    "building_levels.building_instance_key": "建筑实例",
+    "building_levels.audio_building_type": "音频建筑类型",
+    "building_levels.should_show_building_level_in_ui_for_technology": "科技树显示",
+    "building_levels.health_override": "生命覆盖",
+    "building_levels.development_point_cost": "发展点消耗",
+    "building_levels.has_aqueduct": "有引水渠",
+    "building_levels.can_be_damaged": "可被破坏",
+    "building_levels.requires_primary_slot_in_group": "需要主槽位组",
+    "building_culture_variants.building": "建筑等级 key",
+    "building_culture_variants.culture": "文化",
+    "building_culture_variants.battlefield_building": "战场建筑",
+    "building_culture_variants.artpiece": "静态部件",
+    "building_culture_variants.artpiece_animated": "动画部件",
+    "building_culture_variants.description": "长描述 key",
+    "building_culture_variants.icon": "图标",
+    "building_culture_variants.subculture": "子文化",
+    "building_culture_variants.faction": "派系（空=通用）",
+    "building_culture_variants.disables": "禁用",
+    "building_culture_variants.short_description": "短描述 key",
+    "building_culture_variants.flavour": "风味文本 key",
+    "building_culture_variants.display_tooltip": "显示提示",
+    "building_effects_junction.building": "建筑等级 key",
+    "building_effects_junction.effect": "效果",
+    "building_effects_junction.effect_scope": "效果范围",
+    "building_effects_junction.value": "数值",
+    "building_effects_junction.value_damaged": "受损数值",
+    "building_effects_junction.value_ruined": "被毁数值",
+    "building_units_allowed.building": "建筑等级 key",
+    "building_units_allowed.unit": "兵种",
+    "building_units_allowed.XP": "XP",
+    "building_units_allowed.conditions": "conditions",
+    "building_units_allowed.key": "主键 key",
+    "building_units_allowed.faction": "派系（空=通用）",
+    "building_units_allowed.enabled": "启用",
+    "building_level_required_technology_junctions.building_level_key": "建筑等级 key",
+    "building_level_required_technology_junctions.technology_key": "科技",
+    "building_upgrades_junction.from": "从",
+    "building_upgrades_junction.to": "到",
+    "building_downgrade_junctions.from": "从",
+    "building_downgrade_junctions.to": "到",
+    "building_level_armed_citizenry_junctions.building_level": "建筑等级 key",
+    "building_level_armed_citizenry_junctions.id": "主键 id",
+    "building_level_armed_citizenry_junctions.unit_group": "驻军组",
+    "building_requirement_group_junctions.building_level": "建筑等级 key",
+    "building_requirement_group_junctions.key": "需求组",
+    "building_set_to_building_junctions.building_chain": "建筑链",
+    "building_set_to_building_junctions.building_level": "建筑等级 key",
+    "building_set_to_building_junctions.building_set": "建筑集",
+    "building_set_to_building_junctions.exclude": "排除",
+    "campaign_settlement_display_building_ids.building_level_key": "建筑等级 key",
+    "campaign_settlement_display_building_ids.culture": "文化",
+    "campaign_settlement_display_building_ids.faction": "派系（空=通用）",
+    "campaign_settlement_display_building_ids.key": "主键 key",
+    "campaign_settlement_display_building_ids.sprawl_piece_level": "扩展等级",
+    "campaign_settlement_display_building_ids.sprawl_piece_type": "扩展类型",
+    "campaign_settlement_display_building_ids.sub_culture": "子文化",
+    "campaign_settlement_display_building_ids.building_model_id": "建筑模型",
+    "campaign_settlement_display_building_ids.construction_model_id": "施工模型",
+    "loc.key": "loc key",
+    "loc.text": "文本",
+}
+
+# 新增建筑等级弹窗中列出的关联表。fixed = 固定为当前新建筑，auto = 由后端生成。
+BUILDING_LEVEL_ASSOCIATIONS = [
+    {
+        "id": "culture_variants", "name_zh": "文化变体",
+        "table": "building_culture_variants", "fixed": ["building"],
+        "auto": [], "required": [], "min_rows": 1,
+    },
+    {
+        "id": "effects", "name_zh": "建筑效果",
+        "table": "building_effects_junction", "fixed": ["building"],
+        "auto": [], "required": ["effect"], "min_rows": 0,
+    },
+    {
+        "id": "units_allowed", "name_zh": "可招募兵种",
+        "table": "building_units_allowed", "fixed": ["building"],
+        "auto": ["key"], "required": ["unit"], "min_rows": 0,
+    },
+    {
+        "id": "required_technologies", "name_zh": "所需科技",
+        "table": "building_level_required_technology_junctions",
+        "fixed": ["building_level_key"], "auto": [], "required": ["technology_key"], "min_rows": 0,
+    },
+    {
+        "id": "upgrades", "name_zh": "升级到",
+        "table": "building_upgrades_junction", "fixed": [],
+        "auto": [], "required": ["from", "to"], "min_rows": 0,
+    },
+    {
+        "id": "downgrades", "name_zh": "降级到",
+        "table": "building_downgrade_junctions", "fixed": [],
+        "auto": [], "required": ["from", "to"], "min_rows": 0,
+    },
+    {
+        "id": "garrisons", "name_zh": "驻军",
+        "table": "building_level_armed_citizenry_junctions", "fixed": ["building_level"],
+        "auto": ["id"], "required": ["unit_group"], "min_rows": 0,
+    },
+    {
+        "id": "requirement_groups", "name_zh": "需求组",
+        "table": "building_requirement_group_junctions", "fixed": ["building_level"],
+        "auto": [], "required": ["key"], "min_rows": 0,
+    },
+    {
+        "id": "building_sets", "name_zh": "建筑集",
+        "table": "building_set_to_building_junctions", "fixed": ["building_level"],
+        "auto": [], "required": ["building_set"], "min_rows": 0,
+    },
+    {
+        "id": "display_ids", "name_zh": "地图显示建筑",
+        "table": "campaign_settlement_display_building_ids", "fixed": ["building_level_key"],
+        "auto": ["key"], "required": ["building_model_id", "construction_model_id"], "min_rows": 0,
+    },
+    {
+        "id": "loc", "name_zh": "额外本地化文本",
+        "table": "loc", "fixed": [], "auto": [], "required": ["key"], "min_rows": 0,
+    },
+]
+
+BUILDING_LEVEL_BASE_DEFAULTS = {
+    "level": 0,
+    "create_time": 1,
+    "create_cost": 0,
+    "upkeep_cost": 0,
+    "commodity": "",
+    "audio_building_type": "town",
+}
+
+BUILDING_LEVEL_TEXT_FIELDS = [
+    {"name": "display_name", "label": "显示名", "required": True},
+    {"name": "short_description", "label": "短简介", "required": False},
+    {"name": "flavour", "label": "风味文本", "required": False},
+    {"name": "description", "label": "长描述", "required": False},
+]
+
 
 class Workbench:
     def __init__(self):
@@ -1606,6 +1763,685 @@ class Workbench:
             "operation_id": result.get("operation_id"), "section_id": section_id,
             "action": action, "added": result.get("changes") or [],
             "revision": result.get("revision"),
+        }
+
+    def faction_add_building_chain(self, faction_key: str, chain_key: str,
+                                   campaign: str = "", note: str | None = None) -> dict:
+        """给当前派系添加一条建筑链；只改当前派系的可用性范围。"""
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        layer_id = session.get("current_layer_id")
+        _pid, sid, conns, svc, _meta = self._business_context(active_id)
+        try:
+            faction_key = str(faction_key or "").strip()
+            chain_key = str(chain_key or "").strip()
+            campaign = str(campaign or "").strip() or "main_attila"
+            if not faction_key:
+                raise ValueError("缺少派系 key")
+            if not chain_key:
+                raise ValueError("缺少建筑链 key")
+            campaign_keys = {
+                str(item.get("key") or "") for item in (svc.campaigns() or [])
+                if isinstance(item, dict)
+            }
+            if campaign_keys and campaign not in campaign_keys:
+                raise ValueError("未知战役：%s" % campaign)
+            faction_row = svc.resolver._row("factions", faction_key)
+            if not faction_row:
+                raise KeyError("派系不存在：%s" % faction_key)
+            chain_row = svc.resolver._row("building_chains", chain_key)
+            if not chain_row:
+                raise KeyError("建筑链不存在：%s" % chain_key)
+
+            avail = svc.resolver._availability_for_faction(faction_row, campaign)
+            if chain_key in (avail.get("chains") or []):
+                raise ValueError("建筑链已对当前派系生效：%s" % chain_key)
+            avail_rows, sets_by_id, _chain_sets = svc.resolver._availability()
+            # 需求：跟随页面当前战役，只对该战役生效；即使当前命中通用行，
+            # 也新建当前战役的派系专属行，避免影响其他战役。
+            target_campaign = campaign
+            faction_rows = [
+                item for item in avail_rows
+                if str((item.get("data") or {}).get("faction") or "") == faction_key
+                and str((item.get("data") or {}).get("campaign") or "") == target_campaign
+            ]
+            set_usage = {}
+            for item in avail_rows:
+                row_set_id = str((item.get("data") or {}).get("set_id") or "")
+                if row_set_id:
+                    set_usage[row_set_id] = set_usage.get(row_set_id, 0) + 1
+            chosen_chains = set()
+            for chosen_set in avail.get("chosen_set_ids") or []:
+                chosen_chains.update(
+                    str(chain) for chain in (sets_by_id.get(chosen_set) or []) if chain
+                )
+
+            changes = []
+            reused = False
+            availability_row_id = ""
+            if len(faction_rows) == 1:
+                row_set_id = str((faction_rows[0].get("data") or {}).get("set_id") or "")
+                if row_set_id and set_usage.get(row_set_id) == 1:
+                    set_id = row_set_id
+                    reused = True
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": "building_chain_availability_sets",
+                        "values": {"building_chain": chain_key, "id": set_id},
+                    })
+            if not reused:
+                existing_set_ids = {
+                    str((row.get("data") or {}).get("id") or "")
+                    for row in svc.resolver._rows("building_chain_availability_set_ids")
+                }
+                base = "cj_avail_%s%s" % (
+                    re.sub(r"[^A-Za-z0-9_]+", "_", faction_key),
+                    ("_" + re.sub(r"[^A-Za-z0-9_]+", "_", target_campaign)) if target_campaign else "",
+                )
+                set_id = base
+                suffix = 2
+                while set_id in existing_set_ids:
+                    set_id = "%s_%d" % (base, suffix)
+                    suffix += 1
+                changes.append({
+                    "kind": "db", "operation": "insert",
+                    "table_name": "building_chain_availability_set_ids",
+                    "values": {"id": set_id},
+                })
+                membership = sorted(chosen_chains | {chain_key})
+                for item_chain in membership:
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": "building_chain_availability_sets",
+                        "values": {"building_chain": item_chain, "id": set_id},
+                    })
+                existing_ids = {
+                    str((row.get("data") or {}).get("id") or "")
+                    for row in avail_rows
+                }
+                numeric_ids = []
+                for value in existing_ids:
+                    try:
+                        numeric_ids.append(int(value))
+                    except (TypeError, ValueError):
+                        continue
+                next_id = max(numeric_ids or [5000]) + 1
+                availability_row_id = str(next_id)
+                while availability_row_id in existing_ids:
+                    next_id += 1
+                    availability_row_id = str(next_id)
+                subculture = str((faction_row.get("data") or {}).get("subculture") or "")
+                culture = str((svc.resolver._subculture_cultures().get(subculture) or {}).get("culture") or "")
+                changes.append({
+                    "kind": "db", "operation": "insert",
+                    "table_name": "building_chain_availabilities",
+                    "values": {
+                        "id": availability_row_id, "set_id": set_id,
+                        "culture": culture, "sub_culture": subculture,
+                        "faction": faction_key, "campaign": target_campaign,
+                    },
+                })
+            operation = {
+                "kind": "faction_building_chain_add",
+                "name": "派系添加建筑链：%s → %s" % (faction_key, chain_key),
+                "source_type": "manual",
+                "source_detail": "factions / %s / available_building_chains / add / campaign=%s"
+                                  % (faction_key, campaign),
+                "target": {
+                    "type": "building_chain_availability", "faction": faction_key,
+                    "chain": chain_key, "campaign": campaign,
+                    "scope_campaign": target_campaign, "set_id": set_id,
+                    "reused_set": reused,
+                },
+                "note": str(note or "").strip(),
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+        result = self.projects.add_changes(
+            active_id, int(layer_id), changes, operation=operation,
+        )
+        return {
+            "snapshot": sid, "project_id": active_id, "layer_id": int(layer_id),
+            "operation_id": result.get("operation_id"), "revision": result.get("revision"),
+            "faction": faction_key, "chain": chain_key, "campaign": campaign,
+            "scope_campaign": target_campaign, "set_id": set_id,
+            "reused_set": reused, "availability_row_id": availability_row_id,
+            "changes": result.get("changes") or [],
+        }
+
+    def building_level_form_spec(self) -> dict:
+        """建筑链新增建筑弹窗的字段规格。"""
+        _project_id, sid, conns, svc, _meta = self._business_context()
+        try:
+            def fallback_value(field_type):
+                if "Boolean" in field_type:
+                    return False
+                if field_type in ("F32", "F64"):
+                    return 0.0
+                if re.search(r"(^|Optional)(I8|I16|I32|I64|U8|U16|U32|U64)$", field_type):
+                    return 0
+                return ""
+
+            def default_value(table, name, coldef):
+                if table == "building_levels" and name in BUILDING_LEVEL_BASE_DEFAULTS:
+                    raw = BUILDING_LEVEL_BASE_DEFAULTS[name]
+                elif coldef.get("default_value") is not None:
+                    raw = coldef.get("default_value")
+                else:
+                    raw = fallback_value(str(coldef.get("field_type") or ""))
+                return self.projects._coerce(coldef.get("field_type"), raw)
+
+            def field_spec(table, name, coldef, hidden=False, auto=False, required=False):
+                default = "" if auto else default_value(table, name, coldef)
+                return {
+                    "name": name,
+                    "label": BUILDING_LEVEL_FIELD_LABELS.get("%s.%s" % (table, name), name),
+                    "input": svc.resolver._input_spec(table, name),
+                    "hidden": bool(hidden),
+                    "auto": bool(auto),
+                    "required": bool(required and not auto),
+                    "default": default,
+                }
+
+            base_columns = svc.resolver._table_columns("building_levels")
+            base_fields = []
+            for name, coldef in base_columns.items():
+                base_fields.append(field_spec(
+                    "building_levels", name, coldef,
+                    hidden=name in ("level_name", "chain"),
+                    auto=name == "unique_index",
+                    required=name == "level",
+                ))
+            associations = []
+            for spec in BUILDING_LEVEL_ASSOCIATIONS:
+                table = spec["table"]
+                fixed = set(spec.get("fixed") or [])
+                auto = set(spec.get("auto") or [])
+                required = set(spec.get("required") or [])
+                if table == "loc":
+                    fields = [
+                        {
+                            "name": "key", "label": "loc key",
+                            "input": {"kind": "text", "field_type": "StringU8", "optional": False, "is_key": True},
+                            "hidden": False, "auto": False, "required": True, "default": "",
+                        },
+                        {
+                            "name": "text", "label": "文本",
+                            "input": {"kind": "text", "field_type": "StringU8", "optional": True, "is_key": False},
+                            "hidden": False, "auto": False, "required": False, "default": "",
+                        },
+                    ]
+                else:
+                    columns = svc.resolver._table_columns(table)
+                    fields = [
+                        field_spec(
+                            table, name, coldef,
+                            hidden=name in fixed,
+                            auto=name in auto,
+                            required=name in required,
+                        )
+                        for name, coldef in columns.items()
+                    ]
+                associations.append({
+                    "id": spec["id"], "name_zh": spec["name_zh"],
+                    "table": table, "min_rows": int(spec.get("min_rows") or 0),
+                    "fields": fields,
+                })
+            return {
+                "snapshot": sid,
+                "base": {"table": "building_levels", "fields": base_fields},
+                "text_fields": BUILDING_LEVEL_TEXT_FIELDS,
+                "associations": associations,
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+
+    def building_level_options(self, chain: str = "", exclude_chain: str = "",
+                               q: str = "", limit: int = 200) -> dict:
+        """列出建筑等级，供“加入已有建筑”等选择器使用。"""
+        _project_id, sid, conns, svc, _meta = self._business_context()
+        try:
+            limit = max(1, min(int(limit or 200), 500))
+            obj = svc.get_object("buildings")
+            qq = str(q or "").strip().casefold()
+            items = []
+            for row in svc.resolver._rows("building_levels"):
+                data = row.get("data") or {}
+                row_chain = str(data.get("chain") or "")
+                if chain and row_chain != chain:
+                    continue
+                if exclude_chain and row_chain == exclude_chain:
+                    continue
+                display = svc.resolver._display_for(obj, row)
+                key = str(row.get("row_key") or data.get("level_name") or "")
+                if qq and qq not in key.casefold() and qq not in display.casefold() and qq not in row_chain.casefold():
+                    continue
+                items.append({
+                    "key": key, "display": display, "chain": row_chain,
+                    "level": data.get("level"), "data": data,
+                    "source": row.get("source"),
+                })
+            items.sort(key=lambda item: (
+                str(item.get("chain") or "").casefold(),
+                int(item.get("level") or 0), item["key"].casefold(),
+            ))
+            total = len(items)
+            return {"snapshot": sid, "total": total, "items": items[:limit]}
+        finally:
+            for conn in conns:
+                conn.close()
+
+    def _complete_building_row(self, svc, table: str, provided: dict | None = None) -> dict:
+        """按表 schema 补齐一行，空字符串/None 使用 schema 默认值或类型默认值。"""
+        columns = svc.resolver._table_columns(table)
+        provided = provided if isinstance(provided, dict) else {}
+        out = {}
+        for name, coldef in columns.items():
+            raw = provided.get(name)
+            if raw in (None, ""):
+                if coldef.get("default_value") is not None:
+                    raw = coldef.get("default_value")
+                else:
+                    ftype = str(coldef.get("field_type") or "")
+                    if "Boolean" in ftype:
+                        raw = False
+                    elif ftype in ("F32", "F64"):
+                        raw = 0.0
+                    elif re.search(r"(^|Optional)(I8|I16|I32|I64|U8|U16|U32|U64)$", ftype):
+                        raw = 0
+                    else:
+                        raw = ""
+            out[name] = self.projects._coerce(coldef.get("field_type"), raw)
+        return out
+
+    def building_chain_add_building(self, chain_key: str, mode: str,
+                                    payload: dict | None = None,
+                                    note: str | None = None) -> dict:
+        """建筑链新增建筑：克隆当前链内等级、完整手填新等级，或改挂已有等级。"""
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        layer_id = session.get("current_layer_id")
+        _project_id, sid, conns, svc, _meta = self._business_context(active_id)
+        payload = payload if isinstance(payload, dict) else {}
+        try:
+            chain_key = str(chain_key or "").strip()
+            mode = str(mode or "").strip()
+            if not chain_key:
+                raise ValueError("缺少建筑链 key")
+            if not svc.resolver._row("building_chains", chain_key):
+                raise KeyError("建筑链不存在：%s" % chain_key)
+            if mode not in ("clone", "manual", "existing"):
+                raise ValueError("新增建筑模式无效：%s" % mode)
+
+            changes = []
+            warnings = []
+            operation_target = {"type": "building_chain_level_add", "chain": chain_key, "mode": mode}
+            new_key = ""
+            display_name = ""
+            source_level = ""
+
+            def existing_rows(table):
+                return svc.resolver._rows(table)
+
+            def max_int_field(table, field, default=0):
+                maximum = default
+                for row in existing_rows(table):
+                    try:
+                        maximum = max(maximum, int((row.get("data") or {}).get(field) or 0))
+                    except (TypeError, ValueError):
+                        continue
+                return maximum
+
+            def append_insert(table, values):
+                row = self._complete_building_row(svc, table, values)
+                changes.append({
+                    "kind": "db", "operation": "insert",
+                    "table_name": table, "values": row,
+                })
+                return row
+
+            def variant_name_keys(name, variant):
+                culture = str(variant.get("culture") or "")
+                subculture = str(variant.get("subculture") or "")
+                faction = str(variant.get("faction") or "")
+                full = "building_culture_variants_name_" + name + culture + subculture + faction
+                if faction:
+                    return [full, "building_culture_variants_name_" + name + culture + subculture]
+                return [full]
+
+            def add_loc(loc_key, text, allow_existing=False):
+                if not loc_key:
+                    return
+                if svc.resolver._loc(loc_key) is not None:
+                    if allow_existing:
+                        return
+                    raise ValueError("loc key 已存在：%s" % loc_key)
+                changes.append({
+                    "kind": "loc", "operation": "insert",
+                    "key": str(loc_key), "new_text": str(text or ""),
+                })
+
+            if mode == "existing":
+                source_level = str(payload.get("level_key") or "").strip()
+                source = svc.resolver._row("building_levels", source_level) if source_level else None
+                if not source:
+                    raise KeyError("建筑等级不存在：%s" % source_level)
+                source_chain = str((source.get("data") or {}).get("chain") or "")
+                if source_chain == chain_key:
+                    raise ValueError("该建筑等级已经属于当前建筑链：%s" % source_level)
+                changes.append({
+                    "kind": "db", "operation": "update",
+                    "table_name": "building_levels", "row_key": source_level,
+                    "column": "chain", "new_value": chain_key,
+                })
+                source_level_zero = int((source.get("data") or {}).get("level") or 0) == 0
+                if source_level_zero:
+                    zero_count = sum(
+                        1 for row in existing_rows("building_levels")
+                        if str((row.get("data") or {}).get("chain") or "") == source_chain
+                        and int((row.get("data") or {}).get("level") or 0) == 0
+                    )
+                    if zero_count <= 1:
+                        warnings.append("原建筑链 %s 将失去唯一的 0 级建筑" % source_chain)
+                new_key = source_level
+                display_name = svc.resolver._display_for(svc.get_object("buildings"), source)
+                operation_target.update({
+                    "level_key": source_level, "source_chain": source_chain,
+                })
+
+            elif mode == "clone":
+                source_level = str(payload.get("source_level") or "").strip()
+                new_key = str(payload.get("new_key") or "").strip()
+                display_name = str(payload.get("display_name") or "").strip()
+                source = svc.resolver._row("building_levels", source_level) if source_level else None
+                if not source:
+                    raise KeyError("源建筑等级不存在：%s" % source_level)
+                if str((source.get("data") or {}).get("chain") or "") != chain_key:
+                    raise ValueError("克隆源只能选当前建筑链内的等级")
+                if not new_key:
+                    raise ValueError("请填写新建筑等级 key")
+                if not display_name:
+                    raise ValueError("请填写新建筑显示名")
+                if svc.resolver._row("building_levels", new_key):
+                    raise ValueError("目标建筑等级 key 已存在：%s" % new_key)
+                source_data = dict(source.get("data") or {})
+                base_values = dict(source_data)
+                base_values.update({
+                    "level_name": new_key, "chain": chain_key,
+                    "level": source_data.get("level") or 0,
+                    "unique_index": max_int_field("building_levels", "unique_index") + 1,
+                })
+                append_insert("building_levels", base_values)
+
+                bua_next = max_int_field("building_units_allowed", "key") + 1
+                garrison_next = max_int_field("building_level_armed_citizenry_junctions", "id") + 1
+                display_keys = {
+                    str((row.get("data") or {}).get("key") or "")
+                    for row in existing_rows("campaign_settlement_display_building_ids")
+                }
+                new_variants = []
+
+                for spec in BUILDING_LEVEL_ASSOCIATIONS:
+                    table = spec["table"]
+                    if table == "loc":
+                        continue
+                    fixed = list(spec.get("fixed") or [])
+                    for row in existing_rows(table):
+                        old = dict(row.get("data") or {})
+                        hit = False
+                        if table == "building_upgrades_junction":
+                            if old.get("from") == source_level or old.get("to") == source_level:
+                                if old.get("from") == source_level:
+                                    old["from"] = new_key
+                                if old.get("to") == source_level:
+                                    old["to"] = new_key
+                                hit = True
+                        elif table == "building_downgrade_junctions":
+                            # building_downgrade_junctions 只有一个主键 from，不能为同一个下一级
+                            # 同时保留两条降级目标；只复制源等级自己的降级边（from=新等级）。
+                            if old.get("from") == source_level:
+                                old["from"] = new_key
+                                hit = True
+                        else:
+                            hits = [old.get(col) == source_level for col in fixed]
+                            if hits and all(hits):
+                                for col in fixed:
+                                    old[col] = new_key
+                                hit = True
+                        if not hit:
+                            continue
+                        if table == "building_culture_variants":
+                            for loc_field in ("description", "short_description", "flavour"):
+                                value = old.get(loc_field)
+                                if isinstance(value, str) and source_level in value:
+                                    old[loc_field] = value.replace(source_level, new_key)
+                            new_variants.append(dict(old))
+                        elif table == "building_units_allowed":
+                            old["key"] = bua_next
+                            bua_next += 1
+                        elif table == "building_level_armed_citizenry_junctions":
+                            old["id"] = garrison_next
+                            garrison_next += 1
+                        elif table == "campaign_settlement_display_building_ids":
+                            old_key = str(old.get("key") or "")
+                            candidate = old_key.replace(source_level, new_key) if source_level in old_key else ""
+                            if not candidate or candidate in display_keys:
+                                candidate = new_key + "_display"
+                                suffix = 2
+                                while candidate in display_keys:
+                                    candidate = new_key + "_display_%d" % suffix
+                                    suffix += 1
+                            display_keys.add(candidate)
+                            old["key"] = candidate
+                        append_insert(table, old)
+                incoming_downgrades = sorted({
+                    str((row.get("data") or {}).get("from") or "")
+                    for row in existing_rows("building_downgrade_junctions")
+                    if (row.get("data") or {}).get("to") == source_level
+                    and (row.get("data") or {}).get("from") != source_level
+                })
+                if incoming_downgrades:
+                    warnings.append(
+                        "building_downgrade_junctions 只有 from 单主键，未复制指向新等级的降级边：%s；"
+                        "升级连接已双向复制，降级边可按需另配。"
+                        % "、".join(item for item in incoming_downgrades if item)
+                    )
+
+                loc_changes = {}
+                loc_page = 0
+                while True:
+                    page = self.loc_list(q=source_level, limit=500, offset=loc_page)
+                    for item in page.get("items") or []:
+                        loc_key = str(item.get("key") or "")
+                        if source_level not in loc_key:
+                            continue
+                        new_loc_key = loc_key.replace(source_level, new_key)
+                        text = display_name if loc_key.startswith("building_culture_variants_name_") else item.get("text", "")
+                        loc_changes[new_loc_key] = text
+                    loc_page += 500
+                    if loc_page >= int(page.get("total") or 0):
+                        break
+                for variant in new_variants:
+                    for loc_key in variant_name_keys(new_key, variant):
+                        loc_changes.setdefault(loc_key, display_name)
+                for variant in new_variants:
+                    for loc_field, prefix in (
+                        ("short_description", "building_short_description_texts_short_description_"),
+                        ("flavour", "building_flavour_texts_flavour_"),
+                        ("description", "building_description_texts_long_description_"),
+                    ):
+                        value = str(variant.get(loc_field) or "")
+                        if value and source_level in value:
+                            old_key = prefix + value
+                            new_value = value.replace(source_level, new_key)
+                            if old_key in loc_changes:
+                                loc_changes[prefix + new_value] = loc_changes[old_key]
+                for loc_key, text in loc_changes.items():
+                    add_loc(loc_key, text, allow_existing=True)
+                operation_target.update({"level_key": new_key, "source_level": source_level})
+
+            elif mode == "manual":
+                building = payload.get("building")
+                building = dict(building) if isinstance(building, dict) else {}
+                new_key = str(building.get("level_name") or payload.get("new_key") or "").strip()
+                display_name = str(payload.get("display_name") or "").strip()
+                if not new_key:
+                    raise ValueError("请填写新建筑等级 key")
+                if not display_name:
+                    raise ValueError("请填写新建筑显示名")
+                if svc.resolver._row("building_levels", new_key):
+                    raise ValueError("目标建筑等级 key 已存在：%s" % new_key)
+                building["level_name"] = new_key
+                building["chain"] = chain_key
+                if building.get("level") in (None, ""):
+                    raise ValueError("请填写建筑等级 level")
+                unique_index = building.get("unique_index")
+                if unique_index in (None, ""):
+                    building["unique_index"] = max_int_field("building_levels", "unique_index") + 1
+                base_row = self._complete_building_row(svc, "building_levels", building)
+                if not base_row.get("unique_index"):
+                    raise ValueError("建筑等级缺少 unique_index")
+                changes.append({
+                    "kind": "db", "operation": "insert",
+                    "table_name": "building_levels", "values": base_row,
+                })
+
+                short_text = str(payload.get("short_description") or "")
+                flavour_text = str(payload.get("flavour") or "")
+                description_text = str(payload.get("description") or "")
+                explicit_loc = {}
+                for item in payload.get("loc") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    loc_key = str(item.get("key") or "").strip()
+                    if not loc_key:
+                        raise ValueError("本地化文本缺少 loc key")
+                    explicit_loc[loc_key] = str(item.get("text") or "")
+
+                new_variants = []
+                variants = payload.get("culture_variants")
+                variants = variants if isinstance(variants, list) else []
+                if not variants:
+                    raise ValueError("至少需要添加一条文化变体")
+                for item in variants:
+                    row = dict(item) if isinstance(item, dict) else {}
+                    row["building"] = new_key
+                    if not row.get("short_description") and short_text:
+                        row["short_description"] = new_key
+                    if not row.get("flavour") and flavour_text:
+                        row["flavour"] = new_key
+                    if not row.get("description") and description_text:
+                        row["description"] = new_key
+                    variants_done = self._complete_building_row(svc, "building_culture_variants", row)
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": "building_culture_variants", "values": variants_done,
+                    })
+                    new_variants.append(variants_done)
+
+                bua_next = max_int_field("building_units_allowed", "key") + 1
+                garrison_next = max_int_field("building_level_armed_citizenry_junctions", "id") + 1
+                display_keys = {
+                    str((row.get("data") or {}).get("key") or "")
+                    for row in existing_rows("campaign_settlement_display_building_ids")
+                }
+                association_payload = {
+                    "effects": payload.get("effects"),
+                    "units_allowed": payload.get("units_allowed"),
+                    "required_technologies": payload.get("required_technologies"),
+                    "upgrades": payload.get("upgrades"),
+                    "downgrades": payload.get("downgrades"),
+                    "garrisons": payload.get("garrisons"),
+                    "requirement_groups": payload.get("requirement_groups"),
+                    "building_sets": payload.get("building_sets"),
+                    "display_ids": payload.get("display_ids"),
+                }
+                for spec in BUILDING_LEVEL_ASSOCIATIONS:
+                    table = spec["table"]
+                    if table in ("loc", "building_culture_variants"):
+                        continue
+                    rows = association_payload.get(spec["id"]) or []
+                    rows = rows if isinstance(rows, list) else []
+                    fixed = list(spec.get("fixed") or [])
+                    auto = set(spec.get("auto") or [])
+                    required = set(spec.get("required") or [])
+                    for item in rows:
+                        row = dict(item) if isinstance(item, dict) else {}
+                        for col in fixed:
+                            row[col] = new_key
+                        if table == "building_units_allowed" and "key" in auto and not row.get("key"):
+                            row["key"] = bua_next
+                            bua_next += 1
+                        if table == "building_level_armed_citizenry_junctions" and "id" in auto and not row.get("id"):
+                            row["id"] = garrison_next
+                            garrison_next += 1
+                        if table == "campaign_settlement_display_building_ids" and "key" in auto:
+                            candidate = str(row.get("key") or "")
+                            if not candidate:
+                                candidate = new_key + "_display"
+                                suffix = 2
+                                while candidate in display_keys:
+                                    candidate = new_key + "_display_%d" % suffix
+                                    suffix += 1
+                            display_keys.add(candidate)
+                            row["key"] = candidate
+                        for col in required:
+                            if row.get(col) in (None, ""):
+                                raise ValueError("%s 需要填写：%s" % (spec["name_zh"], BUILDING_LEVEL_FIELD_LABELS.get("%s.%s" % (table, col), col)))
+                        full = self._complete_building_row(svc, table, row)
+                        changes.append({
+                            "kind": "db", "operation": "insert",
+                            "table_name": table, "values": full,
+                        })
+
+                loc_changes = dict(explicit_loc)
+                if short_text:
+                    loc_changes.setdefault(
+                        "building_short_description_texts_short_description_" + new_key, short_text,
+                    )
+                if flavour_text:
+                    loc_changes.setdefault(
+                        "building_flavour_texts_flavour_" + new_key, flavour_text,
+                    )
+                if description_text:
+                    loc_changes.setdefault(
+                        "building_description_texts_long_description_" + new_key, description_text,
+                    )
+                for variant in new_variants:
+                    for loc_key in variant_name_keys(new_key, variant):
+                        loc_changes.setdefault(loc_key, display_name)
+                for loc_key, text in loc_changes.items():
+                    add_loc(loc_key, text)
+                operation_target.update({"level_key": new_key})
+
+            operation = {
+                "kind": "building_chain_level_add_" + mode,
+                "name": {
+                    "clone": "新增建筑等级（克隆）：%s → %s" % (source_level, new_key),
+                    "manual": "新增建筑等级：%s" % new_key,
+                    "existing": "加入已有建筑等级：%s → %s" % (source_level, chain_key),
+                }.get(mode, "新增建筑等级"),
+                "source_type": "manual",
+                "source_detail": "building_chains / %s / levels / %s" % (chain_key, mode),
+                "target": operation_target,
+                "note": str(note or "").strip(),
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+        if not changes:
+            raise ValueError("没有可写入的建筑改动")
+        result = self.projects.add_changes(
+            active_id, int(layer_id), changes, operation=operation,
+        )
+        return {
+            "snapshot": sid, "project_id": active_id, "layer_id": int(layer_id),
+            "operation_id": result.get("operation_id"), "revision": result.get("revision"),
+            "mode": mode, "chain": chain_key, "level_key": new_key,
+            "display_name": display_name, "source_level": source_level,
+            "warnings": warnings, "changes": result.get("changes") or [],
         }
 
     def table_rows(self, name: str, q: str = "", limit: int = 100, offset: int = 0) -> dict:

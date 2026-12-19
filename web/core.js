@@ -296,6 +296,7 @@
     '/api/model/variant/apply', '/api/model/card/apply', '/api/model/rename',
     '/api/unitcard/save',
     '/api/action/unit/apply', '/api/action/table/create',
+    '/api/business/faction/add-building-chain', '/api/business/building-chain/add-building',
     '/api/startpos/import',
     '/api/ui/save',
   ]);
@@ -315,6 +316,8 @@
     '/api/unitcard/save': '保存生成单位卡',
     '/api/action/unit/apply': '更换兵种动作',
     '/api/action/table/create': '创建组合动作表',
+    '/api/business/faction/add-building-chain': '派系添加建筑链',
+    '/api/business/building-chain/add-building': '建筑链添加建筑',
     '/api/startpos/import': '写入生成的 startpos',
     '/api/model/rename': '重命名模型',
     '/api/ui/save': '保存 UI 布局',

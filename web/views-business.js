@@ -363,7 +363,10 @@
       <div class="section-head">
         <div><h3 class="section-title">${esc(s.name_zh || s.id)} <span class="muted small">${AP.fmtCount(s.total)} 条</span>${s.derived ? ' <span class="tag mono">推导</span>' : ''}${edit ? ' <span class="tag schema">可编辑</span>' : ''}</h3>
           <div class="section-sub">${esc(s.name_en || '')}${s.relation ? ' · relation: ' + esc(s.relation) : ''}</div></div>
-        ${canAdd ? `<button class="btn btn-sm" data-biz-section-add="${esc(s.id)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '选择目标并新增到当前工程' : '请先在工程页开启工程并选择当前编辑层'}">新增</button>` : ''}
+        <div class="toolbar" style="gap:6px">
+          ${canAdd ? `<button class="btn btn-sm" data-biz-section-add="${esc(s.id)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '选择目标并新增到当前工程' : '请先在工程页开启工程并选择当前编辑层'}">新增</button>` : ''}
+          ${s.add_action ? `<button class="btn btn-sm" data-biz-section-action="${esc(s.add_action)}" data-biz-section-id="${esc(s.id)}" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '打开操作弹窗' : '请先在工程页开启工程并选择当前编辑层'}">${esc(s.add_label || '操作')}</button>` : ''}
+        </div>
       </div>
       ${sourceSummaryHtml(sources, '来源汇总')}
       ${s.note ? `<div class="faint small" style="margin:0 0 8px 0">${esc(s.note)}</div>` : ''}
@@ -1876,6 +1879,16 @@
         if (section) await openSectionAddModal(detail, section);
       });
     });
+    AP.$$('[data-biz-section-action]', root).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const action = btn.dataset.bizSectionAction;
+        if (action === 'faction_add_building_chain') {
+          await openFactionAddBuildingChainModal(detail, b);
+        } else if (action === 'building_chain_add_building') {
+          await openBuildingChainAddBuildingModal(detail, b);
+        }
+      });
+    });
     AP.$$('[data-biz-section-update]', root).forEach((btn) => {
       btn.addEventListener('click', async () => {
         const section = findSection(detail, btn.dataset.bizSectionUpdate);
@@ -2123,6 +2136,403 @@
     S.business.detail = null;
     S.business.types = null;
     await AP.renderView();
+  }
+
+  async function openFactionAddBuildingChainModal(detail, b) {
+    const campaign = detail.campaign || b.campaign || 'main_attila';
+    const chainSection = findSection(detail, 'available_building_chains');
+    const existing = new Set(((chainSection && chainSection.items) || []).map((item) => item.key));
+    let selectedChain = '';
+    let selectedDisplay = '';
+    let loadSeq = 0;
+    const modal = AP.showModal({
+      title: `添加建筑链：${detail.display || detail.key}`,
+      subtitle: `只影响当前派系 · 当前战役：${campaign}`,
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice small">
+          只会在当前战役范围内让这个派系获得该建筑链，并保留它现有的可用建筑链；不会修改其他派系或共享可用性集合。
+        </div>
+        <div class="field">
+          <label class="field-label" for="faction-chain-search">搜索建筑链</label>
+          <input id="faction-chain-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
+        </div>
+        <div id="faction-chain-results" class="stack" style="max-height:360px;overflow:auto"></div>
+        <div id="faction-chain-selected" class="faint small">尚未选择</div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '添加建筑链', primary: true,
+          onClick: async (close) => {
+            if (!selectedChain) throw new Error('请先选择要添加的建筑链');
+            const result = await AP.post('/api/business/faction/add-building-chain', {
+              faction: detail.key, chain: selectedChain, campaign,
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            AP.toast(`已添加建筑链：${result.chain || selectedChain}`, 'success', { ms: 5000 });
+            return true;
+          },
+        },
+      ],
+    });
+    const search = modal.body.querySelector('#faction-chain-search');
+    const results = modal.body.querySelector('#faction-chain-results');
+    const selected = modal.body.querySelector('#faction-chain-selected');
+    async function loadChains(q) {
+      if (!results) return;
+      const seq = ++loadSeq;
+      results.innerHTML = '<div class="faint small">加载建筑链…</div>';
+      try {
+        const data = await AP.get('/api/objects' + AP.query({
+          type: 'building_chains', q: q || '', limit: 100,
+        }));
+        if (seq !== loadSeq) return;
+        const items = (data.items || []).filter((item) => !existing.has(item.key));
+        results.innerHTML = items.length
+          ? items.map((item) => (
+            `<button class="btn btn-sm btn-ghost" data-pick-chain="${esc(item.key)}" title="${esc(item.key)}" style="text-align:left">${esc(item.display || item.key)} <span class="faint mono">${esc(item.key)}</span></button>`
+          )).join('')
+          : '<div class="faint small">没有可添加的匹配建筑链。</div>';
+      } catch (e) {
+        if (seq === loadSeq) results.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+      }
+    }
+    if (search) {
+      search.addEventListener('input', AP.debounce(() => loadChains(search.value.trim()), 250));
+    }
+    if (results) {
+      results.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-pick-chain]');
+        if (!btn) return;
+        selectedChain = btn.dataset.pickChain || '';
+        selectedDisplay = btn.textContent.trim();
+        if (selected) selected.textContent = '已选择：' + selectedDisplay;
+      });
+    }
+    await loadChains('');
+  }
+
+  async function openBuildingChainAddBuildingModal(detail, b) {
+    const modal = AP.showModal({
+      title: `新增建筑：${detail.display || detail.key}`,
+      subtitle: `当前建筑链：${detail.key}`,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice small">选择新增方式。克隆会保持源等级并复制全部关联数据；手填可一次填写建筑等级和全部关联；加入已有建筑只改 chain。</div>
+        <button class="btn" data-bld-add-mode="clone" style="text-align:left;display:block">
+          <strong>克隆当前链内的现有建筑等级</strong>
+          <div class="faint small">选择当前链里的一个等级作为模板，生成新等级；等级不变，升级双向连接和全部关联数据一并复制。</div>
+        </button>
+        <button class="btn" data-bld-add-mode="manual" style="text-align:left;display:block">
+          <strong>完整手填新建筑</strong>
+          <div class="faint small">填写 building_levels 全部字段、文化变体、效果、可招募兵种、科技、升级/降级、驻军、建筑集、地图显示和 loc。</div>
+        </button>
+        <button class="btn" data-bld-add-mode="existing" style="text-align:left;display:block">
+          <strong>加入已有建筑等级</strong>
+          <div class="faint small">选择一个已有等级，只把 building_levels.chain 改为当前链；原链会失去该等级。</div>
+        </button>
+      </div>`,
+      actions: [{ label: '取消' }],
+    });
+    modal.body.querySelectorAll('[data-bld-add-mode]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const mode = btn.dataset.bldAddMode;
+        modal.close();
+        if (mode === 'clone') await openBuildingChainCloneModal(detail, b);
+        else if (mode === 'manual') await openBuildingChainManualModal(detail, b);
+        else if (mode === 'existing') await openBuildingChainExistingModal(detail, b);
+      });
+    });
+  }
+
+  async function openBuildingChainCloneModal(detail, b) {
+    const section = findSection(detail, 'levels');
+    const items = (section && section.items) || [];
+    if (!items.length) {
+      AP.toast('当前建筑链没有可用于克隆的建筑等级', 'error');
+      return;
+    }
+    const options = items.map((item) => {
+      const level = (item.data || {}).level;
+      return `<option value="${esc(item.key)}">${esc(item.display || item.key)} · ${esc(item.key)} · level ${esc(level === undefined || level === null ? '' : level)}</option>`;
+    }).join('');
+    const modal = AP.showModal({
+      title: `克隆建筑等级：${detail.display || detail.key}`,
+      subtitle: '源建筑必须位于当前建筑链内',
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice small">克隆会保持源等级（level 不变），并复制文化变体、效果、可招募兵种、所需科技、升级/降级、驻军、需求组、建筑集、地图显示和 loc。升级连接双向复制；降级表只有 from 主键，只复制新等级自己的降级边。</div>
+        <div class="form-grid">
+          <div class="field wide"><label class="field-label" for="bld-clone-source">源建筑等级 *</label>
+            <select id="bld-clone-source" class="input">${options}</select></div>
+          <div class="field"><label class="field-label" for="bld-clone-key">新建筑等级 key *</label>
+            <input id="bld-clone-key" class="input mono" placeholder="cj_..." autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="bld-clone-name">显示名 *</label>
+            <input id="bld-clone-name" class="input" autocomplete="off"></div>
+        </div>
+        <div class="faint small">新 key 不能与现有建筑等级重复；克隆后可在建筑详情继续修改。</div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '克隆并新增', primary: true,
+          onClick: async (close) => {
+            const source = modal.body.querySelector('#bld-clone-source').value;
+            const newKey = modal.body.querySelector('#bld-clone-key').value.trim();
+            const name = modal.body.querySelector('#bld-clone-name').value.trim();
+            if (!source) throw new Error('请选择源建筑等级');
+            if (!newKey) throw new Error('请填写新建筑等级 key');
+            if (!name) throw new Error('请填写显示名');
+            const result = await AP.post('/api/business/building-chain/add-building', {
+              chain: detail.key, mode: 'clone', source_level: source,
+              new_key: newKey, display_name: name,
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            const warning = (result.warnings || []).join('；');
+            AP.toast(`已克隆并新增：${result.level_key || newKey}${warning ? '（' + warning + '）' : ''}`, 'success', { ms: 8000 });
+            return true;
+          },
+        },
+      ],
+    });
+  }
+
+  async function openBuildingChainExistingModal(detail, b) {
+    let selectedKey = '';
+    let selectedDisplay = '';
+    let loadSeq = 0;
+    const modal = AP.showModal({
+      title: `加入已有建筑：${detail.display || detail.key}`,
+      subtitle: `目标建筑链：${detail.key}`,
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice warn small">只修改 building_levels.chain。该建筑会从原建筑链移走，原有的文化变体、效果、升级关系、地图显示等保持不变；如果原链只有一个 0 级建筑，会导致原链缺 0 级。</div>
+        <div class="field">
+          <label class="field-label" for="bld-existing-search">搜索建筑等级</label>
+          <input id="bld-existing-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
+        </div>
+        <div id="bld-existing-results" class="stack" style="max-height:360px;overflow:auto"></div>
+        <div id="bld-existing-selected" class="faint small">尚未选择</div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '加入当前建筑链', primary: true,
+          onClick: async (close) => {
+            if (!selectedKey) throw new Error('请先选择一个已有建筑等级');
+            const result = await AP.post('/api/business/building-chain/add-building', {
+              chain: detail.key, mode: 'existing', level_key: selectedKey,
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            const warning = (result.warnings || []).join('；');
+            AP.toast(`已加入建筑链：${result.level_key || selectedKey}${warning ? '（' + warning + '）' : ''}`, 'success', { ms: 7000 });
+            return true;
+          },
+        },
+      ],
+    });
+    const search = modal.body.querySelector('#bld-existing-search');
+    const results = modal.body.querySelector('#bld-existing-results');
+    const selected = modal.body.querySelector('#bld-existing-selected');
+    async function loadOptions(q) {
+      if (!results) return;
+      const seq = ++loadSeq;
+      results.innerHTML = '<div class="faint small">加载建筑等级…</div>';
+      try {
+        const data = await AP.get('/api/business/building-levels' + AP.query({
+          chain: '', exclude_chain: detail.key, q: q || '', limit: 200,
+        }));
+        if (seq !== loadSeq) return;
+        const items = data.items || [];
+        results.innerHTML = items.length
+          ? items.map((item) => (
+            `<button class="btn btn-sm btn-ghost" data-pick-building="${esc(item.key)}" title="${esc(item.key)}" style="text-align:left;display:block">${esc(item.display || item.key)} <span class="faint mono">${esc(item.key)}</span><span class="faint small"> · 链 ${esc(item.chain || '')} · level ${esc(item.level)}</span></button>`
+          )).join('')
+          : '<div class="faint small">没有匹配的建筑等级。</div>';
+      } catch (e) {
+        if (seq === loadSeq) results.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+      }
+    }
+    if (search) search.addEventListener('input', AP.debounce(() => loadOptions(search.value.trim()), 250));
+    if (results) {
+      results.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-pick-building]');
+        if (!btn) return;
+        selectedKey = btn.dataset.pickBuilding || '';
+        selectedDisplay = btn.textContent.trim();
+        if (selected) selected.textContent = '已选择：' + selectedDisplay;
+      });
+    }
+    await loadOptions('');
+  }
+
+  async function openBuildingChainManualModal(detail, b) {
+    let spec = null;
+    const uidBase = `bldm${Date.now().toString(36)}`;
+    let uidSeq = 0;
+    let specById = new Map();
+    let modal = null;
+    const fieldId = (prefix, field) => `${prefix}-${field.name}`;
+    const fieldHtml = async (field, id, value) => {
+      const input = await renderEditInput(field.input || { kind: 'text' }, value === undefined || value === null ? '' : value, id);
+      const hint = field.auto ? '<div class="field-hint">留空由后端自动生成</div>' : '';
+      return `<div class="field"><label class="field-label" for="${esc(id)}">${esc(field.label || field.name)}${field.required ? ' *' : ''}</label>${input}${hint}</div>`;
+    };
+    const associationRowHtml = async (assocSpec, uid, rowData) => {
+      const fields = [];
+      for (const field of assocSpec.fields) {
+        if (field.hidden) continue;
+        const id = `bld-${assocSpec.id}-${uid}-${field.name}`;
+        const value = rowData && Object.prototype.hasOwnProperty.call(rowData, field.name)
+          ? rowData[field.name] : field.default;
+        fields.push(await fieldHtml(field, id, value));
+      }
+      return `<div class="card panel" data-bld-row="${esc(assocSpec.id)}" data-uid="${esc(uid)}" style="padding:10px;margin:8px 0">
+        <div class="section-head" style="margin-bottom:6px">
+          <div><span class="section-title" style="font-size:13px">${esc(assocSpec.name_zh)}</span></div>
+          <button class="btn btn-sm btn-danger" data-bld-assoc-remove>删除此行</button>
+        </div>
+        <div class="form-grid">${fields.join('')}</div>
+      </div>`;
+    };
+    const addAssociationRow = async (assocSpec, rowData = {}) => {
+      const holder = modal && modal.body.querySelector(`#bld-rows-${assocSpec.id}`);
+      if (!holder) return;
+      const uid = `${uidBase}${++uidSeq}`;
+      holder.insertAdjacentHTML('beforeend', await associationRowHtml(assocSpec, uid, rowData));
+    };
+    const collectPayload = () => {
+      if (!spec) throw new Error('表单尚未加载完成');
+      const building = {};
+      for (const field of spec.base.fields) {
+        if (field.hidden) continue;
+        const el = modal.body.querySelector('#bld-base-' + field.name);
+        if (!el) continue;
+        if (field.auto && el.value === '') continue;
+        building[field.name] = el.value;
+      }
+      const newKey = (modal.body.querySelector('#bld-manual-key') || {}).value || '';
+      const displayName = (modal.body.querySelector('#bld-text-display_name') || {}).value || '';
+      building.level_name = newKey.trim();
+      building.chain = detail.key;
+      const payload = {
+        chain: detail.key, mode: 'manual', building,
+        display_name: displayName.trim(),
+        short_description: ((modal.body.querySelector('#bld-text-short_description') || {}).value || '').trim(),
+        flavour: ((modal.body.querySelector('#bld-text-flavour') || {}).value || '').trim(),
+        description: ((modal.body.querySelector('#bld-text-description') || {}).value || '').trim(),
+      };
+      for (const assocSpec of spec.associations) {
+        const rows = [];
+        modal.body.querySelectorAll(`[data-bld-row="${assocSpec.id}"]`).forEach((rowEl) => {
+          const uid = rowEl.dataset.uid;
+          const item = {};
+          for (const field of assocSpec.fields) {
+            if (field.hidden) continue;
+            const el = modal.body.querySelector(`#bld-${assocSpec.id}-${uid}-${field.name}`);
+            if (!el) continue;
+            if (field.auto && el.value === '') continue;
+            item[field.name] = el.value;
+          }
+          rows.push(item);
+        });
+        payload[assocSpec.id] = rows;
+      }
+      return payload;
+    };
+    modal = AP.showModal({
+      title: `完整手填建筑：${detail.display || detail.key}`,
+      subtitle: `目标建筑链：${detail.key}`,
+      wide: true,
+      html: '<div class="empty-state">加载建筑字段…</div>',
+      actions: [
+        { label: '取消' },
+        {
+          label: '保存新增', primary: true,
+          onClick: async (close) => {
+            const payload = collectPayload();
+            const result = await AP.post('/api/business/building-chain/add-building', payload);
+            close();
+            await refreshAfterBusinessEdit();
+            const warning = (result.warnings || []).join('；');
+            AP.toast(`已新增建筑等级：${result.level_key || payload.building.level_name}${warning ? '（' + warning + '）' : ''}`, 'success', { ms: 8000 });
+            return true;
+          },
+        },
+      ],
+    });
+    try {
+      spec = await AP.get('/api/business/building-level/form-spec');
+      specById = new Map(spec.associations.map((item) => [item.id, item]));
+      const baseHtml = [];
+      for (const field of spec.base.fields) {
+        if (field.hidden) continue;
+        baseHtml.push(await fieldHtml(field, 'bld-base-' + field.name, field.default));
+      }
+      const topHtml = `
+        <div class="form-grid">
+          <div class="field wide"><label class="field-label" for="bld-manual-key">新建筑等级 key *</label>
+            <input id="bld-manual-key" class="input mono" placeholder="cj_..." autocomplete="off"></div>
+          <div class="field wide"><label class="field-label">建筑链（固定）</label>
+            <div class="mono small">${esc(detail.key)}</div></div>
+        </div>`;
+      const textHtml = [];
+      for (const field of spec.text_fields || []) {
+        const id = 'bld-text-' + field.name;
+        textHtml.push(`<div class="field"><label class="field-label" for="${esc(id)}">${esc(field.label || field.name)}${field.required ? ' *' : ''}</label>
+          <input id="${esc(id)}" class="input" autocomplete="off"></div>`);
+      }
+      const assocHtml = spec.associations.map((assocSpec) => {
+        const minNote = assocSpec.min_rows ? `（至少 ${assocSpec.min_rows} 行）` : '';
+        return `<details class="card panel" style="margin-top:10px" ${assocSpec.id === 'culture_variants' ? 'open' : ''}>
+          <summary class="small" style="cursor:pointer">${esc(assocSpec.name_zh)}${esc(minNote)}</summary>
+          <div class="stack" style="gap:6px;margin-top:8px">
+            <div><button class="btn btn-sm" data-bld-assoc-add="${esc(assocSpec.id)}">添加${esc(assocSpec.name_zh)}行</button></div>
+            <div id="bld-rows-${esc(assocSpec.id)}"></div>
+          </div>
+        </details>`;
+      }).join('');
+      const bodyHtml = `<div class="stack" style="gap:12px;max-height:70vh;overflow:auto">
+        <div class="notice small">这里会一次填写建筑等级和全部关联。显示名会写入文化变体的标准名称 loc；短简介、风味文本、长描述会写入标准 loc key。文化变体至少一条；关联行按必填项校验，其余留空使用默认值。</div>
+        ${topHtml}
+        <div class="card panel"><div class="section-head"><div><h3 class="section-title" style="font-size:14px">显示文本</h3></div></div><div class="form-grid">${textHtml.join('')}</div></div>
+        <div class="card panel"><div class="section-head"><div><h3 class="section-title" style="font-size:14px">building_levels 字段</h3></div></div><div class="form-grid">${baseHtml.join('')}</div></div>
+        ${assocHtml}
+      </div>`;
+      modal.body.innerHTML = bodyHtml;
+      const saveButton = modal.overlay.querySelector('.modal-actions .btn-primary');
+      if (saveButton) saveButton.disabled = false;
+      modal.body.addEventListener('click', async (ev) => {
+        const add = ev.target.closest('[data-bld-assoc-add]');
+        if (add) {
+          const assocSpec = specById.get(add.dataset.bldAssocAdd);
+          if (assocSpec) await addAssociationRow(assocSpec, {});
+          return;
+        }
+        const remove = ev.target.closest('[data-bld-assoc-remove]');
+        if (remove) {
+          const rowEl = remove.closest('[data-bld-row]');
+          const assocSpec = rowEl ? specById.get(rowEl.dataset.bldRow) : null;
+          if (!assocSpec) return;
+          const holder = rowEl.parentElement;
+          if (assocSpec.min_rows && holder.querySelectorAll(`[data-bld-row="${assocSpec.id}"]`).length <= assocSpec.min_rows) {
+            AP.toast(`${assocSpec.name_zh}至少保留 ${assocSpec.min_rows} 行`, 'error');
+            return;
+          }
+          rowEl.remove();
+        }
+      });
+      for (const assocSpec of spec.associations) {
+        if (assocSpec.min_rows) {
+          for (let i = 0; i < assocSpec.min_rows; i++) await addAssociationRow(assocSpec, {});
+        }
+      }
+    } catch (e) {
+      modal.body.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+    }
   }
 
   function findSection(detail, sectionId) {

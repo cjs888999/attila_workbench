@@ -115,7 +115,7 @@
         {"id": "in_encyclopedia", "name_zh": "是否进百科", "name_en": "In encyclopedia", "binding": {"kind": "column", "column": "in_encyclopedia"}}
       ],
       "sections": [
-        {"id": "levels", "name_zh": "建筑等级", "name_en": "Building levels", "relation": "building_levels.chain->building_chains.key", "table": "building_levels", "match": {"column": "chain", "source": {"kind": "column", "column": "key"}}, "columns": ["level_name", "level"], "display": {"kind": "column", "column": "level_name"}}
+        {"id": "levels", "name_zh": "建筑等级", "name_en": "Building levels", "relation": "building_levels.chain->building_chains.key", "table": "building_levels", "match": {"column": "chain", "source": {"kind": "column", "column": "key"}}, "columns": ["level_name", "level"], "display": {"kind": "column", "column": "level_name"}, "add_action": "building_chain_add_building", "add_label": "新增建筑"}
       ],
       "derived_sections": [
         {"id": "available_factions", "name_zh": "可使用该链的派系", "name_en": "Factions that can use this chain", "resolver": "chain_factions", "target_object": "factions", "columns": ["subculture", "category"]}
@@ -155,7 +155,7 @@
       "derived_sections": [
         {"id": "faction_trait_effects", "name_zh": "派系特性效果", "name_en": "Faction trait effects", "resolver": "faction_trait_effects", "target_object": "effects", "table": "effect_bundles_to_effects_junctions", "columns": ["effect_key", "effect_scope", "value", "advancement_stage"]},
         {"id": "faction_group_trait_effects", "name_zh": "文化/派系组特性效果", "name_en": "Culture / faction group trait effects", "resolver": "faction_group_trait_effects", "target_object": "effects", "table": "effect_bundles_to_effects_junctions", "columns": ["effect_key", "effect_scope", "value", "advancement_stage"]},
-        {"id": "available_building_chains", "name_zh": "可用建筑链", "name_en": "Available building chains", "resolver": "faction_chains", "target_object": "building_chains", "columns": ["chain_category", "building_superchain"]},
+        {"id": "available_building_chains", "name_zh": "可用建筑链", "name_en": "Available building chains", "resolver": "faction_chains", "target_object": "building_chains", "columns": ["chain_category", "building_superchain"], "add_action": "faction_add_building_chain", "add_label": "添加建筑链"},
         {"id": "faction_technology", "name_zh": "派系科技（当前战役）", "name_en": "Faction technologies (current campaign)", "resolver": "faction_technology", "target_object": "technologies", "table": "technology_nodes", "columns": ["technology_key", "category_label", "tier", "technology_node_set", "research_points_required", "cost_per_round"]}
       ]
     },
