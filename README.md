@@ -67,7 +67,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8765 -OpenBrowser
 - 设置页显示 `blender_available` 和解析后的 `blender_effective_path`；缺失时按钮禁用，仍可使用 Three.js 快速预览。
 - 后端端点 `POST /api/unitcard/render`，Blender worker 是 `wb/blender_unitcard.py`。
 - 「Blender 拍照」导出的 GLB 包含骨架层级、inverse bind 和 `JOINTS_0`/`WEIGHTS_0`；Blender 以 Armature 导入，武器/盾牌是骨骼子级，可在 Blender Pose Mode 继续调整。
-- 单位卡页可从当前兵种的动作片段选择动作和帧，并使用官方/正面/侧面镜头与官方/工作室/日光灯光预设。材质在 Blender 侧显式区分 UV1（Diffuse/Mask/Gloss/Decal）和 UV0（Normal），支持 VMD `mask0/1/2` 通道重映射；皮肤/头发/胡须/眼睛/牙齿不套队伍色 Mask。
+- 单位卡页默认使用固定站姿，也可从当前兵种的动作片段选择动作和帧，并使用官方/正面/侧面镜头与官方/工作室/日光灯光预设。材质在 Blender 侧显式区分 UV1（Diffuse/Mask/Gloss/Decal）和 UV0（Normal），支持 VMD `mask0/1/2` 通道重映射；皮肤/头发/胡须/眼睛/牙齿不套队伍色 Mask。
 
 ## 更多文档
 
@@ -155,7 +155,7 @@ The **Blender Snapshot** action on the **Unit Card** page uses Blender 4.5 LTS h
 - Settings shows `blender_available` and the resolved `blender_effective_path`; when Blender is missing the button is disabled, but Three.js quick preview still works.
 - Backend endpoint: `POST /api/unitcard/render`; the Blender worker is `wb/blender_unitcard.py`.
 - The GLB exported by **Blender Snapshot** contains the skeleton hierarchy, inverse bind data and `JOINTS_0`/`WEIGHTS_0`; Blender imports it as an Armature, with weapons/shields as child bones, so poses can be adjusted in Blender Pose Mode.
-- On the **Unit Card** page you can choose an action fragment and frame for the card pose, plus official/front/side camera presets and official/studio/sun lighting presets. The Blender worker explicitly uses UV1 for Diffuse/Mask/Gloss/Decal and UV0 for Normal, and supports VMD `mask0/1/2` channel remapping; skin, hair, beards, eyes and teeth are not tinted with faction colours.
+- On the **Unit Card** page the default is a fixed standing pose; you can also choose an action fragment and frame, plus official/front/side camera presets and official/studio/sun lighting presets. The Blender worker explicitly uses UV1 for Diffuse/Mask/Gloss/Decal and UV0 for Normal, and supports VMD `mask0/1/2` channel remapping; skin, hair, beards, eyes and teeth are not tinted with faction colours.
 
 ## More Documentation
 

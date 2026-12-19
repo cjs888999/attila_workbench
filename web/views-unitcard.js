@@ -18,7 +18,7 @@
         render: null, cardKey: '', token: 0,
         outputSignature: null,
         useMasks: true,
-        poseLabel: '',
+        poseLabel: 'standing',
         poseFrame: null,
         cameraPreset: 'official',
         lightingPreset: 'official',
@@ -86,7 +86,7 @@
       st.error = '';
       st.loading = false;
       st.token += 1;
-      st.poseLabel = '';
+      st.poseLabel = 'standing';
       st.poseFrame = null;
       AP.pushReturnState();
       await AP.go('unitcard', { keepReturnStack: true });
@@ -95,13 +95,13 @@
   };
 
   function renderEntry(root, st) {
-    AP.setHeader('单位卡生成', '生成单位卡', '动作姿态，游戏材质渲染并保存');
+    AP.setHeader('单位卡生成', '生成单位卡', '默认固定站姿，可选动作姿态、镜头与灯光');
     const prefill = S.business && S.business.typeId === 'units' ? (S.business.key || '') : '';
     root.innerHTML = `
       <div class="card panel">
         <div class="section-head">
           <div><h3 class="section-title">生成单位卡</h3>
-            <div class="section-sub">独立页面。可加载游戏动作片段作为卡面姿态；骑乘单位会把坐骑放到骑手下方，战犬/动物仍以静止模型放在人物旁边。</div></div>
+            <div class="section-sub">独立页面。默认使用固定站姿，也可选择游戏动作片段作为卡面姿势；骑乘单位会把坐骑放到骑手下方，战犬/动物仍以静止模型放在人物旁边。</div></div>
         </div>
         <div class="notice small">
           也可以从兵种详情页点击“生成单位卡”进入，会自动带入当前兵种和当前 variant 行。这里手动输入兵种 key 后加载。
@@ -127,7 +127,7 @@
         st.error = '';
         st.partVisible = {};
         st.partErrors = {};
-        st.poseLabel = '';
+        st.poseLabel = 'standing';
         st.poseFrame = null;
         renderPage(root, st);
         await loadPreview(root, st);
@@ -149,7 +149,7 @@
     AP.setHeader(
       '单位卡生成',
       preview ? `${preview.unit_key || st.key}` : (st.key || '生成单位卡'),
-      preview ? `动作姿态 · ${(preview.pose_selected && preview.pose_selected.name) || '固定站姿'} · ${preview.variant || ''}` : '动作姿态渲染',
+      preview ? `模型姿势 · ${(preview.pose_selected && preview.pose_selected.name) || '固定站姿'} · ${preview.variant || ''}` : '模型姿势渲染',
     );
     if (!preview) {
       root.innerHTML = `
@@ -171,6 +171,7 @@
     const companions = preview.companions || [];
     const currentCard = preview.card || {};
     const poseSelected = preview.pose_selected || null;
+    const poseIsStanding = !!(poseSelected && (poseSelected.standing || poseSelected.label === 'standing'));
     let poseOptions = (preview.pose_options || []).slice();
     if (poseSelected && !poseOptions.some((item) => item.label === poseSelected.label)) {
       poseOptions.unshift({ label: poseSelected.label, name: poseSelected.name || poseSelected.label });
@@ -206,7 +207,7 @@
         <div class="card panel unitcard-stage">
           <div class="section-head">
             <div><h3 class="section-title">完整兵模</h3>
-              <div class="section-sub">Three.js 交互预览（用于构图和部件显隐）；最终卡面请用 Blender 拍照。动作姿态来自当前兵种的动作片段，可在右侧选择动作和帧；身体有骨架和权重，主武器右手、盾牌左手、其余武器背后。官方镜头预设按身体取景，盾牌和长武器可能出框；正面/侧面预设会把盾牌一起纳入取景。滚轮可缩小，鼠标左键旋转、滚轮缩放、右键平移。</div></div>
+              <div class="section-sub">Three.js 交互预览（用于构图和部件显隐）；最终卡面请用 Blender 拍照。默认固定站姿，可在右侧切换为当前兵种的动作并选帧；身体有骨架和权重，主武器右手、盾牌左手、其余武器背后。官方镜头预设按身体取景，盾牌和长武器可能出框；正面/侧面预设会把盾牌一起纳入取景。滚轮可缩小，鼠标左键旋转、滚轮缩放、右键平移。</div></div>
           </div>
           <div class="unitcard-canvas-wrap" id="unitcard-canvas-wrap">
             <canvas id="unitcard-canvas"></canvas>
@@ -250,24 +251,28 @@
           </div>
           <div class="card panel">
             <div class="section-head"><div><h3 class="section-title">模型部件</h3>
-              <div class="section-sub">勾选要出现在卡面中的骑手部件。身体/衣服/头盔/头发没有 attach_point，会随骨架摆成所选动作姿态；主武器在右手、盾牌在左手，其余武器/弹药挂背后。坐骑/战犬来自单独的 mounts/animal VMD，坐骑放到骑手下方，动物放在人物旁边，不在本列表的骑手部件中。Blender 最终渲染使用带骨架和权重的 GLB。</div></div></div>
+              <div class="section-sub">勾选要出现在卡面中的骑手部件。身体/衣服/头盔/头发没有 attach_point，默认按固定站姿摆放，选择动作后随骨架摆成所选姿势；主武器在右手、盾牌在左手，其余武器/弹药挂背后。坐骑/战犬来自单独的 mounts/animal VMD，坐骑放到骑手下方，动物放在人物旁边，不在本列表的骑手部件中。Blender 最终渲染使用带骨架和权重的 GLB。</div></div></div>
             <div class="unitcard-parts">${partsHtml || '<div class="empty-state">没有解析到部件。</div>'}</div>
           </div>
           <div class="card panel">
-            <div class="section-head"><div><h3 class="section-title">动作姿态</h3>
-              <div class="section-sub">从当前兵种的动作片段中选择卡面姿势；拖动帧可改变动作中的时间点。动作只用于本次静态卡面，不写回游戏动画或动作表。</div></div></div>
+            <div class="section-head"><div><h3 class="section-title">模型姿势</h3>
+              <div class="section-sub">默认使用固定站姿；需要时从当前兵种的动作片段中选择动作并拖动帧。姿势只用于本次静态卡面，不写回游戏动画或动作表。</div></div></div>
             ${poseSelected ? `
               <div class="field">
-                <label class="field-label" for="unitcard-pose-label">动作</label>
+                <label class="field-label" for="unitcard-pose-label">姿势</label>
                 <select id="unitcard-pose-label" class="input">${poseOptionsHtml}</select>
               </div>
-              <div class="field">
-                <label class="field-label" for="unitcard-pose-frame">帧 <span id="unitcard-pose-frame-value">${Number(poseSelected.frame || 0)}</span> / ${poseFrameMax}</label>
-                <input id="unitcard-pose-frame" type="range" min="0" max="${poseFrameMax}" step="1" value="${Number(poseSelected.frame || 0)}" style="width:100%">
-              </div>
-              <div class="kv"><div class="kv-key">动作来源</div><div class="kv-val mono small">${esc(poseSelected.anim || '')}</div></div>
-              <div class="kv"><div class="kv-key">动作片段</div><div class="kv-val mono small">${esc(poseSelected.fragment || '—')}</div></div>
-              <div class="kv"><div class="kv-key">播放信息</div><div class="kv-val small">${Number(poseSelected.fps || 0).toFixed(1)} fps · ${AP.fmtCount(poseSelected.frame_count || 0)} 帧 · ${Number(poseSelected.play_time || 0).toFixed(2)} s</div></div>
+              ${poseIsStanding ? `
+                <div class="notice small">当前为固定站姿（手臂下垂、手指收拢）。选择动作后可拖动帧选择动作时刻。</div>
+              ` : `
+                <div class="field">
+                  <label class="field-label" for="unitcard-pose-frame">帧 <span id="unitcard-pose-frame-value">${Number(poseSelected.frame || 0)}</span> / ${poseFrameMax}</label>
+                  <input id="unitcard-pose-frame" type="range" min="0" max="${poseFrameMax}" step="1" value="${Number(poseSelected.frame || 0)}" style="width:100%">
+                </div>
+                <div class="kv"><div class="kv-key">动作来源</div><div class="kv-val mono small">${esc(poseSelected.anim || '')}</div></div>
+                <div class="kv"><div class="kv-key">动作片段</div><div class="kv-val mono small">${esc(poseSelected.fragment || '—')}</div></div>
+                <div class="kv"><div class="kv-key">播放信息</div><div class="kv-val small">${Number(poseSelected.fps || 0).toFixed(1)} fps · ${AP.fmtCount(poseSelected.frame_count || 0)} 帧 · ${Number(poseSelected.play_time || 0).toFixed(2)} s</div></div>
+              `}
             ` : `<div class="notice warn small">${esc(preview.pose_error || '当前兵种没有可用的动作片段，使用固定站姿。')}</div>`}
             ${preview.pose_error && poseSelected ? `<div class="notice warn small">${esc(preview.pose_error)}</div>` : ''}
           </div>
@@ -319,7 +324,7 @@
               </div>
             </div>
             <div class="notice small" style="margin-top:8px">
-              动作姿态取自当前兵种的动作片段，切换动作或帧会重新载入场景；未找到可用动作时使用固定站姿。主武器右手、盾牌左手（无盾则左手空着）、其余武器/弹药背后；坐骑置于骑手下方、战犬站在人物旁边。Blender 拍照使用当前视角与部件显隐；调整后请重新渲染。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
+              默认使用固定站姿；选择动作后取自当前兵种的动作片段，切换动作或帧会重新载入场景。主武器右手、盾牌左手（无盾则左手空着）、其余武器/弹药背后；坐骑置于骑手下方、战犬站在人物旁边。Blender 拍照使用当前视角与部件显隐；调整后请重新渲染。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
             </div>
           </div>
         </div>
@@ -332,6 +337,7 @@
       st.error = '';
       st.partVisible = {};
       st.partErrors = {};
+      st.poseLabel = 'standing';
       st.poseFrame = null;
       renderPage(root, st);
       await loadPreview(root, st);
@@ -438,9 +444,11 @@
       st.cardKey = cardKeyFor(data.unit_key);
       if (data.pose_selected) {
         st.poseLabel = data.pose_selected.label || '';
-        st.poseFrame = Number(data.pose_selected.frame) || 0;
+        st.poseFrame = data.pose_selected.standing
+          ? null
+          : (Number(data.pose_selected.frame) || 0);
       } else {
-        st.poseLabel = '';
+        st.poseLabel = 'standing';
         st.poseFrame = null;
       }
       st.loading = false;

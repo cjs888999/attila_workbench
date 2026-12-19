@@ -61,6 +61,9 @@ CARD_POSE_LABEL_ORDER = (
     "RIDER_COMBAT_READY", "RIDER_CHARGE", "RIDER_STAND",
 )
 
+CARD_POSE_STANDING_LABEL = "standing"
+CARD_POSE_STANDING_NAME = "固定站姿（默认）"
+
 CARD_POSE_LABEL_NAMES = {
     "AIM": "瞄准",
     "SHOOT_READY": "射击准备",
@@ -7327,17 +7330,21 @@ class Workbench:
         else:
             preferred = ("ATTACK_1", "COMBAT_READY", "ATTACK_2", "STAND")
 
-        options = []
+        allowed_options = []
         for label in CARD_POSE_LABEL_ORDER:
             if label not in labels:
                 continue
             if mounted:
                 if label.startswith("RIDER_") or label == "STAND":
-                    options.append(label)
+                    allowed_options.append(label)
             elif not label.startswith("RIDER_"):
+                allowed_options.append(label)
+        if not allowed_options:
+            allowed_options = [label for label in CARD_POSE_LABEL_ORDER if label in labels]
+        options = []
+        for label in list(preferred) + allowed_options:
+            if label in allowed_options and label not in options:
                 options.append(label)
-        if not options:
-            options = [label for label in CARD_POSE_LABEL_ORDER if label in labels]
         return {
             "labels": labels,
             "preferred": list(preferred),
@@ -7354,9 +7361,6 @@ class Workbench:
         requested_label = str(requested_label or "").strip()
         if requested_label and requested_label in labels:
             candidates.append(requested_label)
-        for label in list(pose_context.get("preferred") or []) + list(pose_context.get("options") or []):
-            if label in labels and label not in candidates:
-                candidates.append(label)
         for label in candidates:
             entry = labels.get(label) or {}
             anim_path = str(entry.get("anim") or "")
@@ -7420,10 +7424,13 @@ class Workbench:
                     "anim": anim_path,
                     "fragment": entry.get("fragment") or "",
                     "requested": bool(requested_label and label == requested_label),
+                    "standing": False,
                 },
                 "error": "",
             }
-        return {"pose": None, "selected": None, "error": "没有找到可用的动作姿态"}
+        if requested_label:
+            return {"pose": None, "selected": None, "error": "没有找到可用的动作姿态：%s" % requested_label}
+        return {"pose": None, "selected": None, "error": "没有指定动作姿态"}
 
     def unit_card_preview(self, object_type: str, key: str,
                           row_key: str | None = None, pose_label: str = "",
@@ -7459,23 +7466,43 @@ class Workbench:
                 raise ValueError("解析骨架失败：%s" % exc)
             standing = skeleton_tools.standing_pose(skeleton)
             pose_context = {"labels": {}, "preferred": [], "options": []}
-            pose_selected = None
+            standing_selected = {
+                "label": CARD_POSE_STANDING_LABEL,
+                "name": CARD_POSE_STANDING_NAME,
+                "frame": 0,
+                "frame_count": 0,
+                "fps": 0.0,
+                "play_time": 0.0,
+                "anim": "",
+                "fragment": "",
+                "requested": False,
+                "standing": True,
+            }
+            pose_selected = standing_selected
             pose_error = ""
+            pose = standing
+            requested_pose = str(pose_label or "").strip()
             try:
                 pose_context = self._unit_card_pose_context(view, action, land_row)
-                pose_result = self._unit_card_select_pose(
-                    view, pose_context, skeleton, pose_label, frame,
-                )
-                if pose_result.get("pose"):
-                    pose = pose_result["pose"]
-                    pose_selected = pose_result["selected"]
-                    pose_error = ""
-                else:
-                    pose = standing
-                    pose_error = pose_result.get("error") or ""
+                if requested_pose and requested_pose != CARD_POSE_STANDING_LABEL:
+                    if requested_pose not in (pose_context.get("labels") or {}):
+                        pose_error = "没有这个动作：%s" % requested_pose
+                    else:
+                        pose_result = self._unit_card_select_pose(
+                            view, pose_context, skeleton, requested_pose, frame,
+                        )
+                        if pose_result.get("pose"):
+                            pose = pose_result["pose"]
+                            pose_selected = pose_result["selected"]
+                            pose_error = ""
+                        else:
+                            pose_error = pose_result.get("error") or ""
             except Exception as exc:
                 pose = standing
+                pose_selected = standing_selected
                 pose_error = "读取动作姿态失败：%s" % exc
+            if not (pose_context.get("options") or []) and not pose_error:
+                pose_error = "当前兵种没有可用的动作片段，使用固定站姿。"
             world = pose.get("world_by_name") or {}
             skeleton_bones = []
             for index, bone in enumerate(skeleton.get("bones") or []):
@@ -7555,7 +7582,10 @@ class Workbench:
             "skeleton": skeleton_name,
             "skeleton_bones": skeleton_bones,
             "pose": (pose_selected or {}).get("label") or "standing",
-            "pose_options": [
+            "pose_options": [{
+                "label": CARD_POSE_STANDING_LABEL,
+                "name": CARD_POSE_STANDING_NAME,
+            }] + [
                 {
                     "label": label,
                     "name": CARD_POSE_LABEL_NAMES.get(label, label),
