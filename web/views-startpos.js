@@ -153,6 +153,26 @@
     </div>`;
   }
 
+  function sourceTemplateHtml(source) {
+    if (!source) {
+      return '<div class="faint small">还没有抽取源表包。抽取后会得到一个包含 db/start_pos_* 和 victory_objectives.txt 的模板源包；它来自游戏当前 startpos，不能反推当前工程里的新增派系。</div>';
+    }
+    const files = Array.isArray(source.files) ? source.files : [];
+    return `<div class="notice success small">
+      <div><b>最近抽取的 startpos 源表包</b> <span class="tag info">${esc(source.campaign || '')}</span></div>
+      <div class="startpos-state-line">路径：<span class="mono">${esc(source.path || '')}</span></div>
+      <div class="startpos-state-line">文件数：${esc(AP.fmtCount(source.file_count || 0))} · 大小：${esc(AP.fmtBytes(source.size || 0))} · 抽取时间：${esc(source.extracted_at || '')}</div>
+      ${source.warning ? `<div class="notice warn small" style="margin-top:6px">${esc(source.warning)}</div>` : ''}
+      <div class="toolbar" style="margin-top:8px">
+        <button class="btn btn-sm" data-startpos-use-source="${esc(source.path || '')}">把此路径填入源包输入框</button>
+        <span class="faint small">开始生成前仍需手动复制到游戏 data 目录。</span>
+      </div>
+      ${files.length ? `<details style="margin-top:6px"><summary class="small">查看源表文件（${AP.fmtCount(files.length)}）</summary>
+        <div class="mono small faint" style="word-break:break-all;margin-top:4px">${files.slice(0, 40).map((f) => esc(f)).join('<br>')}${files.length > 40 ? `<br>…还有 ${AP.fmtCount(files.length - 40)} 个` : ''}</div>
+      </details>` : ''}
+    </div>`;
+  }
+
   async function renderStartpos(root) {
     try { await AP.refreshProjectSession(); } catch (_) { /* 页面仍可用于校验和生成 */ }
     const st = state();
@@ -207,6 +227,20 @@
           <div class="toolbar"><button class="btn btn-sm" data-startpos-refresh>刷新状态</button></div>
         </div>
         ${currentFilesHtml(status)}
+      </div>
+
+      <div class="card panel" style="margin-top:12px">
+        <div class="section-head">
+          <div><h3 class="section-title">startpos 源表包抽取</h3>
+            <div class="section-sub">从游戏当前 startpos 抽取 start_pos_* 源表和 victory_objectives.txt，作为模板派生/重新生成的起点。</div></div>
+          <div class="toolbar">
+            <button class="btn btn-sm" data-startpos-extract-source ${active || st.busy ? 'disabled' : ''}>抽取源表包</button>
+          </div>
+        </div>
+        <div class="notice small">
+          抽取结果保存在工作台缓存目录，不会写入游戏 data，也不会修改当前工程。抽取内容取决于游戏当前加载的 startpos/mod；如果游戏当前 startpos 里没有某个派系，源表里也不会有。
+        </div>
+        <div style="margin-top:10px">${sourceTemplateHtml(status.source_template)}</div>
       </div>
 
       <div class="card panel" style="margin-top:12px">
@@ -319,6 +353,19 @@
         }
       }
     };
+    const extractSourceBtn = root.querySelector('[data-startpos-extract-source]');
+    if (extractSourceBtn) {
+      extractSourceBtn.addEventListener('click', () => runAction(extractSourceBtn, async () => {
+        const result = await AP.post('/api/startpos/extract-source', { campaign: st.campaign });
+        AP.toast(`已抽取 startpos 源表包（${AP.fmtCount(result.file_count || 0)} 个文件）`, 'success', { ms: 6000 });
+      }));
+    }
+    root.querySelectorAll('[data-startpos-use-source]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        st.packPath = btn.dataset.startposUseSource || '';
+        try { await renderStartpos(root); } catch (_) {}
+      });
+    });
     const validateBtn = root.querySelector('[data-startpos-validate]');
     if (validateBtn) {
       validateBtn.addEventListener('click', () => runAction(validateBtn, async () => {

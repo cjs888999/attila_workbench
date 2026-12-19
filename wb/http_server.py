@@ -376,6 +376,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/startpos/validate":
                 self.send_json(wb.startpos_validate(
                     str(body.get("pack_path", "")), str(body.get("campaign", "main_attila"))))
+            elif path == "/api/startpos/extract-source":
+                self.send_json(wb.startpos_extract_source(
+                    str(body.get("campaign", "main_attila"))))
             elif path == "/api/startpos/start":
                 self.send_json(wb.startpos_start(
                     str(body.get("pack_path", "")), str(body.get("campaign", "main_attila"))))

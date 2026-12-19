@@ -356,6 +356,7 @@ class Workbench:
         self._model_cache_lock = threading.RLock()
         self._startpos_state: dict | None = None
         self._startpos_result: dict | None = None
+        self._startpos_source_result: dict | None = None
         try:
             self._ensure_mod_load_list()
         except Exception:
@@ -4797,7 +4798,71 @@ class Workbench:
             "game_running": self._startpos_game_running(),
             "state": self._startpos_public_state(),
             "result": self._startpos_public_result(),
+            "source_template": dict(self._startpos_source_result) if self._startpos_source_result else None,
         }
+
+    def startpos_extract_source(self, campaign: str = "main_attila") -> dict:
+        """把游戏当前 startpos 的源表抽到一个新的 pack，供模板派生使用。"""
+        self._startpos_guard_idle()
+        campaign = self._startpos_require_campaign(campaign)
+        paths = self._startpos_paths(campaign)
+        cache_dir = paths.get("cache_dir")
+        if cache_dir is None:
+            raise ValueError("缺少 startpos 缓存目录")
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        out_path = cache_dir / (
+            "startpos_source_%s_%s_%s.pack"
+            % (campaign, time.strftime("%Y%m%d_%H%M%S"), os.urandom(3).hex())
+        )
+        with self.rpfm.op_lock:
+            self.rpfm.ensure_running()
+            session = self.rpfm.session()
+            pack_key = ""
+            try:
+                session.call_tool("set_game", {"game": "attila"}, timeout=300)
+                session.call_tool("close_all_packs", {}, timeout=120)
+                ok, pack = session.call_tool("new_pack", {"name": out_path.name}, timeout=120)
+                if not ok:
+                    raise ValueError("创建 startpos 源表包失败：%s" % pack)
+                pack_key = str((pack or {}).get("key") or "")
+                if not pack_key:
+                    raise ValueError("RPFM 没有返回新建源表包 key")
+                ok, extracted = session.call_tool(
+                    "extract_startpos_tables",
+                    {"campaign": campaign, "pack": pack_key}, timeout=600,
+                )
+                if not ok:
+                    raise ValueError("抽取 startpos 源表失败：%s" % extracted)
+                job = extracted.get("job") if isinstance(extracted, dict) else None
+                job_result = self._startpos_wait_job(session, job, 300)
+                files = []
+                if isinstance(job_result, dict):
+                    inner = job_result.get("result")
+                    if isinstance(inner, dict):
+                        files = list(inner.get("edited") or [])
+                ok, saved = session.call_tool(
+                    "save_pack", {"pack": pack_key, "path": str(out_path)}, timeout=300,
+                )
+                if not ok:
+                    raise ValueError("保存 startpos 源表包失败：%s" % saved)
+                file_count = int((saved or {}).get("file_count") or len(files))
+                result = {
+                    "campaign": campaign,
+                    "path": str(out_path),
+                    "file_count": file_count,
+                    "files": files,
+                    "size": out_path.stat().st_size if out_path.is_file() else 0,
+                    "extracted_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "contains_current_project_changes": False,
+                    "warning": (
+                        "源表包来自游戏当前 startpos（受当前加载 mod/startpos 影响），不包含当前工程尚未生成的新派系；"
+                        "请先核对它确实包含需要作为模板的派系。使用前需手动复制到游戏 data。"
+                    ),
+                }
+                self._startpos_source_result = result
+                return dict(result)
+            finally:
+                self._startpos_close_packs(session, pack_key)
 
     def startpos_validate(self, pack_path: str, campaign: str = "main_attila") -> dict:
         self._startpos_guard_idle()
