@@ -1788,6 +1788,7 @@
         <span class="faint small">${session.open_project_id ? '显示当前打开工程的叠加结果和来源；未改动字段仍显示原 pack。' : '当前未打开工程，显示快照数据；开启工程后可在此直接编辑。'}</span>
         <span class="spacer"></span>
         ${type.id === 'factions' ? '<button class="btn btn-sm" id="biz-tech-tree">打开科技树</button>' : ''}
+        ${type.id === 'building_chains' ? `<button class="btn btn-sm" id="biz-clone-building-chain" ${session && session.edit_ready ? '' : 'disabled'} title="${session && session.edit_ready ? '克隆当前建筑链的全部等级和关联数据' : '请先在工程页打开工程并选择当前编辑层'}">克隆为新链</button>` : ''}
         <button class="btn btn-sm" id="biz-export-detail">导出 Excel</button>
         <button class="btn btn-sm" data-nav="projects">工程页</button>
       </div>
@@ -1832,6 +1833,10 @@
     bindModelCard(root, b, detail, modelInfo);
     if (mountInfo && mountState) {
       bindModelCard(root, mountState, detail, mountInfo, 'biz-mount-model-card');
+    }
+    const cloneChainBtn = root.querySelector('#biz-clone-building-chain');
+    if (cloneChainBtn) {
+      cloneChainBtn.addEventListener('click', () => openBuildingChainCloneWholeModal(detail, b));
     }
     bindUnitActionCard(root, b, detail, modelInfo);
     bindCampaignSelect(root, b);
@@ -2367,6 +2372,51 @@
       });
     }
     await loadOptions('');
+  }
+
+  async function openBuildingChainCloneWholeModal(detail, b) {
+    const levels = ((findSection(detail, 'levels') || {}).items || []).length;
+    const modal = AP.showModal({
+      title: `克隆建筑链：${detail.display || detail.key}`,
+      subtitle: `源建筑链：${detail.key}`,
+      wide: true,
+      html: `<div class="stack" style="gap:10px">
+        <div class="notice small">
+          复制当前链的完整等级、等级关联数据、链槽位、链效果、可用性集合和 loc；新等级 key = 前缀 + 源等级 key。新链沿用同一超级建筑链；源链的可用性集合成员会复制给新链。
+        </div>
+        <div class="form-grid">
+          <div class="field wide"><label class="field-label">源建筑链</label><div class="mono small">${esc(detail.key)} · ${esc(levels)} 个等级</div></div>
+          <div class="field"><label class="field-label" for="bld-chain-clone-key">新建筑链 key *</label>
+            <input id="bld-chain-clone-key" class="input mono" placeholder="cj_..." autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="bld-chain-clone-name">新建筑链显示名 *</label>
+            <input id="bld-chain-clone-name" class="input" value="${esc(detail.display || '')}" autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="bld-chain-clone-prefix">等级 key 前缀 *</label>
+            <input id="bld-chain-clone-prefix" class="input mono" value="cj_" autocomplete="off">
+            <div class="field-hint">新等级 key = 前缀 + 源等级 key；发生冲突会拒绝保存。</div></div>
+        </div>
+      </div>`,
+      actions: [
+        { label: '取消' },
+        {
+          label: '克隆整条链', primary: true,
+          onClick: async (close) => {
+            const newKey = modal.body.querySelector('#bld-chain-clone-key').value.trim();
+            const name = modal.body.querySelector('#bld-chain-clone-name').value.trim();
+            const prefix = modal.body.querySelector('#bld-chain-clone-prefix').value.trim();
+            if (!newKey) throw new Error('请填写新建筑链 key');
+            if (!name) throw new Error('请填写新建筑链显示名');
+            if (!prefix) throw new Error('请填写等级 key 前缀');
+            const result = await AP.post('/api/business/building-chain/clone', {
+              source_chain: detail.key, chain: newKey, display_name: name, level_prefix: prefix,
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            AP.toast(`已克隆建筑链：${result.chain || newKey}（${AP.fmtCount(result.levels)} 个等级）`, 'success', { ms: 7000 });
+            return true;
+          },
+        },
+      ],
+    });
   }
 
   async function openBuildingChainManualModal(detail, b) {

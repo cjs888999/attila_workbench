@@ -427,6 +427,12 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("chain", "")), str(body.get("mode", "")),
                     body, note=body.get("note"),
                 ))
+            elif path == "/api/business/building-chain/clone":
+                self.send_json(wb.building_chain_clone(
+                    str(body.get("source_chain", "")), str(body.get("chain", "")),
+                    str(body.get("display_name", "")), str(body.get("level_prefix", "")),
+                    note=body.get("note"),
+                ))
             elif path == "/api/model/slot/apply":
                 self.send_json(wb.model_slot_apply(
                     str(body.get("type", "")), str(body.get("key", "")),

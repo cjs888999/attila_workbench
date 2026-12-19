@@ -2444,6 +2444,249 @@ class Workbench:
             "warnings": warnings, "changes": result.get("changes") or [],
         }
 
+    def building_chain_clone(self, source_chain: str, new_chain: str,
+                             display_name: str = "", level_prefix: str = "cj_",
+                             note: str | None = None) -> dict:
+        """克隆一条建筑链及其全部等级/关联数据。"""
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        layer_id = session.get("current_layer_id")
+        _project_id, sid, conns, svc, _meta = self._business_context(active_id)
+        try:
+            source_chain = str(source_chain or "").strip()
+            new_chain = str(new_chain or "").strip()
+            level_prefix = str(level_prefix or "").strip() or "cj_"
+            if not source_chain or not new_chain:
+                raise ValueError("缺少源建筑链或新建筑链 key")
+            source_row = svc.resolver._row("building_chains", source_chain)
+            if not source_row:
+                raise KeyError("源建筑链不存在：%s" % source_chain)
+            if svc.resolver._row("building_chains", new_chain):
+                raise ValueError("目标建筑链 key 已存在：%s" % new_chain)
+            if not display_name:
+                display_name = svc.resolver._display_for(svc.get_object("building_chains"), source_row)
+            display_name = str(display_name or "").strip()
+            if not display_name:
+                raise ValueError("请填写新建筑链显示名")
+            source_levels = [
+                row for row in svc.resolver._rows("building_levels")
+                if str((row.get("data") or {}).get("chain") or "") == source_chain
+            ]
+            if not source_levels:
+                raise ValueError("源建筑链没有建筑等级")
+            all_level_keys = {
+                str(row.get("row_key") or (row.get("data") or {}).get("level_name") or "")
+                for row in svc.resolver._rows("building_levels")
+            }
+            level_map = {}
+            for row in source_levels:
+                data = row.get("data") or {}
+                source_level = str(data.get("level_name") or row.get("row_key") or "")
+                if not source_level:
+                    continue
+                new_level = level_prefix + source_level
+                if new_level in all_level_keys:
+                    raise ValueError("新等级 key 已存在：%s" % new_level)
+                if new_level in level_map.values():
+                    raise ValueError("新等级 key 重复：%s" % new_level)
+                level_map[source_level] = new_level
+            if not level_map:
+                raise ValueError("源建筑链没有可克隆的等级 key")
+
+            changes = []
+            warnings = []
+            changes.append({
+                "kind": "db", "operation": "insert", "table_name": "building_chains",
+                "values": dict(source_row.get("data") or {}, key=new_chain),
+            })
+
+            def clone_chain_rows(table, field, mutate=None):
+                for row in svc.resolver._rows(table):
+                    data = dict(row.get("data") or {})
+                    if str(data.get(field) or "") != source_chain:
+                        continue
+                    data[field] = new_chain
+                    if mutate:
+                        mutate(data)
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": table, "values": data,
+                    })
+
+            clone_chain_rows("building_chain_to_slots", "chain")
+            clone_chain_rows("effect_bonus_value_building_chain_junctions", "building_chain")
+            clone_chain_rows("building_chain_availability_sets", "building_chain")
+
+            for row in svc.resolver._rows("building_set_to_building_junctions"):
+                data = dict(row.get("data") or {})
+                hit = False
+                chain_value = str(data.get("building_chain") or "")
+                level_value = str(data.get("building_level") or "")
+                if chain_value == source_chain:
+                    data["building_chain"] = new_chain
+                    hit = True
+                if level_value in level_map:
+                    data["building_level"] = level_map[level_value]
+                    hit = True
+                if hit:
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": "building_set_to_building_junctions", "values": data,
+                    })
+
+            next_unique = max(
+                [int((row.get("data") or {}).get("unique_index") or 0)
+                 for row in svc.resolver._rows("building_levels")] or [0]
+            ) + 1
+            for row in source_levels:
+                data = dict(row.get("data") or {})
+                source_level = str(data.get("level_name") or "")
+                data["level_name"] = level_map[source_level]
+                data["chain"] = new_chain
+                data["unique_index"] = next_unique
+                next_unique += 1
+                changes.append({
+                    "kind": "db", "operation": "insert",
+                    "table_name": "building_levels", "values": data,
+                })
+
+            bua_next = max(
+                [int((row.get("data") or {}).get("key") or 0)
+                 for row in svc.resolver._rows("building_units_allowed")] or [0]
+            ) + 1
+            garrison_next = max(
+                [int((row.get("data") or {}).get("id") or 0)
+                 for row in svc.resolver._rows("building_level_armed_citizenry_junctions")] or [0]
+            ) + 1
+            display_keys = {
+                str((row.get("data") or {}).get("key") or "")
+                for row in svc.resolver._rows("campaign_settlement_display_building_ids")
+            }
+            for table, field, key_field in (
+                ("building_culture_variants", "building", None),
+                ("building_effects_junction", "building", None),
+                ("building_units_allowed", "building", "key"),
+                ("building_level_required_technology_junctions", "building_level_key", None),
+                ("building_level_armed_citizenry_junctions", "building_level", "id"),
+                ("building_requirement_group_junctions", "building_level", None),
+                ("campaign_settlement_display_building_ids", "building_level_key", "key"),
+            ):
+                for row in svc.resolver._rows(table):
+                    old = row.get("data") or {}
+                    source_level = str(old.get(field) or "")
+                    if source_level not in level_map:
+                        continue
+                    data = dict(old)
+                    new_level = level_map[source_level]
+                    data[field] = new_level
+                    if table == "building_culture_variants":
+                        for loc_field in ("description", "short_description", "flavour"):
+                            value = data.get(loc_field)
+                            if isinstance(value, str) and source_level in value:
+                                data[loc_field] = value.replace(source_level, new_level)
+                    if table == "building_units_allowed":
+                        data[key_field] = bua_next
+                        bua_next += 1
+                    if table == "building_level_armed_citizenry_junctions":
+                        data[key_field] = garrison_next
+                        garrison_next += 1
+                    if table == "campaign_settlement_display_building_ids":
+                        old_key = str(data.get(key_field) or "")
+                        candidate = old_key
+                        for token in sorted(level_map, key=len, reverse=True):
+                            if token in candidate:
+                                candidate = candidate.replace(token, level_map[token])
+                        if not candidate or candidate == old_key or candidate in display_keys:
+                            candidate = new_level + "_display"
+                            suffix = 2
+                            while candidate in display_keys:
+                                candidate = new_level + "_display_%d" % suffix
+                                suffix += 1
+                        display_keys.add(candidate)
+                        data[key_field] = candidate
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": table, "values": data,
+                    })
+
+            for table in ("building_upgrades_junction", "building_downgrade_junctions"):
+                for row in svc.resolver._rows(table):
+                    data = dict(row.get("data") or {})
+                    old_from = str(data.get("from") or "")
+                    old_to = str(data.get("to") or "")
+                    if old_from not in level_map or old_to not in level_map:
+                        continue
+                    data["from"] = level_map[old_from]
+                    data["to"] = level_map[old_to]
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": table, "values": data,
+                    })
+
+            tokens = dict(level_map)
+            tokens[source_chain] = new_chain
+            token_list = sorted(tokens, key=len, reverse=True)
+            loc_items = {}
+            for token in token_list:
+                page = 0
+                while True:
+                    page_items = self.loc_list(q=token, limit=500, offset=page)
+                    for item in page_items.get("items") or []:
+                        loc_key = str(item.get("key") or "")
+                        if token in loc_key:
+                            loc_items[loc_key] = item.get("text", "")
+                    page += 500
+                    if page >= int(page_items.get("total") or 0):
+                        break
+            loc_changes = {}
+            for loc_key, text in loc_items.items():
+                new_loc_key = loc_key
+                for token in token_list:
+                    if token in new_loc_key:
+                        new_loc_key = new_loc_key.replace(token, tokens[token])
+                if new_loc_key != loc_key:
+                    loc_changes[new_loc_key] = text
+            chain_name_key = "building_chains_encyclopedia_name_" + new_chain
+            chain_tip_key = "building_chains_chain_tooltip_" + new_chain
+            loc_changes[chain_name_key] = display_name
+            if chain_tip_key in loc_changes:
+                loc_changes[chain_tip_key] = display_name
+            for loc_key, text in loc_changes.items():
+                if svc.resolver._loc(loc_key) is not None:
+                    continue
+                changes.append({
+                    "kind": "loc", "operation": "insert",
+                    "key": loc_key, "new_text": str(text or ""),
+                })
+
+            operation = {
+                "kind": "building_chain_clone",
+                "name": "克隆建筑链：%s → %s" % (source_chain, new_chain),
+                "source_type": "manual",
+                "source_detail": "building_chains / %s / clone" % source_chain,
+                "target": {
+                    "type": "building_chain", "source_chain": source_chain,
+                    "chain": new_chain, "levels": len(level_map),
+                },
+                "note": str(note or "").strip(),
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+        if not changes:
+            raise ValueError("没有可写入的建筑链克隆改动")
+        result = self.projects.add_changes(
+            active_id, int(layer_id), changes, operation=operation,
+        )
+        return {
+            "snapshot": sid, "project_id": active_id, "layer_id": int(layer_id),
+            "operation_id": result.get("operation_id"), "revision": result.get("revision"),
+            "source_chain": source_chain, "chain": new_chain,
+            "display_name": display_name, "level_prefix": level_prefix,
+            "levels": len(level_map), "warnings": warnings,
+            "changes": result.get("changes") or [],
+        }
+
     def table_rows(self, name: str, q: str = "", limit: int = 100, offset: int = 0) -> dict:
         limit = max(1, min(int(limit), 500))
         offset = max(0, int(offset))
