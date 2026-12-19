@@ -4245,6 +4245,18 @@ class Workbench:
         def path_text(part):
             return " ".join(str(item) for item in (part.get("slot_path") or [])).casefold()
 
+        def is_missile_part(part):
+            return (
+                str(part.get("weapon_kind") or "").casefold() == "missile"
+                or str(part.get("weapon_type") or "").casefold() in model_tools.MISSILE_WEAPON_TYPES
+            )
+
+        def is_melee_part(part):
+            return (
+                str(part.get("weapon_kind") or "").casefold() == "melee"
+                or str(part.get("weapon_type") or "").casefold() in model_tools.MELEE_WEAPON_TYPES
+            )
+
         weapon_parts = [
             part for part in parts
             if "shield" not in path_text(part) and (
@@ -4254,12 +4266,12 @@ class Workbench:
         main = None
         if str(action.get("primary_missile_weapon") or ""):
             main = next(
-                (part for part in weapon_parts if part.get("weapon_kind") == "missile"),
+                (part for part in weapon_parts if is_missile_part(part) and part.get("weapon_type") != "ammo"),
                 None,
             )
         if main is None:
             main = next(
-                (part for part in weapon_parts if part.get("weapon_kind") == "melee"),
+                (part for part in weapon_parts if is_melee_part(part)),
                 None,
             )
         if main is None:
@@ -4287,17 +4299,68 @@ class Workbench:
                 part["role_label"] = ""
         return parts
 
+    def _unit_card_companions(self, view, info: dict) -> list[dict]:
+        """解析会随单位卡一起出现的坐骑和动物（只用于卡面拼装）。
+
+        单位顶层 VMD 只描述骑手；坐骑外观来自 mounts.variant，动物（战犬）
+        来自 land_units.animal 对应的 animal_<animal>.variantmeshdefinition。
+        这些部件在卡面里保持模型的静止站姿，放在人物旁边，不参与骑手骨架蒙皮。
+        """
+        action = info.get("action") or {}
+        companions = []
+        mount_key = str(action.get("mount_key") or "").strip()
+        if mount_key:
+            mount_row = (self._view_table_rows(view, "mounts") or {}).get(mount_key) or {}
+            mount_variant = str(mount_row.get("variant") or "").strip()
+            if mount_variant:
+                mount_path = model_tools.vmd_path_for_variant(mount_variant)
+                mount_parts = self._unit_card_resolve_parts(view, mount_path)
+                if mount_parts:
+                    mount_type = str(action.get("mount_type") or "").strip().casefold()
+                    names = {"horse": "战马", "camel": "骆驼", "elephant": "战象"}
+                    companions.append({
+                        "kind": "mount",
+                        "name": names.get(mount_type, "坐骑"),
+                        "key": mount_key,
+                        "type": mount_type,
+                        "variant": mount_variant,
+                        "variant_path": mount_path,
+                        "parts": mount_parts,
+                    })
+        land_unit = str(action.get("land_unit") or "").strip()
+        if land_unit:
+            land_row = (self._view_table_rows(view, "land_units") or {}).get(land_unit) or {}
+            animal = str(land_row.get("animal") or "").strip()
+            try:
+                animal_count = int(float(land_row.get("num_animals") or 0))
+            except (TypeError, ValueError):
+                animal_count = 0
+            if animal and animal_count > 0:
+                animal_variant = "animal_%s" % animal.casefold()
+                animal_path = model_tools.vmd_path_for_variant(animal_variant)
+                animal_parts = self._unit_card_resolve_parts(view, animal_path)
+                if animal_parts:
+                    companions.append({
+                        "kind": "animal",
+                        "name": "战犬" if animal.casefold() == "wardog" else animal,
+                        "key": animal,
+                        "type": "animal",
+                        "variant": animal_variant,
+                        "variant_path": animal_path,
+                        "parts": animal_parts,
+                        "count": animal_count,
+                    })
+        return companions
+
     def unit_card_preview(self, object_type: str, key: str,
                           row_key: str | None = None) -> dict:
         object_type = str(object_type or "")
         if object_type != "units":
-            raise ValueError("第一版单位卡生成只支持步兵")
+            raise ValueError("单位卡生成只支持单位")
         info = self.object_model_info("units", key, row_key or None)
         if info.get("system") != "vmd_variants":
             raise ValueError("该对象没有可生成的单位卡")
         action = info.get("action") or {}
-        if action.get("mount_type"):
-            raise ValueError("第一版单位卡生成只支持步兵；骑乘兵的马匹/坐骑拼装后续实现")
         model = info.get("model") or {}
         if not model.get("path") or not model.get("exists"):
             raise ValueError("当前 variant 没有可用的 VMD")
@@ -4308,6 +4371,7 @@ class Workbench:
             if not parts:
                 raise ValueError("没有从 VMD 解析到可渲染的 RigidModel 部件")
             self._unit_card_assign_roles(parts, info)
+            companions = self._unit_card_companions(view, info)
             skeleton_content, _source, _change = self._view_resource_content(
                 view, "animations/skeletons/%s.anim" % skeleton_name,
             )
@@ -4397,6 +4461,7 @@ class Workbench:
             "mount_key": action.get("mount_key") or "",
             "mount_type": action.get("mount_type") or "",
             "parts": parts,
+            "companions": companions,
             "card": info.get("card") or {},
             "card_key": next((
                 row.get("unit_card") for row in (info.get("variant_rows") or [])
@@ -4404,7 +4469,7 @@ class Workbench:
             ), "") or "",
             "warnings": info.get("warnings") or [],
             "variant_rows": info.get("variant_rows") or [],
-            "can_generate": not bool(action.get("mount_type")),
+            "can_generate": True,
             "colors": colors,
             "blender": {
                 "available": bool(blender_path and Path(blender_path).is_file()),
@@ -4418,7 +4483,7 @@ class Workbench:
         session = self._edit_session()
         object_type = str(object_type or "")
         if object_type != "units":
-            raise ValueError("第一版单位卡生成只支持步兵")
+            raise ValueError("单位卡生成只支持单位")
         card_key = str(card_key or "").strip().casefold()
         if not card_key:
             raise ValueError("请输入新单位卡 key")
@@ -4428,8 +4493,6 @@ class Workbench:
         info = self.object_model_info("units", key, row_key or None)
         if info.get("system") != "vmd_variants":
             raise ValueError("该对象没有可写入的单位卡")
-        if (info.get("action") or {}).get("mount_type"):
-            raise ValueError("第一版单位卡生成只支持步兵；骑乘兵的马匹/坐骑拼装后续实现")
         rows = info.get("variant_rows") or []
         selected = next((row for row in rows if row.get("row_key") == row_key), None)
         if selected is None:
@@ -4599,7 +4662,9 @@ class Workbench:
             raise ValueError("GLB 数据无效：%s" % exc)
         if glb[:4] != b"glTF":
             raise ValueError("不是有效的 GLB 文件")
-        if len(glb) > 64 * 1024 * 1024:
+        # 大型坐骑（如战象）的顶点/部件总量会让 GLB 超过旧的 64MB 上限；
+        # 上限只防止误传超大文件，保留足够空间给完整坐骑卡面。
+        if len(glb) > 192 * 1024 * 1024:
             raise ValueError("GLB 文件太大，不能执行 Blender 渲染")
         blender_path = cfgmod.resolve_blender()
         if not blender_path or not Path(blender_path).is_file():
@@ -4636,7 +4701,7 @@ class Workbench:
             started = time.time()
             completed = subprocess.run(
                 command, cwd=str(cfgmod.WORKBENCH_DIR), capture_output=True,
-                text=True, encoding="utf-8", errors="replace", timeout=300,
+                text=True, encoding="utf-8", errors="replace", timeout=900,
             )
             elapsed_ms = int((time.time() - started) * 1000)
             if completed.returncode != 0 or not output_path.is_file():
@@ -5061,7 +5126,10 @@ class Workbench:
                 type_label = info.get("type_label") or ""
                 if not type_key:
                     continue
-                if type_key not in weapon_types:
+                allowed_model_types = model_tools.WEAPON_MODEL_EQUIVALENTS.get(weapon_key, {type_key})
+                if (type_key not in weapon_types
+                        and not (allowed_model_types & weapon_types)
+                        and weapon_key not in model_tools.MOUNT_ATTACK_WEAPONS):
                     warnings.append({
                         "code": "weapon_model_mismatch", "severity": "warning",
                         "message": "数据%s是%s（%s），但当前 VMD 没有识别到%s类部件" % (

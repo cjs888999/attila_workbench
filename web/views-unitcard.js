@@ -74,13 +74,13 @@
   };
 
   function renderEntry(root, st) {
-    AP.setHeader('单位卡生成', '生成单位卡', '第一版：静态站姿，工具内渲染并保存');
+    AP.setHeader('单位卡生成', '生成单位卡', '静态站姿，工具内渲染并保存');
     const prefill = S.business && S.business.typeId === 'units' ? (S.business.key || '') : '';
     root.innerHTML = `
       <div class="card panel">
         <div class="section-head">
           <div><h3 class="section-title">生成单位卡</h3>
-            <div class="section-sub">独立页面。第一版支持步兵静态站姿渲染；骑乘兵的马匹/坐骑拼装后续实现。</div></div>
+            <div class="section-sub">独立页面。步兵和骑乘单位都可渲染；坐骑、战象、战犬会以静止站姿放在人物旁边。</div></div>
         </div>
         <div class="notice small">
           也可以从兵种详情页点击“生成单位卡”进入，会自动带入当前兵种和当前 variant 行。这里手动输入兵种 key 后加载。
@@ -126,7 +126,7 @@
     AP.setHeader(
       '单位卡生成',
       preview ? `${preview.unit_key || st.key}` : (st.key || '生成单位卡'),
-      preview ? `静态站姿 · ${preview.variant || ''}` : '第一版：静态站姿渲染',
+      preview ? `静态站姿 · ${preview.variant || ''}` : '静态站姿渲染',
     );
     if (!preview) {
       root.innerHTML = `
@@ -145,6 +145,7 @@
     }
     const rows = preview.variant_rows || [];
     const parts = preview.parts || [];
+    const companions = preview.companions || [];
     const currentCard = preview.card || {};
     const variantOptions = rows.map((row) => (
       `<option value="${esc(row.row_key || '')}" ${row.row_key === preview.row_key ? 'selected' : ''}>${esc(variantRowLabel(row))}</option>`
@@ -207,7 +208,9 @@
                   <span class="faint">${esc(preview.colors.source || '')}</span>
                 </div></div>`
               : ''}
-            ${preview.mount_type ? '<div class="notice warn small">当前兵种是骑乘兵；第一版不会拼装坐骑，无法生成卡面。</div>' : ''}
+            ${companions.length
+              ? `<div class="notice small">卡面会一起渲染：${companions.map((item) => `${esc(item.name || item.kind || '')}（${esc(item.variant || item.key || '')}）`).join('、')}。坐骑/动物保持模型静止站姿，放在人物旁边，不套用骑手骨架。</div>`
+              : ''}
             ${preview.blender && preview.blender.available
               ? '<div class="notice small">Blender headless 可用。点击「Blender 拍照」会用当前视角和部件显隐做最终渲染；导出的 GLB 带骨架和权重，Blender 会以可编辑 Armature 导入；服装/盾牌/头盔/武器会按阵营制服色套用 Mask 染色。</div>'
               : '<div class="notice warn small">未找到 Blender。请在设置页配置 blender_path，或把便携版 Blender 放到 data/tools；当前只能使用 Three.js 快速预览。</div>'}
@@ -215,7 +218,7 @@
           </div>
           <div class="card panel">
             <div class="section-head"><div><h3 class="section-title">模型部件</h3>
-              <div class="section-sub">勾选要出现在卡面中的部件。身体/衣服/头盔/头发没有 attach_point，会随骨架摆成站立姿势；主武器在右手、盾牌在左手，其余武器/弹药挂背后。Blender 最终渲染使用带骨架和权重的 GLB。</div></div></div>
+              <div class="section-sub">勾选要出现在卡面中的部件。身体/衣服/头盔/头发没有 attach_point，会随骨架摆成站立姿势；主武器在右手、盾牌在左手，其余武器/弹药挂背后。坐骑/战犬固定显示，放在人物旁边。Blender 最终渲染使用带骨架和权重的 GLB。</div></div></div>
             <div class="unitcard-parts">${partsHtml || '<div class="empty-state">没有解析到部件。</div>'}</div>
           </div>
           <div class="card panel">
@@ -241,7 +244,7 @@
               </div>
             </div>
             <div class="notice small" style="margin-top:8px">
-              固定站立姿势并收拢手指，不是原版战斗动作动画；主武器右手、盾牌左手（无盾则左手空着）、其余武器/弹药背后。Blender 拍照使用当前视角与部件显隐；调整后请重新渲染。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
+              固定站立姿势并收拢手指，不是原版战斗动作动画；主武器右手、盾牌左手（无盾则左手空着）、其余武器/弹药背后；坐骑/战犬站在人物旁边。Blender 拍照使用当前视角与部件显隐；调整后请重新渲染。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
             </div>
           </div>
         </div>
@@ -511,6 +514,8 @@
     const partObjects = [];
     const rigParts = [];
     const partErrors = {};
+    const companionObjects = [];
+    let companionMaterialSeed = 10000;
     const gltfCache = new Map();
     const loader = new THREE.GLTFLoader();
 
@@ -773,6 +778,14 @@
           added += 1;
         }
       }
+      for (const item of companionObjects) {
+        if (!item || !item.group) continue;
+        const clone = item.group.clone(true);
+        clone.name = `uc_companion_${item.companion.kind || 'companion'}`;
+        clone.updateMatrixWorld(true);
+        exportScene.add(clone);
+        added += 1;
+      }
       exportScene.updateMatrixWorld(true);
       return added ? exportScene : null;
     }
@@ -856,6 +869,75 @@
       })();
       gltfCache.set(path, promise);
       return promise;
+    }
+
+    function riderReferenceBox() {
+      const box = new THREE.Box3();
+      if (skeletonFrame) {
+        skeletonFrame.root.updateMatrixWorld(true);
+        for (const bone of skeletonFrame.bones) {
+          box.expandByPoint(new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld));
+        }
+        box.expandByScalar(0.16);
+      }
+      for (const holder of rootGroup.children) {
+        if (holder.userData && holder.userData.skinnedBody) continue;
+        if (holder.userData && holder.userData.partRole === 'main') continue;
+        if (holder.userData && holder.userData.companion) continue;
+        const itemBox = new THREE.Box3().setFromObject(holder);
+        if (!itemBox.isEmpty()) box.union(itemBox);
+      }
+      return box;
+    }
+
+    async function loadCompanions() {
+      const companions = (st.preview && st.preview.companions) || [];
+      if (!companions.length) return;
+      const riderBox = riderReferenceBox();
+      const groundY = riderBox.isEmpty() ? 0 : riderBox.min.y;
+      const riderHalf = riderBox.isEmpty()
+        ? 0.35
+        : Math.max(0.35, (riderBox.max.x - riderBox.min.x) / 2);
+      for (let companionIndex = 0; companionIndex < companions.length; companionIndex++) {
+        const companion = companions[companionIndex] || {};
+        const group = new THREE.Group();
+        group.name = `companion_${companion.kind || 'companion'}`;
+        group.userData.companion = true;
+        let built = 0;
+        for (let partIndex = 0; partIndex < (companion.parts || []).length; partIndex++) {
+          const part = companion.parts[partIndex];
+          try {
+            const loaded = await loadOne(part.path);
+            const lod = buildLodGroup(
+              loaded.model, loaded.skin, false, companionMaterialSeed++,
+            );
+            if (lod) {
+              group.add(lod);
+              built += 1;
+            }
+          } catch (e) {
+            partErrors[`companion:${companionIndex}:${partIndex}`] = e.message || String(e);
+          }
+        }
+        if (!built) continue;
+        group.updateMatrixWorld(true);
+        let box = new THREE.Box3().setFromObject(group);
+        let size = box.getSize(new THREE.Vector3());
+        // 长轴转到景深方向，让坐骑/动物正面朝向镜头，避免把 64×152 的卡面撑得过宽。
+        if (size.x > size.z * 1.2) {
+          group.rotation.y = -Math.PI / 2;
+          group.updateMatrixWorld(true);
+          box = new THREE.Box3().setFromObject(group);
+          size = box.getSize(new THREE.Vector3());
+        }
+        group.position.y += groundY - box.min.y;
+        const side = companion.kind === 'animal' ? -1 : 1;
+        group.position.x += side * (riderHalf + 0.12 + size.x / 2);
+        group.position.z += companion.kind === 'animal' ? 0.10 : -0.18;
+        rootGroup.add(group);
+        companionObjects.push({ group, companion, side });
+      }
+      rootGroup.updateMatrixWorld(true);
     }
 
     async function loadParts() {
@@ -947,6 +1029,9 @@
           st.partVisible[index] = false;
         }
       }
+      if (!alive) return;
+      if (status) status.textContent = '加载坐骑/动物…';
+      await loadCompanions();
       if (!alive) return;
       st.render.loading = false;
       fitCamera();

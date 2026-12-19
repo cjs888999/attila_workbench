@@ -112,14 +112,33 @@ WEAPON_TYPE_TOKENS = [
     ("firepot", "firepot"),
 ]
 
+# 单位卡固定站姿用：有些 VMD 部件名不在 melee_weapons/missile_weapons 精确表里，
+# 分类器会给出 weapon_kind=heuristic；角色判断要同时看 type_key，避免主远程武器
+# 被当成背后武器。
+MELEE_WEAPON_TYPES = {"sword", "axe", "spear", "lance", "knife", "pike", "club", "mace", "falx", "tusk"}
+MISSILE_WEAPON_TYPES = {"bow", "crossbow", "javelin", "sling", "throwing_axe", "grenade", "firepot", "ballista"}
+
 # 动作名可能用 sword 代指 dagger/knife，或用 spear 代指骑枪；只用于动作一致性提示。
+# 官方动作族里 falx 同时覆盖 sword/axe 两类武器（att_falx / att_dane_axe），
+# att_horse_hewer 用 sword 动作，grenade 用 throwing_axe 动作；这些等价关系
+# 只影响一致性提示，不改变数据字段。
 ANIMATION_EQUIVALENTS = {
     "knife": {"knife", "sword"},
-    "sword": {"sword", "knife"},
+    "sword": {"sword", "knife", "falx"},
     "lance": {"lance", "spear"},
     "spear": {"spear", "lance"},
-    "axe": {"axe", "club"},
+    "axe": {"axe", "club", "falx", "sword"},
+    "grenade": {"grenade", "throwing_axe", "axe"},
 }
+
+# 某些数据字段的武器类型和实际绑定的 VMD 部件类型不同。例如 att_horse_hewer 的
+# melee_weapon_type 是 axe，但官方模型是 att_lb_horse_stabber_sword。
+WEAPON_MODEL_EQUIVALENTS = {
+    "att_horse_hewer": {"axe", "sword"},
+}
+
+# 战象的主近战武器是坐骑 VMD 上的象牙，不要求骑手 VMD 里再有 tusk 部件。
+MOUNT_ATTACK_WEAPONS = {"att_tusk"}
 
 
 def norm_path(value) -> str:
@@ -566,6 +585,7 @@ def animation_types(animation: str) -> list[str]:
             ("lance", "lance"),
             ("sword", "sword"),
             ("axe", "axe"),
+            ("falx", "falx"),
             ("club", "axe"),
             ("dagger", "knife"),
             ("knife", "knife"),
