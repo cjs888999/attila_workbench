@@ -16,3 +16,13 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 编辑器与本地二进制产物（不入库）
+.vscode/
+.github/modernize/
+*.pack
+*.glb
+*.blend
+*.blend1
+*.exe
+*.dll
