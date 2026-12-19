@@ -50,6 +50,43 @@ STARTPOS_CAMPAIGNS = ("main_attila", "bel_attila", "cha_attila", "pro_attila")
 STARTPOS_MIN_MAIN_BYTES = 5_000_000
 ANIMATION_TABLES_PATH = "animations/animation_tables/animation_tables.txt"
 
+CARD_POSE_LABEL_ORDER = (
+    "AIM", "SHOOT_READY", "FIRE",
+    "ATTACK_1", "ATTACK_2", "ATTACK_3", "ATTACK_4", "ATTACK_5",
+    "PIKE_FRONT_ATTACK_1", "PIKE_FRONT_ATTACK_2",
+    "COMBAT_READY", "STAND",
+    "RIDER_SHOOT_READY", "RIDER_FIRE_FORWARD_LEVEL",
+    "RIDER_ATTACK_1", "RIDER_ATTACK_2", "RIDER_ATTACK_3",
+    "RIDER_ATTACK_4", "RIDER_ATTACK_5", "RIDER_ATTACK_6",
+    "RIDER_COMBAT_READY", "RIDER_CHARGE", "RIDER_STAND",
+)
+
+CARD_POSE_LABEL_NAMES = {
+    "AIM": "瞄准",
+    "SHOOT_READY": "射击准备",
+    "FIRE": "射击",
+    "ATTACK_1": "攻击 1",
+    "ATTACK_2": "攻击 2",
+    "ATTACK_3": "攻击 3",
+    "ATTACK_4": "攻击 4",
+    "ATTACK_5": "攻击 5",
+    "PIKE_FRONT_ATTACK_1": "长枪前刺 1",
+    "PIKE_FRONT_ATTACK_2": "长枪前刺 2",
+    "COMBAT_READY": "战斗准备",
+    "STAND": "站立",
+    "RIDER_SHOOT_READY": "骑乘射击准备",
+    "RIDER_FIRE_FORWARD_LEVEL": "骑乘平射（正前）",
+    "RIDER_ATTACK_1": "骑乘攻击 1",
+    "RIDER_ATTACK_2": "骑乘攻击 2",
+    "RIDER_ATTACK_3": "骑乘攻击 3",
+    "RIDER_ATTACK_4": "骑乘攻击 4",
+    "RIDER_ATTACK_5": "骑乘攻击 5",
+    "RIDER_ATTACK_6": "骑乘攻击 6",
+    "RIDER_COMBAT_READY": "骑乘战斗准备",
+    "RIDER_CHARGE": "骑乘冲锋",
+    "RIDER_STAND": "骑乘站立",
+}
+
 BUILDING_LEVEL_FIELD_LABELS = {
     "building_levels.level_name": "建筑等级 key",
     "building_levels.chain": "建筑链",
@@ -4389,7 +4426,7 @@ class Workbench:
                                official: bool = False) -> dict | None:
         """读取 RigidModel 的 LOD0 顶点骨骼索引/权重，供单位卡静态摆姿使用。"""
         cache_key = model_tools.sha256_text("|".join([
-            "v2", pack_path, rigid_path, "official" if official else "pack",
+            "v3", pack_path, rigid_path, "official" if official else "pack",
         ]))
         cache_dir = cfgmod.CACHE_DIR / "model_skin"
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -4467,6 +4504,13 @@ class Workbench:
                 "material_name": str(material.get("name") or ""),
                 "texture_types": [
                     str(item.get("tex_type") or "")
+                    for item in (material.get("textures") or [])
+                ],
+                "textures": [
+                    {
+                        "tex_type": str(item.get("tex_type") or ""),
+                        "path": str(item.get("path") or ""),
+                    }
                     for item in (material.get("textures") or [])
                 ],
             })
@@ -6904,11 +6948,34 @@ class Workbench:
                 return None
             return root
 
-        def add_part(path: str, slot_path: list[str], attach_point: str):
+        def add_part(path: str, slot_path: list[str], attach_point: str, node=None):
             key = model_tools.norm_path(path)
             if not key.endswith(model_tools.RIGID_EXT):
                 return
-            signature = (key, attach_point or "", tuple(slot_path))
+            attrs = {}
+            tint = None
+            if node is not None:
+                attrs = {
+                    "mask0": str(node.get("mask0") or "0"),
+                    "mask1": str(node.get("mask1") or "1"),
+                    "mask2": str(node.get("mask2") or "2"),
+                    "decal_diffuse": str(node.get("decal_diffuse") or ""),
+                    "decal_normal": str(node.get("decal_normal") or ""),
+                }
+                tint_node = node.find("TINT")
+                if tint_node is not None:
+                    tint = {
+                        "red": tint_node.get("red") or "",
+                        "green": tint_node.get("green") or "",
+                        "blue": tint_node.get("blue") or "",
+                        "random_range": tint_node.get("random_range") or "",
+                    }
+            signature = (
+                key, attach_point or "", tuple(slot_path),
+                attrs.get("mask0", ""), attrs.get("mask1", ""), attrs.get("mask2", ""),
+                attrs.get("decal_diffuse", ""), attrs.get("decal_normal", ""),
+                json.dumps(tint, sort_keys=True) if tint else "",
+            )
             if signature in seen:
                 return
             seen.add(signature)
@@ -6917,6 +6984,12 @@ class Workbench:
                 "name": key.rsplit("/", 1)[-1],
                 "slot_path": list(slot_path),
                 "attach_point": attach_point or "",
+                "mask0": attrs.get("mask0", "0"),
+                "mask1": attrs.get("mask1", "1"),
+                "mask2": attrs.get("mask2", "2"),
+                "decal_diffuse": attrs.get("decal_diffuse", ""),
+                "decal_normal": attrs.get("decal_normal", ""),
+                "tint": tint,
             })
 
         def process_slots(node, prefix: list[str], attach_point: str):
@@ -6953,7 +7026,7 @@ class Workbench:
             if model_path:
                 lower = str(model_path).casefold()
                 if lower.endswith(model_tools.RIGID_EXT):
-                    add_part(model_path, prefix, attach_point)
+                    add_part(model_path, prefix, attach_point, node)
                 elif lower.endswith(model_tools.VMD_EXT):
                     process_vmd(model_path, prefix, attach_point)
             process_slots(node, prefix, attach_point)
@@ -7024,7 +7097,22 @@ class Workbench:
                 return colors
         return {}
 
-    def _unit_card_assign_roles(self, parts: list[dict], info: dict) -> list[dict]:
+    def _unit_card_unit_profile(self, land_row: dict) -> dict:
+        row = land_row if isinstance(land_row, dict) else {}
+        category = str(row.get("category") or "").strip().casefold()
+        land_class = str(row.get("class") or "").strip().casefold()
+        melee_weapon = str(row.get("primary_melee_weapon") or "").strip().casefold()
+        missile_weapon = str(row.get("primary_missile_weapon") or "").strip().casefold()
+        ranged = (
+            "ranged" in category
+            or "mis" in land_class
+            or (bool(missile_weapon) and category not in ("inf_melee", "inf_pik", "cav_melee"))
+        )
+        pike = "pik" in land_class or "pike" in melee_weapon
+        return {"ranged": ranged, "pike": pike}
+
+    def _unit_card_assign_roles(self, parts: list[dict], info: dict,
+                                land_row: dict | None = None) -> list[dict]:
         """给 VMD 部件标注主武器/盾牌/背后，供固定站姿和 Blender 骨架使用。
 
         判定规则：远程单位优先取 missile 部件作主武器，否则取 melee 主武器；
@@ -7071,8 +7159,9 @@ class Workbench:
                 part.get("weapon_kind") or part.get("weapon_type") or "weapons" in path_text(part)
             )
         ]
+        profile = self._unit_card_unit_profile(land_row or {})
         main = None
-        if str(action.get("primary_missile_weapon") or ""):
+        if profile.get("ranged") and str(action.get("primary_missile_weapon") or ""):
             main = next(
                 (part for part in weapon_parts if is_missile_part(part) and part.get("weapon_type") != "ammo"),
                 None,
@@ -7080,6 +7169,11 @@ class Workbench:
         if main is None:
             main = next(
                 (part for part in weapon_parts if is_melee_part(part)),
+                None,
+            )
+        if main is None:
+            main = next(
+                (part for part in weapon_parts if is_missile_part(part) and part.get("weapon_type") != "ammo"),
                 None,
             )
         if main is None:
@@ -7160,8 +7254,180 @@ class Workbench:
                     })
         return companions
 
+    def _unit_card_fragment_entries(self, view, fragment: str) -> list[tuple[str, str]]:
+        name = str(fragment or "").strip()
+        if not name:
+            return []
+        if not name.casefold().endswith(".txt"):
+            name += ".txt"
+        content, _source, _change = self._view_resource_content(
+            view, "animations/animation_fragments/" + name,
+        )
+        if not content:
+            return []
+        text = content.decode("utf-8-sig", errors="replace")
+        entries = []
+        for line in text.splitlines():
+            if "filename" not in line:
+                continue
+            match = re.search(r'filename\s*=\s*"([^"]+)"', line)
+            if not match:
+                continue
+            label = line.split("\t", 1)[0].strip()
+            if label and match.group(1):
+                entries.append((label, match.group(1)))
+        return entries
+
+    def _unit_card_pose_context(self, view, action: dict, land_row: dict) -> dict:
+        fragments = [str(item) for item in (action.get("fragments") or []) if item]
+        preferred_fragments = []
+        fallback_fragments = []
+        for fragment in reversed(fragments):
+            lower = fragment.casefold()
+            if "matched_combat" in lower or "cinematic" in lower:
+                fallback_fragments.append(fragment)
+            else:
+                preferred_fragments.append(fragment)
+        labels = {}
+        for fragment in preferred_fragments + fallback_fragments:
+            for label, filename in self._unit_card_fragment_entries(view, fragment):
+                if label and filename and label not in labels:
+                    labels[label] = {
+                        "label": label, "fragment": fragment, "anim": filename,
+                    }
+
+        mount_type = str(action.get("mount_type") or "").strip().casefold()
+        mounted = bool(mount_type)
+        profile = self._unit_card_unit_profile(land_row or {})
+        ranged = bool(profile.get("ranged"))
+        pike = bool(profile.get("pike"))
+
+        if mounted:
+            if ranged:
+                preferred = (
+                    "RIDER_SHOOT_READY", "RIDER_FIRE_FORWARD_LEVEL",
+                    "RIDER_ATTACK_1", "RIDER_COMBAT_READY",
+                    "STAND", "RIDER_STAND",
+                )
+            else:
+                preferred = (
+                    "RIDER_ATTACK_1", "RIDER_COMBAT_READY", "RIDER_CHARGE",
+                    "RIDER_ATTACK_2", "STAND", "RIDER_STAND",
+                )
+        elif ranged:
+            preferred = (
+                "AIM", "SHOOT_READY", "FIRE",
+                "ATTACK_1", "COMBAT_READY", "STAND",
+            )
+        elif pike:
+            preferred = (
+                "PIKE_FRONT_ATTACK_1", "PIKE_FRONT_ATTACK_2",
+                "ATTACK_1", "COMBAT_READY", "STAND",
+            )
+        else:
+            preferred = ("ATTACK_1", "COMBAT_READY", "ATTACK_2", "STAND")
+
+        options = []
+        for label in CARD_POSE_LABEL_ORDER:
+            if label not in labels:
+                continue
+            if mounted:
+                if label.startswith("RIDER_") or label == "STAND":
+                    options.append(label)
+            elif not label.startswith("RIDER_"):
+                options.append(label)
+        if not options:
+            options = [label for label in CARD_POSE_LABEL_ORDER if label in labels]
+        return {
+            "labels": labels,
+            "preferred": list(preferred),
+            "options": options,
+            "mounted": mounted,
+            "ranged": ranged,
+        }
+
+    def _unit_card_select_pose(self, view, pose_context: dict, skeleton: dict,
+                               requested_label: str = "",
+                               requested_frame=None) -> dict:
+        labels = pose_context.get("labels") or {}
+        candidates = []
+        requested_label = str(requested_label or "").strip()
+        if requested_label and requested_label in labels:
+            candidates.append(requested_label)
+        for label in list(pose_context.get("preferred") or []) + list(pose_context.get("options") or []):
+            if label in labels and label not in candidates:
+                candidates.append(label)
+        for label in candidates:
+            entry = labels.get(label) or {}
+            anim_path = str(entry.get("anim") or "")
+            if not anim_path:
+                continue
+            content, _source, _change = self._view_resource_content(view, anim_path)
+            if not content:
+                continue
+            try:
+                header = skeleton_tools.parse_animation_anim(content, 0, skeleton)
+            except Exception:
+                continue
+            frame_count = int(header.get("frame_count") or 0)
+            if frame_count <= 0:
+                continue
+            frame = None
+            if label == requested_label and requested_frame is not None:
+                try:
+                    frame = max(0, min(int(requested_frame), frame_count - 1))
+                except (TypeError, ValueError):
+                    frame = None
+            if frame is None:
+                frame = 0 if label in ("STAND", "RIDER_STAND") else int(round((frame_count - 1) * 0.5))
+            try:
+                clip = header if frame == 0 else skeleton_tools.parse_animation_anim(content, frame, skeleton)
+            except Exception:
+                clip = header
+                frame = 0
+            clip_by_name = {
+                str(bone.get("name") or ""): bone
+                for bone in (clip.get("bones") or [])
+            }
+            pose_local = []
+            pose_world = []
+            world_by_name = {}
+            valid = True
+            for bone in (skeleton.get("bones") or []):
+                name = str(bone.get("name") or "")
+                clip_bone = clip_by_name.get(name)
+                if not clip_bone or not clip_bone.get("local") or not clip_bone.get("world"):
+                    valid = False
+                    break
+                pose_local.append(clip_bone["local"])
+                pose_world.append(clip_bone["world"])
+                world_by_name[name] = clip_bone["world"]
+            if not valid:
+                continue
+            return {
+                "pose": {
+                    "local": pose_local,
+                    "world": pose_world,
+                    "world_by_name": world_by_name,
+                },
+                "selected": {
+                    "label": label,
+                    "name": CARD_POSE_LABEL_NAMES.get(label, label),
+                    "frame": frame,
+                    "frame_count": frame_count,
+                    "fps": float(clip.get("frame_rate") or 0),
+                    "play_time": float(clip.get("play_time") or 0),
+                    "anim": anim_path,
+                    "fragment": entry.get("fragment") or "",
+                    "requested": bool(requested_label and label == requested_label),
+                },
+                "error": "",
+            }
+        return {"pose": None, "selected": None, "error": "没有找到可用的动作姿态"}
+
     def unit_card_preview(self, object_type: str, key: str,
-                          row_key: str | None = None) -> dict:
+                          row_key: str | None = None, pose_label: str = "",
+                          frame=None) -> dict:
         object_type = str(object_type or "")
         if object_type != "units":
             raise ValueError("单位卡生成只支持单位")
@@ -7178,7 +7444,9 @@ class Workbench:
             parts = self._unit_card_resolve_parts(view, model.get("path") or "")
             if not parts:
                 raise ValueError("没有从 VMD 解析到可渲染的 RigidModel 部件")
-            self._unit_card_assign_roles(parts, info)
+            land_rows = self._view_table_rows(view, "land_units") or {}
+            land_row = land_rows.get(str(action.get("land_unit") or "")) or {}
+            self._unit_card_assign_roles(parts, info, land_row)
             companions = self._unit_card_companions(view, info)
             skeleton_content, _source, _change = self._view_resource_content(
                 view, "animations/skeletons/%s.anim" % skeleton_name,
@@ -7189,11 +7457,30 @@ class Workbench:
                 skeleton = skeleton_tools.parse_skeleton_anim(skeleton_content)
             except Exception as exc:
                 raise ValueError("解析骨架失败：%s" % exc)
-            pose = skeleton_tools.standing_pose(skeleton)
+            standing = skeleton_tools.standing_pose(skeleton)
+            pose_context = {"labels": {}, "preferred": [], "options": []}
+            pose_selected = None
+            pose_error = ""
+            try:
+                pose_context = self._unit_card_pose_context(view, action, land_row)
+                pose_result = self._unit_card_select_pose(
+                    view, pose_context, skeleton, pose_label, frame,
+                )
+                if pose_result.get("pose"):
+                    pose = pose_result["pose"]
+                    pose_selected = pose_result["selected"]
+                    pose_error = ""
+                else:
+                    pose = standing
+                    pose_error = pose_result.get("error") or ""
+            except Exception as exc:
+                pose = standing
+                pose_error = "读取动作姿态失败：%s" % exc
             world = pose.get("world_by_name") or {}
             skeleton_bones = []
             for index, bone in enumerate(skeleton.get("bones") or []):
                 rest_world = bone.get("world")
+                stand_world = standing["world"][index]
                 pose_world = pose["world"][index]
                 rest_local = bone.get("local")
                 pose_local = pose["local"][index]
@@ -7209,6 +7496,9 @@ class Workbench:
                     "rest_world": [
                         rest_world[r][c] for r in range(4) for c in range(4)
                     ] if rest_world else [],
+                    "stand_world": [
+                        stand_world[r][c] for r in range(4) for c in range(4)
+                    ] if stand_world else [],
                     "pose_world": [
                         pose_world[r][c] for r in range(4) for c in range(4)
                     ] if pose_world else [],
@@ -7264,7 +7554,16 @@ class Workbench:
             "variant_path": model.get("path") or "",
             "skeleton": skeleton_name,
             "skeleton_bones": skeleton_bones,
-            "pose": "standing",
+            "pose": (pose_selected or {}).get("label") or "standing",
+            "pose_options": [
+                {
+                    "label": label,
+                    "name": CARD_POSE_LABEL_NAMES.get(label, label),
+                }
+                for label in (pose_context.get("options") or [])
+            ],
+            "pose_selected": pose_selected,
+            "pose_error": pose_error,
             "land_unit": action.get("land_unit") or "",
             "mount_key": action.get("mount_key") or "",
             "mount_type": action.get("mount_type") or "",
@@ -7384,6 +7683,12 @@ class Workbench:
             "clothing", "cloaks", "helmets", "shield", "weapons", "vambraces", "greaves",
         ))
 
+    def _unit_card_team_mask_skipped(self, part: dict) -> bool:
+        path = " ".join(str(item) for item in (part.get("slot_path") or [])).casefold()
+        return any(token in path for token in (
+            "skin", "hair", "beard", "eye", "teeth", "tongue",
+        ))
+
     def _unit_card_gltf_image_bytes(self, gltf: dict, image_index: int) -> bytes | None:
         images = gltf.get("images") or []
         if image_index is None or not (0 <= int(image_index) < len(images)):
@@ -7456,9 +7761,177 @@ class Workbench:
                 masks["uc_%s_%s" % (part_index, block_index)] = str(path)
         return masks
 
+    def _unit_card_texture_file(self, view, job_dir: Path, cache: dict,
+                                path: str, preserve_alpha: bool = True) -> str:
+        """Read a material texture from the current view and write it as PNG."""
+        key = model_tools.norm_path(path or "")
+        if not key:
+            return ""
+        cache_key = key + ("|alpha" if preserve_alpha else "|rgb")
+        if cache_key in cache:
+            return cache[cache_key]
+        if key.endswith(".texture_array"):
+            cache[cache_key] = ""
+            return ""
+        exts = (".dds", ".png", ".tga", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
+        candidates = [key]
+        if not key.casefold().endswith(exts):
+            candidates.extend(key + ext for ext in (".dds", ".png", ".tga", ".bmp"))
+        content = None
+        used = ""
+        for candidate in candidates:
+            value, _source, _change = self._view_resource_content(view, candidate)
+            if value:
+                content = value
+                used = candidate
+                break
+        if content is None:
+            cache[cache_key] = ""
+            return ""
+        png = None
+        if content.startswith(b"DDS "):
+            png = model_preview_tools._dd_to_png(content)
+        elif content.startswith(b"\x89PNG"):
+            png = content
+        else:
+            try:
+                import io
+                from PIL import Image
+                image = Image.open(io.BytesIO(content))
+                image.load()
+                if image.mode not in ("RGB", "RGBA"):
+                    image = image.convert("RGBA")
+                output = io.BytesIO()
+                image.save(output, format="PNG")
+                png = output.getvalue()
+            except Exception:
+                png = None
+        if not png:
+            cache[cache_key] = ""
+            return ""
+        if png and not preserve_alpha:
+            try:
+                import io
+                from PIL import Image
+                image = Image.open(io.BytesIO(png)).convert("RGB")
+                output = io.BytesIO()
+                image.save(output, format="PNG")
+                png = output.getvalue()
+            except Exception:
+                pass
+        filename = hashlib.sha1((used + "|" + str(preserve_alpha) + "|" + str(len(png))).encode("utf-8")).hexdigest()[:20] + ".png"
+        target = job_dir / ("mat_" + filename)
+        if not target.is_file():
+            target.write_bytes(png)
+        cache[cache_key] = str(target)
+        return cache[cache_key]
+
+    def _unit_card_prepare_materials(self, view, parts: list[dict],
+                                     companions: list[dict], job_dir: Path,
+                                     use_masks: bool = True) -> dict:
+        """Extract all useful material maps for the current unit-card render.
+
+        RPFM's glTF material exposes base colour and normal only.  The decoded
+        RigidModel still lists every texture path, so read those files directly
+        from the current snapshot/project and hand them to the Blender worker.
+        """
+        wanted = (
+            "Mask", "SkinMask", "Specular", "GlossMap",
+            "DecalDirtmap", "DecalDirtmask", "DecalMask",
+        )
+        materials = {}
+        missing = []
+        texture_cache = {}
+        loaded = 0
+
+        def add_part(part_index_or_seed, part, model) -> None:
+            nonlocal loaded
+            skin = (model or {}).get("skin") or {}
+            blocks = skin.get("mesh_blocks") or []
+            if not blocks:
+                return
+            for block_index, block in enumerate(blocks):
+                name = "uc_%s_%s" % (part_index_or_seed, block_index)
+                textures = {}
+                for record in block.get("textures") or []:
+                    tex_type = str(record.get("tex_type") or "")
+                    tex_path = str(record.get("path") or "")
+                    if tex_type not in wanted or not tex_path:
+                        continue
+                    target = self._unit_card_texture_file(
+                        view, job_dir, texture_cache, tex_path, preserve_alpha=False,
+                    )
+                    if target:
+                        textures[tex_type] = target
+                        loaded += 1
+                    else:
+                        missing.append({
+                            "material": name, "type": tex_type, "path": tex_path,
+                        })
+                decals = {}
+                for tex_type, attr in (
+                    ("DecalDiffuse", "decal_diffuse"),
+                    ("DecalNormal", "decal_normal"),
+                ):
+                    decal_path = str(part.get(attr) or "")
+                    if not decal_path or "/blank/" in decal_path.casefold():
+                        continue
+                    target = self._unit_card_texture_file(
+                        view, job_dir, texture_cache, decal_path,
+                        preserve_alpha=(tex_type == "DecalDiffuse"),
+                    )
+                    if target:
+                        decals[tex_type] = target
+                    else:
+                        missing.append({
+                            "material": name, "type": tex_type, "path": decal_path,
+                        })
+                entry = {
+                    "textures": textures,
+                    "decals": decals,
+                    "mask0": str(part.get("mask0") or "0"),
+                    "mask1": str(part.get("mask1") or "1"),
+                    "mask2": str(part.get("mask2") or "2"),
+                    "tint": part.get("tint"),
+                    "material_name": str(block.get("material_name") or ""),
+                    "apply_mask": not self._unit_card_team_mask_skipped(part),
+                }
+                materials[name] = entry
+
+        for part_index, part in enumerate(parts):
+            try:
+                model = self.model_preview(part.get("path") or "", "rigid", include_skin=True)
+            except Exception:
+                continue
+            add_part(part_index, part, model)
+
+        # Companion material names mirror views-unitcard.js: the seed starts at
+        # 10000 and increments once for each companion part that loads.
+        seed = 10000
+        for companion in companions or []:
+            for part in companion.get("parts") or []:
+                try:
+                    model = self.model_preview(part.get("path") or "", "rigid", include_skin=True)
+                except Exception:
+                    seed += 1
+                    continue
+                add_part(seed, part, model)
+                seed += 1
+        return {
+            "materials": materials,
+            "report": {
+                "material_count": len(materials),
+                "texture_count": loaded,
+                "missing": missing[:80],
+                "missing_count": len(missing),
+                "use_masks": bool(use_masks),
+            },
+        }
+
     def unit_card_render(self, glb_base64: str, unit_key: str,
                          row_key: str | None = None, width: int = 512,
-                         samples: int = 48, use_masks: bool = True) -> dict:
+                         samples: int = 48, use_masks: bool = True,
+                         lighting: str = "official") -> dict:
         blob = str(glb_base64 or "").strip()
         if blob.startswith("data:") and "," in blob:
             blob = blob.split(",", 1)[1]
@@ -7487,7 +7960,11 @@ class Workbench:
         try:
             glb_path = job_dir / "scene.glb"
             glb_path.write_bytes(glb)
-            masks = self._unit_card_prepare_masks(parts, job_dir) if use_masks else {}
+            with self._data_view() as view:
+                material_data = self._unit_card_prepare_materials(
+                    view, parts, preview.get("companions") or [],
+                    job_dir, use_masks=use_masks,
+                )
             output_path = job_dir / "render.png"
             job_path = job_dir / "job.json"
             job = {
@@ -7497,7 +7974,9 @@ class Workbench:
                 "height": height,
                 "samples": samples,
                 "colors": preview.get("colors") or {},
-                "masks": masks,
+                "materials": material_data["materials"],
+                "use_masks": bool(use_masks),
+                "lighting": str(lighting or "official"),
             }
             job_path.write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
             worker = cfgmod.WORKBENCH_DIR / "wb" / "blender_unitcard.py"
@@ -7521,7 +8000,8 @@ class Workbench:
                 "width": width,
                 "height": height,
                 "elapsed_ms": elapsed_ms,
-                "masks": len(masks),
+                "report": material_data["report"],
+                "materials": material_data["report"],
             }
         finally:
             shutil.rmtree(job_dir, ignore_errors=True)

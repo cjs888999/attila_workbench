@@ -189,6 +189,133 @@ def parse_skeleton_anim(data: bytes) -> dict:
     }
 
 
+def parse_animation_anim(data: bytes, frame_index: int = 0,
+                         rest_skeleton: dict | None = None) -> dict:
+    """解析 Attila 多帧 .anim 片段并返回指定帧的骨骼姿势。
+
+    文件头与骨架单帧 .anim 相同；帧数据按“每帧先 translation 后
+    rotation”的顺序排列。translation_maps/rotation_maps 把每根骨骼映射到
+    该帧的 translation/rotation 槽位。
+    """
+    if not data or len(data) < 32:
+        raise ValueError("动画文件为空或过短")
+    pos = 0
+
+    def u32():
+        nonlocal pos
+        value = struct.unpack_from("<I", data, pos)[0]
+        pos += 4
+        return value
+
+    def i32():
+        nonlocal pos
+        value = struct.unpack_from("<i", data, pos)[0]
+        pos += 4
+        return value
+
+    def f32():
+        nonlocal pos
+        value = struct.unpack_from("<f", data, pos)[0]
+        pos += 4
+        return value
+
+    def i16():
+        nonlocal pos
+        value = struct.unpack_from("<h", data, pos)[0]
+        pos += 2
+        return value
+
+    version = u32()
+    if version not in (4, 5, 6):
+        raise ValueError("暂不支持这个动画版本：%s" % version)
+    u32()  # subversion
+    frame_rate = f32()
+    skeleton_name, pos = _read_sized_string(data, pos)
+    play_time = f32()
+    bone_count = u32()
+    bones = []
+    for _ in range(bone_count):
+        name, pos = _read_sized_string(data, pos)
+        parent = i32()
+        bones.append({"name": name, "parent": parent})
+    translation_maps = [i32() for _ in range(bone_count)]
+    rotation_maps = [i32() for _ in range(bone_count)]
+    dynamic_translations = i32()
+    dynamic_rotations = i32()
+    frame_count = i32()
+    if frame_count <= 0:
+        raise ValueError("动画片段没有帧数据")
+    if dynamic_translations < 0 or dynamic_rotations < 0:
+        raise ValueError("动画片段的动态通道数量无效")
+    frame_index = max(0, min(int(frame_index), frame_count - 1))
+    frame_size = dynamic_translations * 12 + dynamic_rotations * 8
+    pos += frame_index * frame_size
+    translations = []
+    for _ in range(dynamic_translations):
+        translations.append((f32(), f32(), f32()))
+    rotations = []
+    for _ in range(dynamic_rotations):
+        # 与骨架文件一致：实际文件里的四元数为 XYZW。
+        x = i16() / 32767.0
+        y = i16() / 32767.0
+        z = i16() / 32767.0
+        w = i16() / 32767.0
+        rotations.append((x, y, z, w))
+    rest_by_name = {}
+    for bone in (rest_skeleton or {}).get("bones") or []:
+        name = str(bone.get("name") or "")
+        matrix = bone.get("local")
+        if name and matrix:
+            rest_by_name[name] = matrix
+    local = []
+    for index in range(bone_count):
+        t_index = translation_maps[index]
+        r_index = rotation_maps[index]
+        rest_local = rest_by_name.get(bones[index]["name"])
+        rest_rotation = _rotation_of(rest_local) if rest_local else None
+        rest_translation = _translation_of(rest_local) if rest_local else (0.0, 0.0, 0.0)
+        if 0 <= r_index < len(rotations) and r_index >= 0:
+            rotation_matrix = _xyzw_to_matrix(*rotations[r_index])
+        elif rest_rotation is not None:
+            rotation_matrix = rest_rotation
+        else:
+            rotation_matrix = _xyzw_to_matrix(0.0, 0.0, 0.0, 1.0)
+        if 0 <= t_index < len(translations) and t_index >= 0:
+            translation = translations[t_index]
+        else:
+            translation = rest_translation
+        local.append(_mat4(rotation_matrix, translation))
+    world = [None] * bone_count
+
+    def compute(index: int):
+        if world[index] is not None:
+            return world[index]
+        parent = bones[index]["parent"]
+        matrix = local[index]
+        if 0 <= parent < bone_count:
+            matrix = _matmul4(compute(parent), matrix)
+        world[index] = matrix
+        return matrix
+
+    for index in range(bone_count):
+        compute(index)
+    for index, bone in enumerate(bones):
+        bone["local"] = local[index]
+        bone["world"] = world[index]
+    by_name = {bone["name"]: world[index] for index, bone in enumerate(bones)}
+    return {
+        "name": skeleton_name,
+        "version": version,
+        "bone_count": bone_count,
+        "frame_rate": frame_rate,
+        "play_time": play_time,
+        "frame_count": frame_count,
+        "frame": frame_index,
+        "bones": bones,
+        "world": by_name,
+    }
+
+
 def standing_pose(skeleton: dict, left_arm_degrees: float = 40.0,
                   right_arm_degrees: float = -40.0,
                   finger_degrees: float = -58.0) -> dict:

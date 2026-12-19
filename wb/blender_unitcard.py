@@ -151,7 +151,80 @@ def fix_normal_maps(scene):
         print("NORMAL_FIXED", material.name, image.name)
 
 
-def add_mask_tint(material, mask_path, colors):
+def base_color_image_node(material):
+    bsdf = principled_of(material)
+    base_input = bsdf.inputs.get("Base Color") if bsdf else None
+    if not base_input or not base_input.links:
+        return None
+    node = base_input.links[0].from_node
+    seen = set()
+    while node and node.type != "TEX_IMAGE" and node.name not in seen:
+        seen.add(node.name)
+        next_node = None
+        for item in node.inputs:
+            if item.links:
+                candidate = item.links[0].from_node
+                if candidate and candidate.type == "TEX_IMAGE":
+                    return candidate
+                if candidate and candidate.type != "OUTPUT_MATERIAL":
+                    next_node = candidate
+                    break
+        node = next_node
+    return node if node and node.type == "TEX_IMAGE" else None
+
+
+def image_uv_socket(material, image_node):
+    tree = material.node_tree
+    if image_node is not None:
+        vector_input = image_node.inputs.get("Vector")
+        if vector_input and vector_input.links:
+            return vector_input.links[0].from_socket
+    uv_node = next((node for node in tree.nodes if node.type == "UVMAP"), None)
+    if uv_node is None:
+        uv_node = tree.nodes.new("ShaderNodeUVMap")
+        uv_node.uv_map = "UVMap"
+    return uv_node.outputs["UV"]
+
+
+def set_image_uv(image_node, uv_name):
+    """给图像节点指定明确的 UV 集，避免依赖 Blender 的 active UV。"""
+    vector_input = image_node.inputs.get("Vector")
+    if not vector_input:
+        return
+    for link in list(vector_input.links):
+        if link.from_node.type == "UVMAP":
+            link.from_node.uv_map = uv_name
+            return
+    tree = image_node.id_data
+    uv_node = tree.nodes.new("ShaderNodeUVMap")
+    uv_node.uv_map = uv_name
+    uv_node.location = (image_node.location.x - 240, image_node.location.y - 180)
+    tree.links.new(uv_node.outputs["UV"], vector_input)
+
+
+def assign_texture_uv_channels(scene):
+    """Attila 的 diffuse/mask/gloss/decal 用 UV1，正常贴图用 UV0。
+
+    RPFM 的 glTF 会写 baseColor texCoord=1、normal texCoord=0，但前端
+    GLTFExporter 再导出时会丢掉 texCoord；这里在 Blender 侧显式补回。
+    """
+    for material in bpy.data.materials:
+        bsdf = principled_of(material)
+        if not bsdf:
+            continue
+        base_node = base_color_image_node(material)
+        if base_node:
+            set_image_uv(base_node, "UVMap.001")
+        normal_node = normal_map_node_of(bsdf)
+        if normal_node:
+            color_input = normal_node.inputs.get("Color")
+            if color_input and color_input.links:
+                image_node = color_input.links[0].from_node
+                if image_node.type == "TEX_IMAGE":
+                    set_image_uv(image_node, "UVMap")
+
+
+def add_mask_tint(material, mask_path, colors, channels=None, uv_socket=None):
     bsdf = principled_of(material)
     if not bsdf:
         return
@@ -167,10 +240,13 @@ def add_mask_tint(material, mask_path, colors):
     mask_node.image = mask_image
     mask_node.interpolation = "Linear"
     mask_node.location = (base_link.from_node.location.x - 280, base_link.from_node.location.y + 220)
-    uv_node = tree.nodes.new("ShaderNodeUVMap")
-    uv_node.uv_map = "UVMap"
-    uv_node.location = (mask_node.location.x - 220, mask_node.location.y)
-    tree.links.new(uv_node.outputs["UV"], mask_node.inputs["Vector"])
+    if uv_socket is not None:
+        tree.links.new(uv_socket, mask_node.inputs["Vector"])
+    else:
+        uv_node = tree.nodes.new("ShaderNodeUVMap")
+        uv_node.uv_map = "UVMap"
+        uv_node.location = (mask_node.location.x - 220, mask_node.location.y)
+        tree.links.new(uv_node.outputs["UV"], mask_node.inputs["Vector"])
     separate = tree.nodes.new("ShaderNodeSeparateColor")
     separate.location = (mask_node.location.x + 220, mask_node.location.y)
     tree.links.new(mask_node.outputs["Color"], separate.inputs["Color"])
@@ -181,15 +257,29 @@ def add_mask_tint(material, mask_path, colors):
     ]
     if not linear_colors[0]:
         return
+    names = ("Red", "Green", "Blue")
+    channel_names = []
+    for index in range(3):
+        value = 0
+        if channels and index < len(channels):
+            try:
+                value = int(channels[index])
+            except (TypeError, ValueError):
+                value = index
+        if value < 0 or value > 2:
+            value = index
+        channel_names.append(names[value])
     tint = None
-    for index, channel in enumerate(("Red", "Green", "Blue")):
+    for index, channel in enumerate(channel_names):
         color = linear_colors[index] or linear_colors[0]
         mix = tree.nodes.new("ShaderNodeMixRGB")
         mix.blend_type = "MIX"
         mix.location = (separate.location.x + 240, separate.location.y - index * 180)
         mix.inputs["Color2"].default_value = color
         if tint is None:
-            mix.inputs["Color1"].default_value = (0.0, 0.0, 0.0, 1.0)
+            # Unmasked texels keep the original diffuse; only masked channels
+            # replace it with the corresponding team colour.
+            mix.inputs["Color1"].default_value = (1.0, 1.0, 1.0, 1.0)
         else:
             tree.links.new(tint.outputs["Color"], mix.inputs["Color1"])
         tree.links.new(separate.outputs[channel], mix.inputs["Fac"])
@@ -201,7 +291,133 @@ def add_mask_tint(material, mask_path, colors):
     tree.links.new(diffuse_socket, multiply.inputs["Color1"])
     tree.links.new(tint.outputs["Color"], multiply.inputs["Color2"])
     tree.links.new(multiply.outputs["Color"], base_input)
-    print("MASK_TINT", material.name, os.path.basename(mask_path))
+    print("MASK_TINT", material.name, os.path.basename(mask_path), channel_names)
+
+
+def add_decal_overlay(material, decal_path, uv_socket=None):
+    bsdf = principled_of(material)
+    if not bsdf:
+        return
+    base_input = bsdf.inputs.get("Base Color")
+    if not base_input or not base_input.links:
+        return
+    tree = material.node_tree
+    source_link = base_input.links[0]
+    source_socket = source_link.from_socket
+    image = bpy.data.images.load(decal_path, check_existing=True)
+    image.colorspace_settings.name = "sRGB"
+    node = tree.nodes.new("ShaderNodeTexImage")
+    node.image = image
+    node.interpolation = "Linear"
+    node.name = "CardDecal"
+    node.label = "CardDecal"
+    if uv_socket is not None:
+        tree.links.new(uv_socket, node.inputs["Vector"])
+    mix = tree.nodes.new("ShaderNodeMixRGB")
+    mix.blend_type = "MIX"
+    tree.links.new(source_socket, mix.inputs["Color1"])
+    tree.links.new(node.outputs["Color"], mix.inputs["Color2"])
+    tree.links.new(node.outputs["Alpha"], mix.inputs["Fac"])
+    tree.links.new(mix.outputs["Color"], base_input)
+    print("DECAL_OVERLAY", material.name, os.path.basename(decal_path))
+
+
+def add_gloss_roughness(material, gloss_path):
+    bsdf = principled_of(material)
+    if not bsdf:
+        return
+    roughness = bsdf.inputs.get("Roughness")
+    if not roughness:
+        return
+    tree = material.node_tree
+    image = bpy.data.images.load(gloss_path, check_existing=True)
+    image.colorspace_settings.name = "Non-Color"
+    node = tree.nodes.new("ShaderNodeTexImage")
+    node.image = image
+    node.interpolation = "Linear"
+    node.name = "CardGloss"
+    node.label = "CardGloss"
+    uv_socket = image_uv_socket(material, base_color_image_node(material))
+    tree.links.new(uv_socket, node.inputs["Vector"])
+    separate = tree.nodes.new("ShaderNodeSeparateColor")
+    tree.links.new(node.outputs["Color"], separate.inputs["Color"])
+    mapping = tree.nodes.new("ShaderNodeMapRange")
+    mapping.clamp = True
+    mapping.inputs["From Min"].default_value = 0.0
+    mapping.inputs["From Max"].default_value = 1.0
+    mapping.inputs["To Min"].default_value = 1.0
+    mapping.inputs["To Max"].default_value = 0.08
+    tree.links.new(separate.outputs["Red"], mapping.inputs["Value"])
+    for link in list(roughness.links):
+        tree.links.remove(link)
+    tree.links.new(mapping.outputs["Result"], roughness)
+    print("GLOSS_MAP", material.name, os.path.basename(gloss_path))
+
+
+def add_specular_map(material, specular_path):
+    bsdf = principled_of(material)
+    if not bsdf:
+        return
+    target = bsdf.inputs.get("Specular IOR Level")
+    if not target:
+        return
+    tree = material.node_tree
+    image = bpy.data.images.load(specular_path, check_existing=True)
+    image.colorspace_settings.name = "Non-Color"
+    node = tree.nodes.new("ShaderNodeTexImage")
+    node.image = image
+    node.interpolation = "Linear"
+    node.name = "CardSpecular"
+    node.label = "CardSpecular"
+    uv_socket = image_uv_socket(material, base_color_image_node(material))
+    tree.links.new(uv_socket, node.inputs["Vector"])
+    separate = tree.nodes.new("ShaderNodeSeparateColor")
+    tree.links.new(node.outputs["Color"], separate.inputs["Color"])
+    for link in list(target.links):
+        tree.links.remove(link)
+    tree.links.new(separate.outputs["Red"], target)
+    print("SPECULAR_MAP", material.name, os.path.basename(specular_path))
+
+
+def add_dirt_overlay(material, dirt_path, mask_path):
+    bsdf = principled_of(material)
+    if not bsdf:
+        return
+    base_input = bsdf.inputs.get("Base Color")
+    if not base_input or not base_input.links:
+        return
+    tree = material.node_tree
+    source_socket = base_input.links[0].from_socket
+    uv_socket = image_uv_socket(material, base_color_image_node(material))
+    dirt = bpy.data.images.load(dirt_path, check_existing=True)
+    dirt.colorspace_settings.name = "sRGB"
+    mask = bpy.data.images.load(mask_path, check_existing=True)
+    mask.colorspace_settings.name = "Non-Color"
+    dirt_node = tree.nodes.new("ShaderNodeTexImage")
+    dirt_node.image = dirt
+    dirt_node.interpolation = "Linear"
+    dirt_node.name = "CardDirt"
+    dirt_node.label = "CardDirt"
+    tree.links.new(uv_socket, dirt_node.inputs["Vector"])
+    mask_node = tree.nodes.new("ShaderNodeTexImage")
+    mask_node.image = mask
+    mask_node.interpolation = "Linear"
+    mask_node.name = "CardDirtMask"
+    mask_node.label = "CardDirtMask"
+    tree.links.new(uv_socket, mask_node.inputs["Vector"])
+    separate = tree.nodes.new("ShaderNodeSeparateColor")
+    tree.links.new(mask_node.outputs["Color"], separate.inputs["Color"])
+    factor = tree.nodes.new("ShaderNodeMath")
+    factor.operation = "MULTIPLY"
+    factor.inputs[1].default_value = 0.35
+    tree.links.new(separate.outputs["Red"], factor.inputs[0])
+    mix = tree.nodes.new("ShaderNodeMixRGB")
+    mix.blend_type = "MIX"
+    tree.links.new(source_socket, mix.inputs["Color1"])
+    tree.links.new(dirt_node.outputs["Color"], mix.inputs["Color2"])
+    tree.links.new(factor.outputs[0], mix.inputs["Fac"])
+    tree.links.new(mix.outputs["Color"], base_input)
+    print("DIRT_OVERLAY", material.name, os.path.basename(dirt_path))
 
 
 def tune_materials(scene):
@@ -247,7 +463,7 @@ def scene_bounds(scene):
     return (mins + maxs) * 0.5, maxs - mins
 
 
-def setup_world(scene):
+def setup_world(scene, lighting="official"):
     world = bpy.data.worlds.new("StudioWorld")
     scene.world = world
     world.use_nodes = True
@@ -266,7 +482,7 @@ def setup_world(scene):
     if os.path.isfile(hdri):
         environment.image = bpy.data.images.load(hdri)
         links.new(environment.outputs["Color"], background.inputs["Color"])
-        background.inputs["Strength"].default_value = 0.55
+        background.inputs["Strength"].default_value = 0.70 if lighting == "official" else 0.55
     else:
         background.inputs["Color"].default_value = (0.16, 0.18, 0.22, 1.0)
         background.inputs["Strength"].default_value = 0.8
@@ -287,11 +503,30 @@ def add_area(scene, center, name, offset, energy, color, size):
     return obj
 
 
-def setup_lights(scene, center):
-    add_area(scene, center, "Key", (-1.8, -3.0, 2.6), 380.0, (1.0, 0.93, 0.86), 4.0)
-    add_area(scene, center, "Fill", (2.4, -2.8, 1.5), 230.0, (0.75, 0.85, 1.0), 3.5)
-    add_area(scene, center, "FrontFill", (0.0, -4.0, 1.8), 250.0, (1.0, 0.98, 0.94), 4.0)
-    add_area(scene, center, "Rim", (0.6, 2.8, 2.4), 340.0, (0.85, 0.92, 1.0), 2.5)
+def setup_lights(scene, center, lighting="official"):
+    presets = {
+        "studio": (
+            ("Key", (-1.8, -3.0, 2.6), 380.0, (1.0, 0.93, 0.86), 4.0),
+            ("Fill", (2.4, -2.8, 1.5), 230.0, (0.75, 0.85, 1.0), 3.5),
+            ("FrontFill", (0.0, -4.0, 1.8), 250.0, (1.0, 0.98, 0.94), 4.0),
+            ("Rim", (0.6, 2.8, 2.4), 340.0, (0.85, 0.92, 1.0), 2.5),
+        ),
+        "official": (
+            ("Key", (-2.0, -3.8, 2.6), 520.0, (1.0, 0.92, 0.82), 4.0),
+            ("Fill", (2.6, -3.0, 1.6), 280.0, (0.72, 0.84, 1.0), 3.5),
+            ("FrontFill", (0.0, -4.4, 1.8), 300.0, (1.0, 0.98, 0.94), 4.0),
+            ("Rim", (0.5, 2.8, 2.7), 420.0, (0.82, 0.90, 1.0), 2.8),
+        ),
+        "sun": (
+            ("Key", (-2.4, -2.8, 3.4), 650.0, (1.0, 0.88, 0.72), 3.5),
+            ("Fill", (2.2, -2.6, 1.5), 180.0, (0.76, 0.86, 1.0), 4.0),
+            ("FrontFill", (0.0, -4.2, 1.8), 240.0, (1.0, 0.97, 0.92), 4.0),
+            ("Rim", (0.5, 2.6, 2.8), 360.0, (0.86, 0.92, 1.0), 3.0),
+        ),
+    }
+    preset = lighting if lighting in presets else "official"
+    for name, offset, energy, color, size in presets[preset]:
+        add_area(scene, center, name, offset, energy, color, size)
 
 
 def main():
@@ -313,17 +548,47 @@ def main():
     hide_bone_shapes(scene)
     clear_custom_normals_and_smooth(scene)
     fix_normal_maps(scene)
+    assign_texture_uv_channels(scene)
     tune_materials(scene)
     colors = job.get("colors") or {}
-    masks = job.get("masks") or {}
+    material_maps = job.get("materials") or {}
+    legacy_masks = job.get("masks") or {}
+    use_masks = bool(job.get("use_masks", True))
+    lighting = str(job.get("lighting") or "official")
     for material in bpy.data.materials:
-        mask_path = masks.get(material.name)
-        if mask_path and os.path.isfile(mask_path):
-            add_mask_tint(material, mask_path, colors)
+        info = material_maps.get(material.name) or {}
+        textures = info.get("textures") or {}
+        decals = info.get("decals") or {}
+        uv_socket = image_uv_socket(material, base_color_image_node(material))
+        mask_path = textures.get("Mask")
+        if use_masks and info.get("apply_mask", True) and mask_path and os.path.isfile(mask_path):
+            add_mask_tint(
+                material, mask_path, colors,
+                [info.get("mask0"), info.get("mask1"), info.get("mask2")],
+                uv_socket=uv_socket,
+            )
+        elif use_masks and not info:
+            legacy_path = legacy_masks.get(material.name)
+            if legacy_path and os.path.isfile(legacy_path):
+                add_mask_tint(material, legacy_path, colors, uv_socket=uv_socket)
+        decal_path = decals.get("DecalDiffuse")
+        if decal_path and os.path.isfile(decal_path):
+            add_decal_overlay(material, decal_path, uv_socket=uv_socket)
+        gloss_path = textures.get("GlossMap")
+        if gloss_path and os.path.isfile(gloss_path):
+            add_gloss_roughness(material, gloss_path)
+        # The Specular texture is loaded for inspection, but the current
+        # approximation keeps the closed-form dielectric specular model.
+        # Driving Specular IOR/Tint directly proved unstable on the shield
+        # materials in Cycles and is deferred until the shader semantics are
+        # confirmed against in-game references.
+        # DecalDirtmap is a supplemental normal map rather than a colour layer;
+        # it must not be mixed into Base Color.  Keep it loaded for a later
+        # normal-map blend pass rather than tinting the unit with a normal map.
     center, size = scene_bounds(scene)
     print("BOUNDS", tuple(round(v, 3) for v in center), tuple(round(v, 3) for v in size))
-    setup_world(scene)
-    setup_lights(scene, center)
+    setup_world(scene, lighting)
+    setup_lights(scene, center, lighting)
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
@@ -340,7 +605,7 @@ def main():
         scene.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         scene.view_settings.look = "None"
-    scene.view_settings.exposure = 0.0
+    scene.view_settings.exposure = 0.35 if lighting == "official" else (0.45 if lighting == "sun" else 0.0)
     scene.view_settings.gamma = 1.0
     print("RENDER", width, height, samples, scene.render.engine)
     bpy.ops.render.render(write_still=True)

@@ -18,6 +18,10 @@
         render: null, cardKey: '', token: 0,
         outputSignature: null,
         useMasks: true,
+        poseLabel: '',
+        poseFrame: null,
+        cameraPreset: 'official',
+        lightingPreset: 'official',
       };
     }
     return S.unitcard;
@@ -34,6 +38,21 @@
     st.render = null;
     if (!render) return;
     try { if (render.cleanup) render.cleanup(); } catch (_) {}
+  }
+
+  function clearOutputPreview(root, st, statusText) {
+    const output = root.querySelector('#unitcard-output');
+    if (output) {
+      output.removeAttribute('src');
+      output.style.display = 'none';
+    }
+    const empty = root.querySelector('#unitcard-output-empty');
+    if (empty) empty.style.display = '';
+    st.outputSignature = null;
+    if (statusText) {
+      const status = root.querySelector('#unitcard-render-status');
+      if (status) status.textContent = statusText;
+    }
   }
 
   function variantRowLabel(row) {
@@ -67,6 +86,8 @@
       st.error = '';
       st.loading = false;
       st.token += 1;
+      st.poseLabel = '';
+      st.poseFrame = null;
       AP.pushReturnState();
       await AP.go('unitcard', { keepReturnStack: true });
       if (S.view !== 'unitcard') AP.discardReturnState();
@@ -74,13 +95,13 @@
   };
 
   function renderEntry(root, st) {
-    AP.setHeader('单位卡生成', '生成单位卡', '静态站姿，工具内渲染并保存');
+    AP.setHeader('单位卡生成', '生成单位卡', '动作姿态，游戏材质渲染并保存');
     const prefill = S.business && S.business.typeId === 'units' ? (S.business.key || '') : '';
     root.innerHTML = `
       <div class="card panel">
         <div class="section-head">
           <div><h3 class="section-title">生成单位卡</h3>
-            <div class="section-sub">独立页面。步兵和骑乘单位都可渲染；坐骑、战象、战犬会以静止站姿放在人物旁边。</div></div>
+            <div class="section-sub">独立页面。可加载游戏动作片段作为卡面姿态；骑乘单位会把坐骑放到骑手下方，战犬/动物仍以静止模型放在人物旁边。</div></div>
         </div>
         <div class="notice small">
           也可以从兵种详情页点击“生成单位卡”进入，会自动带入当前兵种和当前 variant 行。这里手动输入兵种 key 后加载。
@@ -106,6 +127,8 @@
         st.error = '';
         st.partVisible = {};
         st.partErrors = {};
+        st.poseLabel = '';
+        st.poseFrame = null;
         renderPage(root, st);
         await loadPreview(root, st);
       } catch (e) {
@@ -126,7 +149,7 @@
     AP.setHeader(
       '单位卡生成',
       preview ? `${preview.unit_key || st.key}` : (st.key || '生成单位卡'),
-      preview ? `静态站姿 · ${preview.variant || ''}` : '静态站姿渲染',
+      preview ? `动作姿态 · ${(preview.pose_selected && preview.pose_selected.name) || '固定站姿'} · ${preview.variant || ''}` : '动作姿态渲染',
     );
     if (!preview) {
       root.innerHTML = `
@@ -147,6 +170,15 @@
     const parts = preview.parts || [];
     const companions = preview.companions || [];
     const currentCard = preview.card || {};
+    const poseSelected = preview.pose_selected || null;
+    let poseOptions = (preview.pose_options || []).slice();
+    if (poseSelected && !poseOptions.some((item) => item.label === poseSelected.label)) {
+      poseOptions.unshift({ label: poseSelected.label, name: poseSelected.name || poseSelected.label });
+    }
+    const poseOptionsHtml = poseOptions.map((item) => (
+      `<option value="${esc(item.label || '')}" ${poseSelected && item.label === poseSelected.label ? 'selected' : ''}>${esc(item.name || item.label || '')}</option>`
+    )).join('');
+    const poseFrameMax = poseSelected ? Math.max(0, Number(poseSelected.frame_count || 1) - 1) : 0;
     const variantOptions = rows.map((row) => (
       `<option value="${esc(row.row_key || '')}" ${row.row_key === preview.row_key ? 'selected' : ''}>${esc(variantRowLabel(row))}</option>`
     )).join('');
@@ -174,7 +206,7 @@
         <div class="card panel unitcard-stage">
           <div class="section-head">
             <div><h3 class="section-title">完整兵模</h3>
-              <div class="section-sub">Three.js 交互预览（用于构图和部件显隐）；最终卡面请用 Blender 拍照。VMD 递归展开后的第一个候选；身体有骨架和权重，固定站立姿势并收拢手指，主武器右手、盾牌左手、其余武器背后。自动取景以身体和盾牌为准，长主武器可能超出画框；滚轮可缩小。鼠标左键旋转、滚轮缩放、右键平移。</div></div>
+              <div class="section-sub">Three.js 交互预览（用于构图和部件显隐）；最终卡面请用 Blender 拍照。动作姿态来自当前兵种的动作片段，可在右侧选择动作和帧；身体有骨架和权重，主武器右手、盾牌左手、其余武器背后。官方镜头预设按身体取景，盾牌和长武器可能出框；正面/侧面预设会把盾牌一起纳入取景。滚轮可缩小，鼠标左键旋转、滚轮缩放、右键平移。</div></div>
           </div>
           <div class="unitcard-canvas-wrap" id="unitcard-canvas-wrap">
             <canvas id="unitcard-canvas"></canvas>
@@ -209,7 +241,7 @@
                 </div></div>`
               : ''}
             ${companions.length
-              ? `<div class="notice small">卡面会一起渲染：${companions.map((item) => `${esc(item.name || item.kind || '')}（${esc(item.variant || item.key || '')}）`).join('、')}。坐骑/动物保持模型静止站姿，放在人物旁边，不套用骑手骨架。</div>`
+              ? `<div class="notice small">卡面会一起渲染：${companions.map((item) => `${esc(item.name || item.kind || '')}（${esc(item.variant || item.key || '')}）`).join('、')}。坐骑保持模型静止并放到骑手下方；战犬/动物保持模型静止放在人物旁边，不套用骑手骨架。</div>`
               : ''}
             ${preview.blender && preview.blender.available
               ? '<div class="notice small">Blender headless 可用。点击「Blender 拍照」会用当前视角和部件显隐做最终渲染；导出的 GLB 带骨架和权重，Blender 会以可编辑 Armature 导入；服装/盾牌/头盔/武器会按阵营制服色套用 Mask 染色。</div>'
@@ -218,8 +250,51 @@
           </div>
           <div class="card panel">
             <div class="section-head"><div><h3 class="section-title">模型部件</h3>
-              <div class="section-sub">勾选要出现在卡面中的骑手部件。身体/衣服/头盔/头发没有 attach_point，会随骨架摆成站立姿势；主武器在右手、盾牌在左手，其余武器/弹药挂背后。坐骑/战犬来自单独的 mounts/animal VMD，自动放在人物旁边，不在本列表的骑手部件中。Blender 最终渲染使用带骨架和权重的 GLB。</div></div></div>
+              <div class="section-sub">勾选要出现在卡面中的骑手部件。身体/衣服/头盔/头发没有 attach_point，会随骨架摆成所选动作姿态；主武器在右手、盾牌在左手，其余武器/弹药挂背后。坐骑/战犬来自单独的 mounts/animal VMD，坐骑放到骑手下方，动物放在人物旁边，不在本列表的骑手部件中。Blender 最终渲染使用带骨架和权重的 GLB。</div></div></div>
             <div class="unitcard-parts">${partsHtml || '<div class="empty-state">没有解析到部件。</div>'}</div>
+          </div>
+          <div class="card panel">
+            <div class="section-head"><div><h3 class="section-title">动作姿态</h3>
+              <div class="section-sub">从当前兵种的动作片段中选择卡面姿势；拖动帧可改变动作中的时间点。动作只用于本次静态卡面，不写回游戏动画或动作表。</div></div></div>
+            ${poseSelected ? `
+              <div class="field">
+                <label class="field-label" for="unitcard-pose-label">动作</label>
+                <select id="unitcard-pose-label" class="input">${poseOptionsHtml}</select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="unitcard-pose-frame">帧 <span id="unitcard-pose-frame-value">${Number(poseSelected.frame || 0)}</span> / ${poseFrameMax}</label>
+                <input id="unitcard-pose-frame" type="range" min="0" max="${poseFrameMax}" step="1" value="${Number(poseSelected.frame || 0)}" style="width:100%">
+              </div>
+              <div class="kv"><div class="kv-key">动作来源</div><div class="kv-val mono small">${esc(poseSelected.anim || '')}</div></div>
+              <div class="kv"><div class="kv-key">动作片段</div><div class="kv-val mono small">${esc(poseSelected.fragment || '—')}</div></div>
+              <div class="kv"><div class="kv-key">播放信息</div><div class="kv-val small">${Number(poseSelected.fps || 0).toFixed(1)} fps · ${AP.fmtCount(poseSelected.frame_count || 0)} 帧 · ${Number(poseSelected.play_time || 0).toFixed(2)} s</div></div>
+            ` : `<div class="notice warn small">${esc(preview.pose_error || '当前兵种没有可用的动作片段，使用固定站姿。')}</div>`}
+            ${preview.pose_error && poseSelected ? `<div class="notice warn small">${esc(preview.pose_error)}</div>` : ''}
+          </div>
+          <div class="card panel">
+            <div class="section-head"><div><h3 class="section-title">镜头与灯光</h3>
+              <div class="section-sub">镜头预设影响卡面构图；灯光预设同时影响 Three.js 预览和 Blender 拍照。</div></div></div>
+            <div class="field">
+              <label class="field-label" for="unitcard-camera-preset">镜头</label>
+              <select id="unitcard-camera-preset" class="input">
+                <option value="official" ${st.cameraPreset === 'official' ? 'selected' : ''}>官方兵牌（3/4 全身）</option>
+                <option value="front" ${st.cameraPreset === 'front' ? 'selected' : ''}>正面（不含主武器取景）</option>
+                <option value="side" ${st.cameraPreset === 'side' ? 'selected' : ''}>侧面（3/4 近侧视）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="unitcard-lighting-preset">灯光</label>
+              <select id="unitcard-lighting-preset" class="input">
+                <option value="official" ${st.lightingPreset === 'official' ? 'selected' : ''}>官方兵牌（暖主光 + 冷补光）</option>
+                <option value="studio" ${st.lightingPreset === 'studio' ? 'selected' : ''}>工作室（中性）</option>
+                <option value="sun" ${st.lightingPreset === 'sun' ? 'selected' : ''}>日光（暖色）</option>
+              </select>
+            </div>
+          </div>
+          <div class="card panel">
+            <div class="section-head"><div><h3 class="section-title">材质加载报告</h3>
+              <div class="section-sub">Blender 拍照后显示本次上传的材质贴图通道和缺失文件。</div></div></div>
+            <div id="unitcard-material-report"><div class="empty-state small">尚未渲染。Blender 完成后显示实际加载结果。</div></div>
           </div>
           <div class="card panel">
             <div class="section-head"><div><h3 class="section-title">保存单位卡</h3>
@@ -244,7 +319,7 @@
               </div>
             </div>
             <div class="notice small" style="margin-top:8px">
-              固定站立姿势并收拢手指，不是原版战斗动作动画；主武器右手、盾牌左手（无盾则左手空着）、其余武器/弹药背后；坐骑/战犬站在人物旁边。Blender 拍照使用当前视角与部件显隐；调整后请重新渲染。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
+              动作姿态取自当前兵种的动作片段，切换动作或帧会重新载入场景；未找到可用动作时使用固定站姿。主武器右手、盾牌左手（无盾则左手空着）、其余武器/弹药背后；坐骑置于骑手下方、战犬站在人物旁边。Blender 拍照使用当前视角与部件显隐；调整后请重新渲染。建议使用 cj_card_ 前缀；如果 key 已存在，会覆盖该 PNG，可能影响使用同一卡面的其他兵种。
             </div>
           </div>
         </div>
@@ -257,9 +332,28 @@
       st.error = '';
       st.partVisible = {};
       st.partErrors = {};
+      st.poseFrame = null;
       renderPage(root, st);
       await loadPreview(root, st);
     });
+    const poseSelect = root.querySelector('#unitcard-pose-label');
+    if (poseSelect) poseSelect.addEventListener('change', async () => {
+      st.poseLabel = poseSelect.value;
+      st.poseFrame = null;
+      await loadPreview(root, st);
+    });
+    const poseFrame = root.querySelector('#unitcard-pose-frame');
+    if (poseFrame) {
+      poseFrame.addEventListener('input', () => {
+        const value = root.querySelector('#unitcard-pose-frame-value');
+        if (value) value.textContent = poseFrame.value;
+      });
+      poseFrame.addEventListener('change', async () => {
+        st.poseLabel = poseSelect ? poseSelect.value : st.poseLabel;
+        st.poseFrame = Number(poseFrame.value);
+        await loadPreview(root, st);
+      });
+    }
     root.querySelectorAll('[data-unitcard-part]').forEach((input) => {
       input.addEventListener('change', () => {
         const index = Number(input.dataset.unitcardPart);
@@ -333,6 +427,8 @@
     try {
       const data = await AP.get('/api/unitcard/preview' + AP.query({
         type: 'units', key: st.key, row_key: st.rowKey || undefined,
+        action: st.poseLabel || undefined,
+        frame: st.poseFrame === null || st.poseFrame === undefined ? undefined : st.poseFrame,
       }));
       if (token !== st.token || S.view !== 'unitcard') return;
       st.preview = data;
@@ -340,6 +436,13 @@
       (data.parts || []).forEach((_part, index) => { st.partVisible[index] = true; });
       st.rowKey = data.row_key || st.rowKey;
       st.cardKey = cardKeyFor(data.unit_key);
+      if (data.pose_selected) {
+        st.poseLabel = data.pose_selected.label || '';
+        st.poseFrame = Number(data.pose_selected.frame) || 0;
+      } else {
+        st.poseLabel = '';
+        st.poseFrame = null;
+      }
       st.loading = false;
       renderPage(root, st);
     } catch (e) {
@@ -381,6 +484,9 @@
       ] : null,
       parts: Object.keys(parts).sort().map((key) => [key, !!parts[key]]),
       masks: st.useMasks !== false,
+      lighting: st.lightingPreset || 'official',
+      cameraPreset: st.cameraPreset || 'official',
+      pose: [st.poseLabel || '', st.poseFrame === null || st.poseFrame === undefined ? null : st.poseFrame],
     });
   }
 
@@ -442,9 +548,11 @@
         width: 512,
         samples: 48,
         use_masks: st.useMasks !== false,
+        lighting: st.lightingPreset || 'official',
       });
       const dataUrl = 'data:image/png;base64,' + result.png_base64;
       showOutputPreview(root, st, dataUrl, exported.signature);
+      renderMaterialReport(root, result.report || result.materials);
       if (status) {
         status.textContent = `Blender 完成 ${result.width}×${result.height} · ${(result.elapsed_ms / 1000).toFixed(1)}s`;
       }
@@ -465,6 +573,24 @@
     }
     if (empty) empty.style.display = 'none';
     st.outputSignature = signature || currentPreviewSignature(st);
+  }
+
+  function renderMaterialReport(root, report) {
+    const holder = root.querySelector('#unitcard-material-report');
+    if (!holder) return;
+    if (!report) {
+      holder.innerHTML = '<div class="empty-state small">尚未渲染。Blender 完成后显示实际加载结果。</div>';
+      return;
+    }
+    const missing = report.missing || [];
+    const missingRows = missing.map((item) => (
+      `<tr><td class="mono small">${esc(item.material || '')}</td><td class="small">${esc(item.type || '')}</td><td class="mono small">${esc(item.path || '')}</td></tr>`
+    )).join('');
+    holder.innerHTML = `
+      <div class="kv"><div class="kv-key">已加载</div><div class="kv-val small">${AP.fmtCount(report.material_count || 0)} 个材质 · ${AP.fmtCount(report.texture_count || 0)} 张贴图 · 缺失 ${AP.fmtCount(report.missing_count || 0)} 张</div></div>
+      <div class="notice small">已应用：队伍色 Mask（mask0/1/2 通道重映射）、DecalDiffuse、GlossMap 粗糙度；Diffuse/Mask/Gloss/Decal 走 UV1，Normal 走 UV0。皮肤、头发、胡须、眼睛和牙齿不套队伍色 Mask。已加载但仍未参与着色：Specular、SkinMask；DecalDirtmap 实际是补充法线贴图，未当作颜色叠加。</div>
+      ${missing.length ? `<details style="margin-top:8px"><summary>缺失贴图（显示前 ${missing.length} 条）</summary><div style="overflow:auto"><table class="table"><thead><tr><th>材质</th><th>类型</th><th>路径</th></tr></thead><tbody>${missingRows}</tbody></table></div></details>` : ''}
+    `;
   }
 
   function mountUnitRenderer(root, st) {
@@ -495,21 +621,73 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.screenSpacePanning = true;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x273142, 1.0));
+    const hemisphere = new THREE.HemisphereLight(0xffffff, 0x273142, 1.0);
+    scene.add(hemisphere);
     const key = new THREE.DirectionalLight(0xffffff, 1.15);
     key.position.set(4, 8, 6);
     scene.add(key);
     const fill = new THREE.DirectionalLight(0x8eb7ff, 0.5);
     fill.position.set(-5, 3, -4);
     scene.add(fill);
+    const applyLighting = () => {
+      const preset = st.lightingPreset || 'official';
+      if (preset === 'studio') {
+        hemisphere.color.setHex(0xffffff);
+        hemisphere.groundColor.setHex(0x273142);
+        hemisphere.intensity = 1.0;
+        key.color.setHex(0xffffff);
+        key.intensity = 1.15;
+        key.position.set(4, 8, 6);
+        fill.color.setHex(0x8eb7ff);
+        fill.intensity = 0.5;
+        fill.position.set(-5, 3, -4);
+      } else if (preset === 'sun') {
+        hemisphere.color.setHex(0xfff0d0);
+        hemisphere.groundColor.setHex(0x2b3340);
+        hemisphere.intensity = 0.9;
+        key.color.setHex(0xffd6a8);
+        key.intensity = 1.8;
+        key.position.set(6, 10, 5);
+        fill.color.setHex(0x8fb6ff);
+        fill.intensity = 0.4;
+        fill.position.set(-5, 3, -4);
+      } else {
+        hemisphere.color.setHex(0xffffff);
+        hemisphere.groundColor.setHex(0x273142);
+        hemisphere.intensity = 0.95;
+        key.color.setHex(0xfff1df);
+        key.intensity = 1.6;
+        key.position.set(5, 9, 6);
+        fill.color.setHex(0x7faeff);
+        fill.intensity = 0.7;
+        fill.position.set(-5, 3, -4);
+      }
+    };
+    applyLighting();
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
     const skeletonFrame = buildSkeletonFrame(
       (st.preview && st.preview.skeleton_bones) || [],
     );
     const boneWorld = {};
+    const boneDefs = {};
     if (skeletonFrame) {
       for (const bone of skeletonFrame.bones) boneWorld[bone.name] = bone;
+    }
+    for (const def of ((st.preview && st.preview.skeleton_bones) || [])) {
+      if (def && def.name) boneDefs[def.name] = def;
+    }
+    function handDeltaQuaternion(name) {
+      const def = boneDefs[name];
+      if (!def || !def.stand_world || !def.pose_world
+          || def.stand_world.length < 16 || def.pose_world.length < 16) {
+        return new THREE.Quaternion();
+      }
+      const stand = new THREE.Matrix4().set(...def.stand_world);
+      const pose = new THREE.Matrix4().set(...def.pose_world);
+      const from = new THREE.Quaternion().setFromRotationMatrix(stand);
+      const to = new THREE.Quaternion().setFromRotationMatrix(pose);
+      return to.multiply(from.invert());
     }
     const partObjects = [];
     const rigParts = [];
@@ -620,6 +798,8 @@
       }
       position.needsUpdate = true;
       if (normal) normal.needsUpdate = true;
+      output.computeBoundingBox();
+      output.computeBoundingSphere();
       return output;
     }
 
@@ -812,18 +992,20 @@
       if (!alive) return;
       rootGroup.updateMatrixWorld(true);
       const box = new THREE.Box3();
-      if (skeletonFrame) {
+      const cameraPreset = st.cameraPreset || 'official';
+      for (const holder of rootGroup.children) {
+        if (!holder.visible) continue;
+        if (holder.userData && ['main', 'back'].includes(holder.userData.partRole)) continue;
+        if (cameraPreset === 'official' && holder.userData && holder.userData.partRole === 'shield') continue;
+        const holderBox = new THREE.Box3().setFromObject(holder);
+        if (!holderBox.isEmpty()) box.union(holderBox);
+      }
+      if (box.isEmpty() && skeletonFrame) {
         skeletonFrame.root.updateMatrixWorld(true);
         for (const bone of skeletonFrame.bones) {
           box.expandByPoint(new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld));
         }
         box.expandByScalar(0.16);
-      }
-      for (const holder of rootGroup.children) {
-        if (holder.userData && holder.userData.skinnedBody) continue;
-        if (holder.userData && holder.userData.partRole === 'main') continue;
-        const holderBox = new THREE.Box3().setFromObject(holder);
-        if (!holderBox.isEmpty()) box.union(holderBox);
       }
       if (box.isEmpty()) box.setFromObject(rootGroup);
       if (box.isEmpty()) return;
@@ -832,8 +1014,13 @@
       const fov = camera.fov * Math.PI / 180;
       const fitHeight = size.y / (2 * Math.tan(fov / 2));
       const fitWidth = size.x / (2 * Math.tan(fov / 2) * CARD_ASPECT);
-      const distance = Math.max(fitHeight, fitWidth) * 1.08;
-      const dir = new THREE.Vector3(0.38, 0.12, 1).normalize();
+      const margin = cameraPreset === 'official' ? 1.25 : (cameraPreset === 'side' ? 1.18 : 1.12);
+      const distance = Math.max(fitHeight, fitWidth) * margin;
+      const dir = cameraPreset === 'side'
+        ? new THREE.Vector3(0.95, 0.18, 0.55).normalize()
+        : (cameraPreset === 'front'
+          ? new THREE.Vector3(0.38, 0.12, 1).normalize()
+          : new THREE.Vector3(0.5, 0.16, 1).normalize());
       camera.position.copy(center).addScaledVector(dir, distance);
       camera.near = Math.max(0.001, distance / 200);
       camera.far = Math.max(100, distance * 200);
@@ -843,7 +1030,7 @@
     };
     st.render = {
       renderer, scene, camera, controls, rootGroup, partObjects, cleanup, fitCamera,
-      loading: true, rigParts, buildExportScene,
+      loading: true, rigParts, buildExportScene, applyLighting,
     };
 
     async function loadOne(path) {
@@ -930,10 +1117,17 @@
           box = new THREE.Box3().setFromObject(group);
           size = box.getSize(new THREE.Vector3());
         }
-        group.position.y += groundY - box.min.y;
         const side = companion.kind === 'animal' ? -1 : 1;
-        group.position.x += side * (riderHalf + 0.12 + size.x / 2);
-        group.position.z += companion.kind === 'animal' ? 0.10 : -0.18;
+        if (companion.kind === 'mount') {
+          // 骑乘动作里的骨架已经按坐骑高度摆好；坐骑落地并放到骑手正下方。
+          group.position.y += -box.min.y;
+          group.position.x += 0;
+          group.position.z += 0;
+        } else {
+          group.position.y += groundY - box.min.y;
+          group.position.x += side * (riderHalf + 0.12 + size.x / 2);
+          group.position.z += companion.kind === 'animal' ? 0.10 : -0.18;
+        }
         rootGroup.add(group);
         companionObjects.push({ group, companion, side });
       }
@@ -1003,6 +1197,12 @@
               } else {
                 matrix.makeBasis(...weaponDisplayBasis(part));
               }
+              const delta = handDeltaQuaternion(attachBone);
+              if (delta.lengthSq() > 1e-10) {
+                const current = new THREE.Quaternion().setFromRotationMatrix(matrix);
+                current.premultiply(delta);
+                matrix.makeRotationFromQuaternion(current);
+              }
               matrix.setPosition(position);
               holder.matrix.copy(matrix);
               holder.userData.attachBone = attachBone;
@@ -1056,16 +1256,19 @@
     const useMasks = root.querySelector('#unitcard-use-masks');
     if (useMasks) useMasks.addEventListener('change', () => {
       st.useMasks = useMasks.checked;
-      const output = root.querySelector('#unitcard-output');
-      if (output) {
-        output.removeAttribute('src');
-        output.style.display = 'none';
-      }
-      const empty = root.querySelector('#unitcard-output-empty');
-      if (empty) empty.style.display = '';
-      st.outputSignature = null;
-      const status = root.querySelector('#unitcard-render-status');
-      if (status) status.textContent = 'Blender 可用';
+      clearOutputPreview(root, st, 'Blender 可用');
+    });
+    const cameraPreset = root.querySelector('#unitcard-camera-preset');
+    if (cameraPreset) cameraPreset.addEventListener('change', () => {
+      st.cameraPreset = cameraPreset.value;
+      if (st.render && st.render.fitCamera) st.render.fitCamera();
+      clearOutputPreview(root, st, 'Blender 可用');
+    });
+    const lightingPreset = root.querySelector('#unitcard-lighting-preset');
+    if (lightingPreset) lightingPreset.addEventListener('change', () => {
+      st.lightingPreset = lightingPreset.value;
+      if (st.render && st.render.applyLighting) st.render.applyLighting();
+      clearOutputPreview(root, st, 'Blender 可用');
     });
     const reset = root.querySelector('#unitcard-reset-camera');
     if (reset) reset.addEventListener('click', () => fitCamera());

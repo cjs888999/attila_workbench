@@ -214,6 +214,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/unitcard/preview":
                 self.send_json(wb.unit_card_preview(
                     q1("type") or "units", q1("key"), q1("row_key") or None,
+                    q1("action") or "", q1("frame") or None,
                 ))
             elif path == "/api/actions":
                 self.send_json(wb.action_list(
@@ -514,6 +515,7 @@ class Handler(BaseHTTPRequestHandler):
                     int(body.get("width", 512) or 512),
                     int(body.get("samples", 48) or 48),
                     bool(body.get("use_masks", True)),
+                    str(body.get("lighting") or "official"),
                 ))
             elif path == "/api/action/unit/apply":
                 self.send_json(wb.action_assign(
