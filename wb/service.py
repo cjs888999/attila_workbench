@@ -1507,6 +1507,22 @@ class Workbench:
                         except (TypeError, ValueError):
                             continue
                     row_values[field] = maximum + 1
+                unique_by = [str(col) for col in (add.get("unique_by") or []) if col]
+                if unique_by:
+                    def comparable(value):
+                        if isinstance(value, bool):
+                            return "1" if value else "0"
+                        return str(value if value is not None else "")
+                    wanted = tuple(comparable(row_values.get(col)) for col in unique_by)
+                    for item in svc.resolver._rows(section_table):
+                        data = item.get("data") or {}
+                        if tuple(comparable(data.get(col)) for col in unique_by) == wanted:
+                            raise ValueError(
+                                "已存在相同组合：%s（行 key=%s）" % (
+                                    " / ".join(value if value else "（通用）" for value in wanted),
+                                    item.get("row_key") or "",
+                                )
+                            )
                 for col in key_columns:
                     if row_values.get(col) in (None, ""):
                         field_type = str((columns.get(col) or {}).get("field_type") or "")
