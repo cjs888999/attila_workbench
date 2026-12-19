@@ -863,7 +863,7 @@
       ];
     }
 
-    function buildLodGroup(model, skin, applySkin, partIndex) {
+    function lod0MeshEntries(model, skin) {
       const meshes = [];
       model.updateMatrixWorld(true);
       model.traverse((node) => {
@@ -873,37 +873,50 @@
       if (skin && Number.isFinite(skin.lod0_mesh_count)) {
         limit = Math.max(0, Math.min(meshes.length, skin.lod0_mesh_count));
       }
+      // GLTFLoader 的遍历顺序不保证等于 glTF mesh 下标；皮肤块按 mesh 下标排列。
+      // 优先用 mesh_<N> 名称还原下标，避免把手臂/裙甲等网格配到错误的骨骼权重。
+      const indexed = meshes.map((node) => {
+        const match = /^mesh_(\d+)$/.exec(String(node.name || ''));
+        return { node, index: match ? Number(match[1]) : -1 };
+      });
+      if (indexed.length && indexed.every((item) => item.index >= 0)) {
+        const selected = indexed
+          .filter((item) => item.index < limit)
+          .sort((a, b) => a.index - b.index);
+        if (selected.length === limit) {
+          return selected.map((item) => ({ node: item.node, blockIndex: item.index }));
+        }
+      }
+      return meshes.slice(0, limit).map((node, index) => ({ node, blockIndex: index }));
+    }
+
+    function buildLodGroup(model, skin, applySkin, partIndex) {
+      const entries = lod0MeshEntries(model, skin);
       const group = new THREE.Group();
       const blocks = (skin && skin.mesh_blocks) || [];
-      for (let index = 0; index < limit; index++) {
-        let node = meshes[index];
+      for (const entry of entries) {
+        let node = entry.node;
+        const blockIndex = entry.blockIndex;
         let geometry = node.geometry;
-        if (applySkin && blocks[index] && skeletonFrame && skeletonFrame.skinMatrices) {
-          geometry = cpuSkinnedGeometry(geometry, blocks[index], skeletonFrame.skinMatrices);
+        if (applySkin && blocks[blockIndex] && skeletonFrame && skeletonFrame.skinMatrices) {
+          geometry = cpuSkinnedGeometry(geometry, blocks[blockIndex], skeletonFrame.skinMatrices);
         }
         node = node.clone(false);
         node.geometry = geometry;
-        node.material = namedMaterialClone(node.material, partIndex, index);
+        node.material = namedMaterialClone(node.material, partIndex, blockIndex);
         group.add(node);
       }
       return group.children.length ? group : null;
     }
 
     function buildSkinnedLodGroup(partIndex, model, skin, targetSkeleton) {
-      const meshes = [];
-      model.updateMatrixWorld(true);
-      model.traverse((node) => {
-        if (node.isMesh && node.geometry) meshes.push(node);
-      });
-      let limit = meshes.length;
-      if (skin && Number.isFinite(skin.lod0_mesh_count)) {
-        limit = Math.max(0, Math.min(meshes.length, skin.lod0_mesh_count));
-      }
+      const entries = lod0MeshEntries(model, skin);
       const blocks = (skin && skin.mesh_blocks) || [];
       const group = new THREE.Group();
-      for (let index = 0; index < limit; index++) {
-        const source = meshes[index];
-        const block = blocks[index];
+      for (const entry of entries) {
+        const source = entry.node;
+        const blockIndex = entry.blockIndex;
+        const block = blocks[blockIndex];
         if (!block) continue;
         const geometry = source.geometry.clone();
         const position = geometry.attributes.position;
@@ -926,9 +939,9 @@
         geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
         geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
         const skinned = new THREE.SkinnedMesh(
-          geometry, namedMaterialClone(source.material, partIndex, index),
+          geometry, namedMaterialClone(source.material, partIndex, blockIndex),
         );
-        skinned.name = `uc_skinned_${partIndex}_${index}`;
+        skinned.name = `uc_skinned_${partIndex}_${blockIndex}`;
         skinned.frustumCulled = false;
         skinned.matrixAutoUpdate = false;
         skinned.matrix.identity();
