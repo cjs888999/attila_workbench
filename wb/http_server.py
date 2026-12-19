@@ -382,6 +382,12 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/startpos/inspect-source":
                 self.send_json(wb.startpos_source_inspect(
                     str(body.get("pack_path", "")), str(body.get("campaign", "main_attila"))))
+            elif path == "/api/startpos/clone-faction":
+                self.send_json(wb.startpos_clone_faction(
+                    str(body.get("pack_path", "")), str(body.get("campaign", "main_attila")),
+                    str(body.get("source_faction", "")), str(body.get("faction", "")),
+                    str(body.get("target_region", "")), str(body.get("faction_id", "")),
+                ))
             elif path == "/api/startpos/start":
                 self.send_json(wb.startpos_start(
                     str(body.get("pack_path", "")), str(body.get("campaign", "main_attila"))))

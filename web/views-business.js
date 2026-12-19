@@ -1792,6 +1792,7 @@
         <span class="spacer"></span>
         ${type.id === 'factions' ? '<button class="btn btn-sm" id="biz-tech-tree">打开科技树</button>' : ''}
         ${type.id === 'factions' ? `<button class="btn btn-sm" id="biz-clone-faction" ${session && session.edit_ready ? '' : 'disabled'} title="${session && session.edit_ready ? '克隆派系数据（不包含 startpos）' : '请先在工程页打开工程并选择当前编辑层'}">克隆派系数据</button>` : ''}
+        ${type.id === 'factions' ? `<button class="btn btn-sm" id="biz-create-playable-faction" ${session && session.edit_ready ? '' : 'disabled'} title="${session && session.edit_ready ? '克隆派系数据库数据并生成 startpos 源表包' : '请先在工程页打开工程并选择当前编辑层'}">克隆为可玩新派系</button>` : ''}
         ${type.id === 'building_chains' ? `<button class="btn btn-sm" id="biz-clone-building-chain" ${session && session.edit_ready ? '' : 'disabled'} title="${session && session.edit_ready ? '克隆当前建筑链的全部等级和关联数据' : '请先在工程页打开工程并选择当前编辑层'}">克隆为新链</button>` : ''}
         <button class="btn btn-sm" id="biz-export-detail">导出 Excel</button>
         <button class="btn btn-sm" data-nav="projects">工程页</button>
@@ -1845,6 +1846,10 @@
     const cloneFactionBtn = root.querySelector('#biz-clone-faction');
     if (cloneFactionBtn) {
       cloneFactionBtn.addEventListener('click', () => openFactionCloneModal(detail, b));
+    }
+    const createPlayableFactionBtn = root.querySelector('#biz-create-playable-faction');
+    if (createPlayableFactionBtn) {
+      createPlayableFactionBtn.addEventListener('click', () => openFactionPlayableCreateModal(detail, b));
     }
     bindUnitActionCard(root, b, detail, modelInfo);
     bindCampaignSelect(root, b);
@@ -2267,6 +2272,139 @@
         },
       ],
     });
+  }
+
+  async function openFactionPlayableCreateModal(detail, b) {
+    let sourceInfo = null;
+    let sourcePackPath = '';
+    let unownedRegions = [];
+    let modal = null;
+    const sourceAction = async (message, withExtract) => {
+      modal.body.innerHTML = `<div class="stack" style="gap:10px">
+        <div class="notice warn">${esc(message)}</div>
+        ${withExtract ? '<div><button class="btn" id="fac-create-extract-source">抽取 startpos 源表包</button></div>' : ''}
+        <div class="faint small">抽取来源是游戏当前 startpos；如果当前游戏没有加载包含工程自定义派系的 startpos，抽取结果中不会包含它们。</div>
+      </div>`;
+      const extract = modal.body.querySelector('#fac-create-extract-source');
+      if (extract) {
+        extract.addEventListener('click', async () => {
+          extract.disabled = true;
+          try {
+            await AP.post('/api/startpos/extract-source', { campaign: 'main_attila' });
+            await loadSource();
+          } catch (e) {
+            extract.disabled = false;
+            AP.toast(e.message || String(e), 'error');
+          }
+        });
+      }
+    };
+    const loadSource = async () => {
+      const status = await AP.get('/api/startpos' + AP.query({ campaign: 'main_attila' }));
+      const source = status.source_template;
+      if (!source || !source.path) {
+        sourceInfo = null;
+        await sourceAction('还没有 startpos 源表包。先抽取一次，才能选择模板派系和目标无主地区。', true);
+        return;
+      }
+      sourcePackPath = source.path;
+      const inspect = await AP.post('/api/startpos/inspect-source', {
+        pack_path: sourcePackPath, campaign: 'main_attila',
+      });
+      sourceInfo = (inspect.factions || []).find((item) => item.key === detail.key) || null;
+      unownedRegions = inspect.unowned_regions || [];
+      if (!sourceInfo) {
+        await sourceAction(`当前 startpos 源表包里没有派系 ${detail.key}。请使用包含该派系的 startpos 源表包，或重新抽取当前游戏 startpos。`, true);
+        return;
+      }
+      if (!unownedRegions.length) {
+        await sourceAction('当前 startpos 源表包里没有无主地区，无法为这个新派系选择开局首都。', false);
+        return;
+      }
+      const preferredRegion = unownedRegions.some((item) => item.region === 'att_reg_dacia_apulum')
+        ? 'att_reg_dacia_apulum' : (unownedRegions[0] || {}).region || '';
+      const regionOptions = unownedRegions.map((item) => (
+        `<option value="${esc(item.region || '')}" ${item.region === preferredRegion ? 'selected' : ''}>${esc(item.region || '')} · 定居点 ${esc(item.settlement_id || '')}</option>`
+      )).join('');
+      modal.body.innerHTML = `<div class="stack" style="gap:12px">
+        <div class="notice warn small">
+          这个操作会先在当前工程克隆派系数据库数据（派系、政党/派系组关联、旗帜/颜色、CAI、科技节点、loc），再生成一个包含新派系 startpos 源表和必要 DB 文件的新源表包。它<strong>不会自动生成章节任务、派系 Lua 脚本</strong>。
+        </div>
+        <div class="form-grid">
+          <div class="field wide"><label class="field-label">源派系</label><div class="small">${esc(detail.display || detail.key)} <span class="mono faint">${esc(detail.key)}</span></div></div>
+          <div class="field"><label class="field-label" for="fac-play-key">新派系 key *</label>
+            <input id="fac-play-key" class="input mono" placeholder="cj_fact_..." autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="fac-play-name">显示名 *</label>
+            <input id="fac-play-name" class="input" autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="fac-play-id">新派系数字 ID</label>
+            <input id="fac-play-id" class="input mono" placeholder="留空自动生成" autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="fac-play-region">目标无主地区 *</label>
+            <select id="fac-play-region" class="input">${regionOptions}</select></div>
+          <div class="field wide"><label class="field-label">startpos 源表包</label>
+            <div class="mono small" style="word-break:break-all">${esc(sourcePackPath)}</div></div>
+        </div>
+        <div class="field-hint">新派系数据会使用当前派系的子文化、军事组、政党和模板数据；模板的科技节点会克隆到新派系。</div>
+      </div>`;
+      const localSave = modal.overlay.querySelector('.modal-actions .btn-primary');
+      if (localSave) localSave.disabled = false;
+    };
+    modal = AP.showModal({
+      title: `新建可玩派系：${detail.display || detail.key}`,
+      subtitle: `源派系：${detail.key} · 数据库 + startpos 源表`,
+      wide: true,
+      html: '<div class="empty-state">加载 startpos 源表包…</div>',
+      actions: [
+        { label: '取消' },
+        {
+          label: '克隆数据并生成 startpos', primary: true,
+          onClick: async (close) => {
+            if (!sourceInfo || !sourcePackPath) throw new Error('startpos 源表包尚未就绪');
+            const newKey = (modal.body.querySelector('#fac-play-key') || {}).value || '';
+            const name = (modal.body.querySelector('#fac-play-name') || {}).value || '';
+            const factionId = (modal.body.querySelector('#fac-play-id') || {}).value || '';
+            const targetRegion = (modal.body.querySelector('#fac-play-region') || {}).value || '';
+            if (!newKey.trim()) throw new Error('请填写新派系 key');
+            if (!name.trim()) throw new Error('请填写显示名');
+            if (!targetRegion) throw new Error('请选择目标无主地区');
+            await AP.post('/api/business/faction/clone', {
+              source_faction: detail.key, faction: newKey.trim(),
+              display_name: name.trim(),
+            });
+            const startpos = await AP.post('/api/startpos/clone-faction', {
+              pack_path: sourcePackPath, campaign: 'main_attila',
+              source_faction: detail.key, faction: newKey.trim(),
+              target_region: targetRegion, faction_id: factionId.trim(),
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            const issues = startpos.validation_issues || [];
+            AP.showModal({
+              title: `已创建可玩新派系：${startpos.faction}`,
+              subtitle: `新派系 ID ${startpos.faction_id} · 目标地区 ${startpos.target_region}`,
+              wide: true,
+              html: `<div class="stack" style="gap:10px">
+                <div class="notice success">新派系数据库数据已写入当前工程，startpos 源表包已生成。</div>
+                <div class="startpos-state-line">startpos 源表包：<span class="mono" style="word-break:break-all">${esc(startpos.pack_path || '')}</span></div>
+                <div class="startpos-state-line">角色 ${esc(startpos.characters || 0)} 个 · 陆军单位 ${esc(startpos.land_units || 0)} 个 · 科技 ${esc(startpos.technologies || 0)} 个</div>
+                <div class="startpos-state-line">startpos 校验问题：${esc(issues.length)} 个</div>
+                ${(startpos.warnings || []).map((item) => `<div class="notice warn small">${esc(item)}</div>`).join('')}
+                <div class="notice small">下一步：把上面的源表包手动复制到游戏 data 目录，在 Startpos 页选择它，依次校验/开始生成/收集结果/加入工程。章节任务和派系 Lua 脚本没有自动生成。</div>
+              </div>`,
+              actions: [{ label: '关闭' }],
+            });
+            return false;
+          },
+        },
+      ],
+    });
+    const saveButton = modal.overlay.querySelector('.modal-actions .btn-primary');
+    if (saveButton) saveButton.disabled = true;
+    try {
+      await loadSource();
+      if (saveButton && sourceInfo) saveButton.disabled = false;
+    } catch (e) {
+      modal.body.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+    }
   }
 
   async function openBuildingChainAddBuildingModal(detail, b) {

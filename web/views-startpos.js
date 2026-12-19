@@ -279,6 +279,24 @@
         <div style="margin-top:10px">${sourceTemplateHtml(status.source_template)}</div>
       </div>
 
+      ${status.derived_faction ? `<div class="card panel" style="margin-top:12px">
+        <div class="section-head">
+          <div><h3 class="section-title">新派系 startpos 源表包</h3>
+            <div class="section-sub">由「克隆为可玩新派系」生成；内含新派系 startpos 源表和必要的 DB 源文件。</div></div>
+        </div>
+        <div class="notice success small">
+          <div><b>最近生成：</b><span class="mono">${esc(status.derived_faction.faction || '')}</span>
+            · ID <span class="mono">${esc(status.derived_faction.faction_id || '')}</span>
+            · 目标地区 <span class="mono">${esc(status.derived_faction.target_region || '')}</span></div>
+          <div class="startpos-state-line">源表包：<span class="mono" style="word-break:break-all">${esc(status.derived_faction.pack_path || '')}</span></div>
+          <div class="startpos-state-line">角色 ${esc(status.derived_faction.characters || 0)} · 陆军单位 ${esc(status.derived_faction.land_units || 0)} · 科技 ${esc(status.derived_faction.technologies || 0)} · 校验问题 ${esc((status.derived_faction.validation_issues || []).length)}</div>
+          <div class="toolbar" style="margin-top:8px">
+            <button class="btn btn-sm" data-startpos-use-source="${esc(status.derived_faction.pack_path || '')}">把此路径填入源包输入框</button>
+            <span class="faint small">先手动复制到游戏 data 目录；章节任务和派系 Lua 未自动生成。</span>
+          </div>
+        </div>
+      </div>` : ''}
+
       <div class="card panel" style="margin-top:12px">
         <div class="section-head">
           <div><h3 class="section-title">生成源包</h3>

@@ -357,6 +357,7 @@ class Workbench:
         self._startpos_state: dict | None = None
         self._startpos_result: dict | None = None
         self._startpos_source_result: dict | None = None
+        self._startpos_clone_result: dict | None = None
         try:
             self._ensure_mod_load_list()
         except Exception:
@@ -2097,6 +2098,37 @@ class Workbench:
                     changes.append({
                         "kind": "db", "operation": "insert",
                         "table_name": table, "values": data,
+                    })
+            tech_nodes = [
+                row for row in svc.resolver._rows("technology_nodes")
+                if str((row.get("data") or {}).get("faction_key") or "") == source_faction
+            ]
+            node_map = {}
+            for row in tech_nodes:
+                data = dict(row.get("data") or {})
+                old_key = str(data.get("key") or "")
+                if not old_key:
+                    continue
+                new_key = old_key + "_" + new_faction
+                node_map[old_key] = new_key
+                data["key"] = new_key
+                data["faction_key"] = new_faction
+                changes.append({
+                    "kind": "db", "operation": "insert",
+                    "table_name": "technology_nodes", "values": data,
+                })
+            if node_map:
+                for row in svc.resolver._rows("technology_node_links"):
+                    data = dict(row.get("data") or {})
+                    old_child = str(data.get("child_key") or "")
+                    old_parent = str(data.get("parent_key") or "")
+                    if old_child not in node_map and old_parent not in node_map:
+                        continue
+                    data["child_key"] = node_map.get(old_child, old_child)
+                    data["parent_key"] = node_map.get(old_parent, old_parent)
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": "technology_node_links", "values": data,
                     })
             loc_items = {}
             page = 0
@@ -4786,6 +4818,25 @@ class Workbench:
                 "label": label, "path": str(path), "exists": exists,
                 "size": path.stat().st_size if exists else 0,
             })
+        source_result = self._startpos_source_result
+        if not source_result:
+            cache_dir = paths.get("cache_dir")
+            try:
+                candidates = sorted(
+                    cache_dir.glob("startpos_source_%s_*.pack" % campaign),
+                    key=lambda item: item.stat().st_mtime,
+                    reverse=True,
+                ) if cache_dir else []
+            except OSError:
+                candidates = []
+            if candidates:
+                latest = candidates[0]
+                source_result = {
+                    "campaign": campaign, "path": str(latest),
+                    "file_count": None, "files": [], "size": latest.stat().st_size,
+                    "extracted_at": "",
+                    "warning": "从工作台缓存恢复的最近 startpos 源表包；可重新抽取以刷新文件清单。",
+                }
         return {
             "campaign": campaign,
             "campaigns": list(STARTPOS_CAMPAIGNS),
@@ -4798,7 +4849,8 @@ class Workbench:
             "game_running": self._startpos_game_running(),
             "state": self._startpos_public_state(),
             "result": self._startpos_public_result(),
-            "source_template": dict(self._startpos_source_result) if self._startpos_source_result else None,
+            "source_template": dict(source_result) if source_result else None,
+            "derived_faction": dict(self._startpos_clone_result) if self._startpos_clone_result else None,
         }
 
     def startpos_extract_source(self, campaign: str = "main_attila") -> dict:
@@ -5024,6 +5076,518 @@ class Workbench:
                 "unowned_regions": len(unowned),
             },
         }
+
+    def startpos_clone_faction(self, pack_path: str, campaign: str = "main_attila",
+                               source_faction: str = "", new_faction: str = "",
+                               target_region: str = "", new_faction_id: str = "") -> dict:
+        """在 startpos 源表包里为已克隆的派系数据生成一套可玩新派系 source 行。"""
+        self._startpos_guard_idle()
+        pack = self._startpos_require_pack(pack_path)
+        campaign = self._startpos_require_campaign(campaign)
+        source_faction = str(source_faction or "").strip()
+        new_faction = str(new_faction or "").strip()
+        target_region = str(target_region or "").strip()
+        new_faction_id = str(new_faction_id or "").strip()
+        if not source_faction or not new_faction:
+            raise ValueError("缺少源派系或新派系 key")
+        if not target_region:
+            raise ValueError("缺少目标开局地区")
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        _pid, _sid, conns, svc, _meta = self._business_context(active_id)
+        try:
+            if not svc.resolver._row("factions", source_faction):
+                raise KeyError("源派系数据库行不存在：%s" % source_faction)
+            new_db = svc.resolver._row("factions", new_faction)
+            if not new_db:
+                raise ValueError("新派系数据库行不存在，请先在派系详情执行「克隆派系数据」：%s" % new_faction)
+            new_db_row = dict(new_db.get("data") or {})
+
+            def db_rows(table, predicate):
+                return [
+                    dict(row.get("data") or {})
+                    for row in svc.resolver._rows(table)
+                    if predicate(row.get("data") or {})
+                ]
+
+            db_nodes = db_rows(
+                "technology_nodes",
+                lambda d: str(d.get("faction_key") or "") == new_faction,
+            )
+            node_keys = {str(d.get("key") or "") for d in db_nodes}
+            db_links = []
+            if node_keys:
+                db_links = db_rows(
+                    "technology_node_links",
+                    lambda d: (str(d.get("child_key") or "") in node_keys
+                               or str(d.get("parent_key") or "") in node_keys),
+                )
+            db_tables = [
+                ("factions_tables", "factions", "db/factions_tables/" + new_faction,
+                 [new_db_row]),
+                ("faction_to_faction_groups_junctions_tables", "faction_to_faction_groups_junctions",
+                 "db/faction_to_faction_groups_junctions_tables/" + new_faction + "_groups",
+                 db_rows("faction_to_faction_groups_junctions",
+                         lambda d: str(d.get("faction_key") or "") == new_faction)),
+                ("faction_political_parties_junctions_tables", "faction_political_parties_junctions",
+                 "db/faction_political_parties_junctions_tables/" + new_faction + "_parties",
+                 db_rows("faction_political_parties_junctions",
+                         lambda d: str(d.get("faction_key") or "") == new_faction)),
+                ("faction_banners_tables", "faction_banners",
+                 "db/faction_banners_tables/" + new_faction + "_banner",
+                 db_rows("faction_banners",
+                         lambda d: str(d.get("key") or "") == new_faction)),
+                ("faction_uniform_colours_tables", "faction_uniform_colours",
+                 "db/faction_uniform_colours_tables/" + new_faction + "_colours",
+                 db_rows("faction_uniform_colours",
+                         lambda d: str(d.get("faction_name") or "") == new_faction)),
+                ("cai_personality_group_overrides_tables", "cai_personality_group_overrides",
+                 "db/cai_personality_group_overrides_tables/" + new_faction + "_cai",
+                 db_rows("cai_personality_group_overrides",
+                         lambda d: str(d.get("faction_key") or "") == new_faction)),
+                ("campaigns_tables", "campaigns",
+                 "db/campaigns_tables/" + new_faction + "_campaigns",
+                 db_rows("campaigns",
+                         lambda d: str(d.get("campaign_name") or "") == campaign)),
+                ("technology_nodes_tables", "technology_nodes",
+                 "db/technology_nodes_tables/" + new_faction + "_nodes",
+                 db_nodes),
+                ("technology_node_links_tables", "technology_node_links",
+                 "db/technology_node_links_tables/" + new_faction + "_links",
+                 db_links),
+            ]
+        finally:
+            for conn in conns:
+                conn.close()
+
+        cache_dir = self._startpos_paths(campaign).get("cache_dir")
+        if cache_dir is None:
+            raise ValueError("缺少 startpos 缓存目录")
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        out_path = cache_dir / (
+            "startpos_new_faction_%s_%s_%s.pack"
+            % (new_faction, campaign, time.strftime("%Y%m%d_%H%M%S"))
+        )
+        shutil.copy2(pack, out_path)
+        base = "db/start_pos_%s_tables/" + campaign + "_startpos"
+        result = None
+        with self.rpfm.op_lock:
+            self.rpfm.ensure_running()
+            rpfm_session = self.rpfm.session()
+            pack_key = ""
+            try:
+                rpfm_session.call_tool("set_game", {"game": "attila"}, timeout=300)
+                rpfm_session.call_tool("close_all_packs", {}, timeout=120)
+                ok, opened = rpfm_session.call_tool(
+                    "open_pack", {"paths": [str(out_path)]}, timeout=300,
+                )
+                if not ok:
+                    raise ValueError("打开 startpos 源表包失败：%s" % opened)
+                pack_key = str((opened or {}).get("key") or "")
+                if not pack_key:
+                    raise ValueError("RPFM 没有返回 startpos 源表包 key")
+
+                def read_rows(table):
+                    rows, offset, columns = [], 0, []
+                    while True:
+                        ok, data = rpfm_session.call_tool(
+                            "table_rows",
+                            {"file": {"source": {"pack": pack_key}, "path": base % table},
+                             "offset": offset, "limit": 2000},
+                            timeout=300,
+                        )
+                        if not ok:
+                            raise ValueError("读取 startpos 源表失败（%s）：%s" % (table, data))
+                        if not columns:
+                            columns = list(data.get("columns") or [])
+                        page = data.get("rows") or []
+                        for item in page:
+                            row = dict(zip(columns, item.get("values") or []))
+                            row["_index"] = item.get("index")
+                            rows.append(row)
+                        if len(page) < 2000:
+                            break
+                        offset += 2000
+                    return rows
+
+                def max_int(rows, field):
+                    maximum = 0
+                    for row in rows:
+                        try:
+                            maximum = max(maximum, int(row.get(field) or 0))
+                        except (TypeError, ValueError):
+                            continue
+                    return maximum
+
+                def clean(row):
+                    return {key: value for key, value in row.items() if key != "_index"}
+
+                factions = read_rows("factions")
+                characters = read_rows("characters")
+                traits = read_rows("character_traits")
+                lands = read_rows("land_units")
+                navals = read_rows("naval_units")
+                family = read_rows("family_relationships")
+                regions = read_rows("regions")
+                settlements = read_rows("settlements")
+                religions = read_rows("region_religions")
+                techs = read_rows("technologies")
+                victory_conditions = read_rows("victory_conditions")
+                hordes = read_rows("horde_details")
+                source_row = next((row for row in factions if row.get("faction") == source_faction), None)
+                if not source_row:
+                    raise KeyError("startpos 源表包中没有源派系：%s" % source_faction)
+                if any(row.get("faction") == new_faction for row in factions):
+                    raise ValueError("startpos 源表包中已有新派系：%s" % new_faction)
+                if new_faction_id and any(str(row.get("ID") or "") == new_faction_id for row in factions):
+                    raise ValueError("startpos 派系 ID 已存在：%s" % new_faction_id)
+                source_id = str(source_row.get("ID") or "")
+                if not new_faction_id:
+                    new_faction_id = str(max_int(factions, "ID") + 1)
+                source_chars = [
+                    row for row in characters if str(row.get("faction") or "") == source_id
+                ]
+                leader = next(
+                    (row for row in source_chars
+                     if str(row.get("ministerial_position") or "") == "faction_leader"),
+                    None,
+                )
+                if not leader:
+                    raise ValueError("源派系没有 startpos 领袖角色：%s" % source_faction)
+                char_by_id = {str(row.get("ID") or ""): row for row in characters}
+                source_char_ids = {str(row.get("ID") or "") for row in source_chars}
+                adjacency = {}
+                for row in family:
+                    a = str(row.get("character") or "")
+                    b = str(row.get("related_to") or "")
+                    adjacency.setdefault(a, []).append(b)
+                    adjacency.setdefault(b, []).append(a)
+                selected = {str(leader.get("ID") or "")}
+                stack = [str(leader.get("ID") or "")]
+                while stack:
+                    current = stack.pop()
+                    for neighbor in adjacency.get(current, []):
+                        if neighbor in source_char_ids and neighbor not in selected:
+                            selected.add(neighbor)
+                            stack.append(neighbor)
+                unit_counts = {}
+                for row in lands:
+                    general = str(row.get("general") or "")
+                    unit_counts[general] = unit_counts.get(general, 0) + 1
+                if sum(unit_counts.get(cid, 0) for cid in selected) == 0:
+                    candidate = max(
+                        source_chars,
+                        key=lambda row: unit_counts.get(str(row.get("ID") or ""), 0),
+                        default=None,
+                    )
+                    if candidate and unit_counts.get(str(candidate.get("ID") or ""), 0):
+                        selected.add(str(candidate.get("ID") or ""))
+                if not selected:
+                    raise ValueError("源派系没有可克隆的 startpos 角色")
+                target_row = next(
+                    (row for row in regions if str(row.get("region") or "") == target_region), None,
+                )
+                if not target_row:
+                    raise KeyError("startpos 中没有目标地区：%s" % target_region)
+                if str(target_row.get("owning_faction") or "").strip() not in ("", "0"):
+                    raise ValueError("目标地区不是无主地区：%s" % target_region)
+                source_regions = [
+                    row for row in regions if str(row.get("owning_faction") or "") == source_id
+                ]
+                if not source_regions:
+                    raise ValueError("源派系在 startpos 中没有控制地区")
+                source_capital = next(
+                    (row for row in source_regions if row.get("faction_capital")), source_regions[0],
+                )
+                target_settlement = next(
+                    (row for row in settlements
+                     if str(row.get("region") or "") == str(target_row.get("id") or "")),
+                    None,
+                )
+                if not target_settlement:
+                    raise ValueError("目标地区在 startpos 中没有定居点：%s" % target_region)
+                source_capital_settlement = next(
+                    (row for row in settlements
+                     if str(row.get("region") or "") == str(source_capital.get("id") or "")),
+                    None,
+                )
+                char_map = {}
+                next_char = max_int(characters, "ID") + 1
+                for source_char in sorted(selected, key=lambda item: int(item)):
+                    char_map[source_char] = str(next_char)
+                    next_char += 1
+                unit_map, next_unit = {}, max_int(lands, "id") + 1
+                for row in lands:
+                    if str(row.get("general") or "") in char_map:
+                        unit_map[str(row.get("id") or "")] = str(next_unit)
+                        next_unit += 1
+                naval_map, next_naval = {}, max_int(navals, "ID") + 1
+                for row in navals:
+                    if str(row.get("admiral") or "") in char_map:
+                        naval_map[str(row.get("ID") or "")] = str(next_naval)
+                        next_naval += 1
+                trait_map, next_trait = {}, max_int(traits, "id") + 1
+                for row in traits:
+                    if str(row.get("character_id") or "") in char_map:
+                        trait_map[str(row.get("id") or "")] = str(next_trait)
+                        next_trait += 1
+
+                edits = {}
+                faction_row = clean(source_row)
+                faction_row.update({
+                    "ID": new_faction_id, "faction": new_faction, "playable": True,
+                    "starting_order": max_int(factions, "starting_order") + 1,
+                })
+                edits["factions"] = [{"op": "insert", "values": faction_row}]
+                region_values = {
+                    "owning_faction": new_faction_id, "faction_capital": True,
+                    "cultural_originator": source_capital.get("cultural_originator", ""),
+                    "rebel_faction": source_capital.get("alternative_rebel_faction")
+                    or source_capital.get("rebel_faction", ""),
+                    "alternative_rebel_faction": source_capital.get("alternative_rebel_faction", ""),
+                }
+                edits["regions"] = [{
+                    "op": "update", "index": target_row["_index"], "values": region_values,
+                }]
+                if source_capital_settlement:
+                    edits["settlements"] = [{
+                        "op": "update", "index": target_settlement["_index"],
+                        "values": {
+                            field: source_capital_settlement.get(field, "")
+                            for field in ("primary_building", "building1", "building2",
+                                          "building3", "building4", "building5")
+                        },
+                    }]
+                target_religions = [
+                    row for row in religions
+                    if str(row.get("region") or "") == str(target_row.get("id") or "")
+                ]
+                if target_religions:
+                    edits["region_religions"] = [
+                        {
+                            "op": "update", "index": row["_index"],
+                            "values": {
+                                "religion": source_row.get("state_religion", ""),
+                                "percentage": 100.0 if index == 0 else 0.0,
+                            },
+                        }
+                        for index, row in enumerate(target_religions)
+                    ]
+                else:
+                    edits["region_religions"] = [{
+                        "op": "insert",
+                        "values": {
+                            "region": int(target_row.get("id") or 0),
+                            "religion": source_row.get("state_religion", ""),
+                            "percentage": 100.0,
+                        },
+                    }]
+                character_edits = []
+                for source_char, new_char in char_map.items():
+                    data = clean(char_by_id[source_char])
+                    data["ID"] = new_char
+                    data["faction"] = new_faction_id
+                    character_edits.append({"op": "insert", "values": data})
+                edits["characters"] = character_edits
+                edits["character_traits"] = [
+                    {"op": "insert", "values": dict(
+                        clean(row), id=trait_map[str(row.get("id") or "")],
+                        character_id=char_map[str(row.get("character_id") or "")],
+                    )}
+                    for row in traits if str(row.get("character_id") or "") in char_map
+                ]
+                edits["land_units"] = [
+                    {"op": "insert", "values": dict(
+                        clean(row), id=unit_map[str(row.get("id") or "")],
+                        general=char_map[str(row.get("general") or "")],
+                    )}
+                    for row in lands if str(row.get("general") or "") in char_map
+                ]
+                naval_edits = [
+                    {"op": "insert", "values": dict(
+                        clean(row), ID=naval_map[str(row.get("ID") or "")],
+                        admiral=char_map[str(row.get("admiral") or "")],
+                    )}
+                    for row in navals if str(row.get("admiral") or "") in char_map
+                ]
+                if naval_edits:
+                    edits["naval_units"] = naval_edits
+                edits["character_to_settlements"] = [
+                    {"op": "insert", "values": {
+                        "character": new_char, "settlement": str(target_settlement.get("id") or ""),
+                    }}
+                    for new_char in char_map.values()
+                ]
+                edits["family_relationships"] = [
+                    {"op": "insert", "values": dict(
+                        clean(row),
+                        character=char_map[str(row.get("character") or "")],
+                        related_to=char_map[str(row.get("related_to") or "")],
+                    )}
+                    for row in family
+                    if str(row.get("character") or "") in char_map
+                    and str(row.get("related_to") or "") in char_map
+                ]
+                horde_edits = [
+                    {"op": "insert", "values": dict(
+                        clean(row), general=char_map[str(row.get("general") or "")],
+                    )}
+                    for row in hordes if str(row.get("general") or "") in char_map
+                ]
+                if horde_edits:
+                    edits["horde_details"] = horde_edits
+                edits["technologies"] = [
+                    {"op": "insert", "values": dict(clean(row), faction=new_faction_id)}
+                    for row in techs if str(row.get("faction") or "") == source_id
+                ]
+                victory_edits = []
+                for row in victory_conditions:
+                    if str(row.get("start_pos_faction") or "") == source_id:
+                        victory_edits.append({
+                            "op": "insert",
+                            "values": dict(clean(row), start_pos_faction=new_faction_id),
+                        })
+                if victory_edits:
+                    edits["victory_conditions"] = victory_edits
+                for table, table_edits in edits.items():
+                    if not table_edits:
+                        continue
+                    ok, edited = rpfm_session.call_tool(
+                        "edit_table",
+                        {"pack": pack_key, "path": base % table, "edits": table_edits},
+                        timeout=300,
+                    )
+                    if not ok:
+                        raise ValueError("写入 startpos 源表失败（%s）：%s" % (table, edited))
+
+                db_files = []
+                for table_name, source_table, file_path, rows in db_tables:
+                    if not rows:
+                        continue
+                    ok, created = rpfm_session.call_tool(
+                        "create_file",
+                        {"pack": pack_key, "path": file_path,
+                         "kind": {"type": "db", "table_name": table_name}},
+                        timeout=120,
+                    )
+                    if not ok:
+                        raise ValueError("创建 DB 源文件失败（%s）：%s" % (file_path, created))
+                    ok, inserted = rpfm_session.call_tool(
+                        "edit_table",
+                        {"pack": pack_key, "path": file_path,
+                         "edits": [{"op": "insert", "values": clean(row)} for row in rows]},
+                        timeout=300,
+                    )
+                    if not ok:
+                        raise ValueError("写入 DB 源文件失败（%s）：%s" % (file_path, inserted))
+                    db_files.append({"path": file_path, "table": source_table,
+                                     "rows": len(rows), "table_name": table_name})
+
+                victory_warning = ""
+                try:
+                    ok, text_result = rpfm_session.call_tool(
+                        "read_file",
+                        {"file": {"source": {"pack": pack_key}, "path": "db/victory_objectives.txt"},
+                         "format": "text"},
+                        timeout=120,
+                    )
+                    if ok:
+                        text = str(((text_result or {}).get("contents") or {}).get("text") or "")
+                        if ("faction " + new_faction + ";") not in text:
+                            new_blocks = []
+                            index = 0
+                            while True:
+                                match = re.search(r"\bvictory_objective\b", text[index:])
+                                if not match:
+                                    break
+                                start = index + match.start()
+                                brace = text.find("{", start)
+                                if brace < 0:
+                                    break
+                                depth = 0
+                                end = None
+                                for pos in range(brace, len(text)):
+                                    if text[pos] == "{":
+                                        depth += 1
+                                    elif text[pos] == "}":
+                                        depth -= 1
+                                        if depth == 0:
+                                            end = pos
+                                            break
+                                if end is None:
+                                    break
+                                block = text[start:end + 1]
+                                if re.search(
+                                    r"\bfaction\s+" + re.escape(source_faction) + r"\s*;", block,
+                                ):
+                                    new_blocks.append(re.sub(
+                                        r"(\bfaction\s+)" + re.escape(source_faction) + r"(\s*;)",
+                                        lambda m: m.group(1) + new_faction + m.group(2),
+                                        block,
+                                    ))
+                                index = end + 1
+                            if new_blocks:
+                                text = text.rstrip() + "\n\n" + "\n\n".join(new_blocks) + "\n"
+                                ok, written = rpfm_session.call_tool(
+                                    "write_file",
+                                    {"pack": pack_key, "path": "db/victory_objectives.txt",
+                                     "contents": {"kind": "text", "text": text}},
+                                    timeout=120,
+                                )
+                                if not ok:
+                                    victory_warning = "写入胜利条件失败：%s" % written
+                            else:
+                                victory_warning = "源派系在 victory_objectives.txt 中没有可复制的胜利条件块"
+                        else:
+                            victory_warning = "victory_objectives.txt 已包含新派系"
+                    else:
+                        victory_warning = "读取 victory_objectives.txt 失败：%s" % text_result
+                except Exception as exc:
+                    victory_warning = "复制胜利条件时出错：%s" % exc
+
+                ok, saved = rpfm_session.call_tool(
+                    "save_pack", {"pack": pack_key, "path": str(out_path)}, timeout=300,
+                )
+                if not ok:
+                    raise ValueError("保存新派系 startpos 源表包失败：%s" % saved)
+                issues = []
+                ok, validation = rpfm_session.call_tool(
+                    "validate_startpos", {"campaign": campaign, "pack": pack_key}, timeout=600,
+                )
+                if ok:
+                    job = validation.get("job") if isinstance(validation, dict) else None
+                    job_result = self._startpos_wait_job(rpfm_session, job, 300)
+                    if isinstance(job_result, dict):
+                        inner = job_result.get("result")
+                        if isinstance(inner, dict):
+                            issues = list(inner.get("issues") or [])
+                result = {
+                    "pack_path": str(out_path),
+                    "source_pack_path": str(pack),
+                    "campaign": campaign,
+                    "source_faction": source_faction,
+                    "faction": new_faction,
+                    "faction_id": new_faction_id,
+                    "target_region": target_region,
+                    "target_settlement": str(target_settlement.get("id") or ""),
+                    "characters": len(char_map),
+                    "land_units": len(unit_map),
+                    "technologies": len(edits.get("technologies") or []),
+                    "db_files": db_files,
+                    "validation_issues": issues,
+                    "victory_warning": victory_warning,
+                    "file_count": int((saved or {}).get("file_count") or 0),
+                    "size": out_path.stat().st_size if out_path.is_file() else 0,
+                    "warnings": [
+                        "本工具只生成 startpos 源表包，不自动生成章节任务、派系 Lua 脚本；"
+                        "新派系需要把该包手动复制到游戏 data 并用 Startpos 页生成，再收集写入工程。",
+                        "新派系数据库数据来自当前工程中已克隆的派系；startpos 源包内附带派系/科技等必要的 DB 源文件。",
+                    ],
+                }
+            finally:
+                self._startpos_close_packs(rpfm_session, pack_key)
+        self._startpos_clone_result = result
+        return dict(result)
 
     def startpos_start(self, pack_path: str, campaign: str = "main_attila") -> dict:
         self._startpos_guard_idle()
