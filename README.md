@@ -8,6 +8,16 @@ GitHub 仓库：<https://github.com/cjs888999/attila_workbench>。
 
 完整需求规格和从零重建基线见 [docs/19-数据工作台需求规格与重建基线.md](docs/19-数据工作台需求规格与重建基线.md)；安装、语言切换和日常操作见 [docs/20-数据工作台使用手册与安装.md](docs/20-数据工作台使用手册与安装.md)；详细功能、目录和限制见 [docs/21-数据工作台功能清单与项目结构.md](docs/21-数据工作台功能清单与项目结构.md)。
 
+## English
+
+I used AI to create a game mod, then used AI again to build this tool because I wanted more control. Most edits to units, buildings and factions work fine; creating a new faction from scratch may have issues, and the tool has not been rigorously tested. I figured that if a big fat fish has eaten a lot of rice, it might as well be put to use, so I released it. It is particularly useful for editing data in third-party mods.
+
+Attila Data Workbench is a local, single-user web tool for Total War: ATTILA 1.6.0. It lets you browse DB tables and localisation data, trace the provenance of each value, maintain data dictionaries and table relationships, and manage project files, change layers and standalone Mod pack export. The game directory, `data.pack`, existing mod packs and `used_mods.txt` remain read-only.
+
+Third-party dependencies are not bundled: **RPFM** is required for import/export, Startpos and GLTF export; **Java + twuiplug** are needed only for UI layout editing (Java is a runtime dependency of twuiplug); **Blender** is optional for final unit-card rendering; Python 3.12+ with Pillow/numpy/openpyxl is required. Run `install.ps1 -CheckOnly` to check the environment and `install.ps1` to install dependencies step by step; start the tool with `start.ps1`.
+
+The main documentation is currently in Chinese: [requirements](docs/19-数据工作台需求规格与重建基线.md), [installation and usage](docs/20-数据工作台使用手册与安装.md), and [detailed features/project layout](docs/21-数据工作台功能清单与项目结构.md). License: MIT.
+
 ## 第三方依赖（重点）
 
 本仓库只包含工作台自身源码，**不打包第三方工具**。运行前至少要准备 RPFM；UI 布局编辑还需要 Java + twuiplug；Blender 只用于单位卡最终渲染。
