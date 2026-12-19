@@ -314,7 +314,6 @@
       official_packs: selection.official,
       mod_paths: selection.mods,
     });
-    if (S._jobDoneTimer) { clearTimeout(S._jobDoneTimer); S._jobDoneTimer = null; }
     S.job = data.job || { id: data.id, state: 'queued', progress: 0, message: '排队中', logs: [], label: '导入游戏数据快照' };
     S._jobId = S.job.id || data.id;
     S._jobState = S.job.state || 'queued';
@@ -549,12 +548,16 @@
     </div>`;
     const close = root.querySelector('#job-close');
     if (close) {
-      close.addEventListener('click', () => {
-        S._dismissedJobs = S._dismissedJobs || new Set();
-        S._dismissedJobs.add(job.id);
-        renderJobDock();
-      });
+      close.addEventListener('click', () => dismissJob(job));
     }
+  }
+
+  function dismissJob(job) {
+    if (!job) return;
+    S._dismissedJobs = S._dismissedJobs || new Set();
+    S._dismissedJobs.add(job.id);
+    renderJobDock();
+    updateShell();
   }
 
   async function whenJobFinished(job) {
@@ -575,20 +578,13 @@
           ms: 9000,
         });
       }
-      if (S._jobDoneTimer) clearTimeout(S._jobDoneTimer);
-      S._jobDoneTimer = setTimeout(() => {
-        if (S.job && S.job.id === job.id) {
-          S._dismissedJobs = S._dismissedJobs || new Set();
-          S._dismissedJobs.add(job.id);
-          renderJobDock();
-          updateShell();
-        }
-      }, 8000);
+      dismissJob(job);
     } else if (job.state === 'error') {
       AP.toast('导入失败：' + (job.error || '未知错误'), 'error');
       if (S.view === 'snapshots') {
         try { await renderView(); } catch (_) {}
       }
+      dismissJob(job);
     }
     if (overviewError) {
       console.error('overview refresh failed', overviewError);
@@ -606,7 +602,6 @@
     }
     const isNew = job.id !== S._jobId;
     if (isNew) {
-      if (S._jobDoneTimer) { clearTimeout(S._jobDoneTimer); S._jobDoneTimer = null; }
       S._jobId = job.id;
       S._jobState = null;
       S._jobHandled = false;

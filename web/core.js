@@ -132,25 +132,43 @@
     const text = document.createElement('div');
     text.textContent = String(message);
     el.appendChild(text);
+    let timer = null;
+    const dismiss = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      el.remove();
+    };
+    const arm = () => {
+      if (options.sticky === true) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(dismiss, 3000);
+    };
     if (options.action) {
       const btn = document.createElement('button');
       btn.className = 'btn btn-sm';
       btn.textContent = options.action.label;
       btn.addEventListener('click', () => {
-        try { options.action.onClick(); } finally { el.remove(); }
+        try { options.action.onClick(); } finally { dismiss(); }
       });
       el.appendChild(btn);
-    }
-    if (options.sticky !== true) {
-      setTimeout(() => el.remove(), options.ms || (type === 'error' ? 7000 : 3800));
     }
     const close = document.createElement('button');
     close.className = 'toast-close';
     close.textContent = '×';
     close.title = '关闭';
-    close.addEventListener('click', () => el.remove());
+    close.addEventListener('click', dismiss);
     el.appendChild(close);
     root.appendChild(el);
+    el.addEventListener('mouseenter', () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    });
+    el.addEventListener('mouseleave', arm);
+    arm();
   };
 
   AP.closeModal = () => {
