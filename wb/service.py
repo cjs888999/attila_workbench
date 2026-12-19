@@ -5073,6 +5073,8 @@ class Workbench:
                 "object_key": target_key,
                 "variant": variant,
                 "variant_exists": model.get("exists"),
+                "row_key": "field:%s:%s" % (table, variant_column),
+                "model": model,
                 "fields": fields,
                 "source": row.get("source"),
             })

@@ -150,6 +150,7 @@
     b.modelRowKey = null;
     b.modelPending = [];
     b.modelApplyAll = false;
+    b.mountModelState = null;
     b.q = '';
     b.items = [];
     b.total = 0;
@@ -223,6 +224,7 @@
       b.total = 0;
       b.offset = 0;
       b.detail = null;
+      b.mountModelState = null;
       await AP.renderView();
     });
     const holder = root.querySelector('#biz-list');
@@ -241,6 +243,7 @@
         b.modelRowKey = null;
         b.modelPending = [];
         b.modelApplyAll = false;
+        b.mountModelState = null;
         await AP.renderView();
         return;
       }
@@ -624,7 +627,59 @@
     }).join('');
   }
 
-  function modelCardHtml(detail, info, sessionReady, b) {
+  function modelMountRelated(info) {
+    return ((info && info.related) || []).find((item) => (
+      item.id === 'mount_model' && item.model
+    )) || null;
+  }
+
+  function modelMountInfo(info) {
+    if (!info || info.object_type !== 'units') return null;
+    const related = modelMountRelated(info);
+    if (!related) return null;
+    const rowKey = related.row_key || 'field:mounts:variant';
+    const model = related.model || {};
+    return {
+      system: 'vmd_variants',
+      object_type: 'mounts',
+      object_key: related.object_key,
+      name_zh: '坐骑模型',
+      subtitle: '坐骑外观由 mounts.variant → VMD 控制；修改坐骑模型会影响所有引用该 mount 的兵种。',
+      model,
+      selected_row_key: rowKey,
+      variant_rows: [{
+        row_key: rowKey,
+        unit_role: 'mount',
+        unit_role_label: '坐骑',
+        unit_key: related.object_key,
+        variant: related.variant,
+        unit_card: '',
+        source: related.source,
+      }],
+      apply_all: false,
+      card: {},
+      related: [],
+      warnings: [],
+      context: { fields: related.fields || [] },
+      project_id: info.project_id,
+      snapshot: info.snapshot,
+    };
+  }
+
+  function modelMountState(b, mountInfo) {
+    if (!mountInfo) return null;
+    if (!b.mountModelState || b.mountModelState.key !== mountInfo.object_key) {
+      b.mountModelState = {
+        typeId: 'mounts',
+        key: mountInfo.object_key,
+        modelPending: [],
+        modelApplyAll: false,
+      };
+    }
+    return b.mountModelState;
+  }
+
+  function modelCardHtml(detail, info, sessionReady, b, cardId = 'biz-model-card') {
     if (!info || !info.system || info.system === 'none') return '';
     if (info.system === 'model_fields') {
       return `<div class="card panel model-card" id="biz-model-card" style="margin-top:14px">
@@ -642,19 +697,17 @@
     const pendingCount = modelPendingList(b).length;
     const card = info.card || {};
     const modelPath = model.path || '';
-    const mountRelated = (info.related || []).find((item) => (
-      item.id === 'mount_model' || item.object_type === 'mounts'
-    )) || null;
+    const mountRelated = modelMountRelated(info);
     const sourceLine = modelPath
       ? `<div class="source-line" style="margin-top:4px">${AP.renderSource(model.source)}${model.operation ? ` <span class="tag modified">${esc(model.operation)}</span>` : ''}</div>`
       : '';
     const cardImage = card.image
       ? `<div class="model-card-thumb"><img src="${card.image}" alt="${esc(card.key || 'unit card')}"><div class="faint small">单位卡：${esc(card.key || '')}</div></div>`
       : '';
-    return `<div class="card panel model-card" id="biz-model-card" style="margin-top:14px">
+    return `<div class="card panel model-card" id="${esc(cardId)}" style="margin-top:14px">
       <div class="section-head">
         <div><h3 class="section-title">${esc(info.name_zh || '模型')} <span class="muted small">${AP.fmtCount(rows.length)} 个变体行</span></h3>
-          <div class="section-sub">兵种外观由 variant → VMD 控制；VMD 内部按槽位引用部件。模型信息基于当前工程视角。</div></div>
+          <div class="section-sub">${esc(info.subtitle || '兵种外观由 variant → VMD 控制；VMD 内部按槽位引用部件。模型信息基于当前工程视角。')}</div></div>
         <div class="toolbar">
           ${(info.object_type === 'units' || info.object_type === 'naval_units')
             ? `<button class="btn btn-sm" data-model-change-card ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '更换当前变体行的单位卡' : '请先在工程页打开工程并选择当前编辑层'}">更换单位卡</button>`
@@ -687,8 +740,7 @@
             <div class="section-sub">按 VMD 槽位展平；替换先进入预览，保存后才会生成或切换模型 key。</div></div>
         </div>
         ${mountRelated ? `<div class="notice small" style="margin:6px 0">
-          坐骑外观是独立的 VMD，不在骑手部件里；当前坐骑模型：<span class="mono">${esc(mountRelated.variant || '—')}</span>。
-          <button class="btn btn-sm btn-ghost" data-model-open-object="mounts" data-model-object-key="${esc(mountRelated.object_key || '')}">打开坐骑模型</button>
+          坐骑外观是独立的 VMD，不在骑手部件里；当前坐骑模型：<span class="mono">${esc(mountRelated.variant || '—')}</span>，见下方「坐骑模型」卡片。
         </div>` : ''}
         ${modelPreviewBarHtml(info, b, sessionReady)}
         ${modelSlotsHtml(info, b)}
@@ -1015,15 +1067,15 @@
     }
   }
 
-  function renderModelCardInPlace(root, b, detail, info) {
-    const holder = root.querySelector('#biz-model-card');
+  function renderModelCardInPlace(root, b, detail, info, cardId = 'biz-model-card') {
+    const holder = root.querySelector('#' + cardId);
     if (!holder) return;
-    holder.outerHTML = modelCardHtml(detail, info, !!(S.session && S.session.edit_ready), b);
-    bindModelCard(root, b, detail, info);
+    holder.outerHTML = modelCardHtml(detail, info, !!(S.session && S.session.edit_ready), b, cardId);
+    bindModelCard(root, b, detail, info, cardId);
   }
 
-  function bindModelCard(root, b, detail, info) {
-    const card = root.querySelector('#biz-model-card');
+  function bindModelCard(root, b, detail, info, cardId = 'biz-model-card') {
+    const card = root.querySelector('#' + cardId);
     if (!card || !info) return;
     card.querySelectorAll('[data-model-row]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -1117,7 +1169,7 @@
     card.querySelectorAll('[data-model-discard-preview]').forEach((btn) => {
       btn.addEventListener('click', () => {
         modelClearPending(b);
-        renderModelCardInPlace(root, b, detail, info);
+        renderModelCardInPlace(root, b, detail, info, cardId);
       });
     });
     card.querySelectorAll('[data-model-discard-pending]').forEach((btn) => {
@@ -1131,7 +1183,7 @@
         ));
         if (!group) return;
         modelRemovePending(b, group);
-        renderModelCardInPlace(root, b, detail, info);
+        renderModelCardInPlace(root, b, detail, info, cardId);
       });
     });
     card.querySelectorAll('[data-model-replace]').forEach((btn) => {
@@ -1151,7 +1203,7 @@
           AP.toast('找不到当前部件信息，请刷新页面后重试', 'error');
           return;
         }
-        await openModelReplaceModal(b, detail, info, group, root);
+        await openModelReplaceModal(b, detail, info, group, root, cardId);
       });
     });
     card.querySelectorAll('[data-model-preview]').forEach((btn) => {
@@ -1259,7 +1311,7 @@
     }
   }
 
-  async function openModelReplaceModal(b, detail, info, group, root) {
+  async function openModelReplaceModal(b, detail, info, group, root, cardId = 'biz-model-card') {
     const optionsKind = group.kind === 'rigid' ? 'rigid' : 'vmd';
     const existingPending = modelPendingFor(b, group);
     const optionMap = new Map();
@@ -1358,7 +1410,7 @@
               name: item.name || selectedName || '',
               weapon: item.weapon || selectedWeapon || null,
             });
-            renderModelCardInPlace(root, b, detail, info);
+            renderModelCardInPlace(root, b, detail, info, cardId);
             return true;
           },
         },
@@ -1718,6 +1770,8 @@
     const type = detail.type || {};
     const fieldSources = uniqueSources(detail.fields || []);
     const session = S.session || {};
+    const mountInfo = modelMountInfo(modelInfo);
+    const mountState = mountInfo ? modelMountState(b, mountInfo) : null;
     const layer = session.open_project_id && session.layers
       ? (session.layers.find((item) => item.id === session.current_layer_id) || null) : null;
     const viewLabel = session.open_project_id && session.project
@@ -1751,6 +1805,7 @@
       </div>
       ${effectDefinitionHtml(detail)}
       ${modelCardHtml(detail, modelInfo, !!(session && session.edit_ready), b)}
+      ${mountInfo && mountState ? modelCardHtml(detail, mountInfo, !!(session && session.edit_ready), mountState, 'biz-mount-model-card') : ''}
       ${unitActionCardHtml(modelInfo, !!(session && session.edit_ready), b)}
       <div class="stack" style="margin-top:14px">
         ${(detail.sections || []).map(sectionHtml).join('')}
@@ -1772,6 +1827,9 @@
     const editEffect = root.querySelector('#biz-edit-effect');
     if (editEffect) editEffect.addEventListener('click', () => openEffectEditorModal('effects', detail.key, 'edit'));
     bindModelCard(root, b, detail, modelInfo);
+    if (mountInfo && mountState) {
+      bindModelCard(root, mountState, detail, mountInfo, 'biz-mount-model-card');
+    }
     bindUnitActionCard(root, b, detail, modelInfo);
     bindCampaignSelect(root, b);
     const techTreeBtn = root.querySelector('#biz-tech-tree');
@@ -3137,6 +3195,7 @@
     b.modelRowKey = null;
     b.modelPending = [];
     b.modelApplyAll = false;
+    b.mountModelState = null;
     b.items = [];
     b.total = 0;
     b.offset = 0;
