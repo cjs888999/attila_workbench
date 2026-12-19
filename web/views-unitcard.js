@@ -48,6 +48,8 @@
     }
     const empty = root.querySelector('#unitcard-output-empty');
     if (empty) empty.style.display = '';
+    const zoom = root.querySelector('#unitcard-output-zoom');
+    if (zoom) zoom.disabled = true;
     st.outputSignature = null;
     if (statusText) {
       const status = root.querySelector('#unitcard-render-status');
@@ -315,10 +317,11 @@
               Blender 拍照时应用阵营 Mask 染色（服装/盾牌/头盔/武器）</label>
             <div class="unitcard-output-row">
               <div class="unitcard-output-box"><span class="faint small">输出预览</span>
-                <img id="unitcard-output" alt="生成单位卡预览" style="display:none">
+                <img id="unitcard-output" alt="生成单位卡预览" title="点击查看大图" style="display:none">
                 <span id="unitcard-output-empty" class="faint small">点击 Blender 拍照或快速预览</span>
               </div>
               <div class="unitcard-output-actions">
+                <button class="btn btn-sm" id="unitcard-output-zoom" disabled>查看大图</button>
                 <button class="btn btn-sm btn-primary" id="unitcard-save" ${sessionReady ? '' : 'disabled'}>保存单位卡</button>
                 <button class="btn btn-sm" id="unitcard-capture-2">快速预览</button>
               </div>
@@ -581,6 +584,27 @@
     }
     if (empty) empty.style.display = 'none';
     st.outputSignature = signature || currentPreviewSignature(st);
+    const zoom = root.querySelector('#unitcard-output-zoom');
+    if (zoom) zoom.disabled = false;
+  }
+
+  function showOutputFullPreview(root, st) {
+    const image = root.querySelector('#unitcard-output');
+    const src = image && image.src && image.src.startsWith('data:image/') ? image.src : '';
+    if (!src) {
+      AP.toast('还没有可放大的输出预览', 'error');
+      return;
+    }
+    const width = Number(image.naturalWidth || 0);
+    const height = Number(image.naturalHeight || 0);
+    const modal = AP.showModal({
+      title: '单位卡输出预览',
+      subtitle: width && height ? `${width}×${height}` : '',
+      wide: true,
+      html: '<div class="unitcard-output-full"><img id="unitcard-output-full-image" alt="单位卡大图"></div>',
+    });
+    const full = modal.body.querySelector('#unitcard-output-full-image');
+    if (full) full.src = src;
   }
 
   function renderMaterialReport(root, report) {
@@ -1295,6 +1319,12 @@
         showOutputPreview(root, st, dataUrl, currentPreviewSignature(st));
       }
       catch (e) { AP.toast(e.message || String(e), 'error'); }
+    });
+    const outputZoom = root.querySelector('#unitcard-output-zoom');
+    if (outputZoom) outputZoom.addEventListener('click', () => showOutputFullPreview(root, st));
+    const outputImage = root.querySelector('#unitcard-output');
+    if (outputImage) outputImage.addEventListener('click', () => {
+      if (outputImage.src && outputImage.src.startsWith('data:image/')) showOutputFullPreview(root, st);
     });
     const blenderRender = root.querySelector('#unitcard-blender-render');
     if (blenderRender) blenderRender.addEventListener('click', async () => {
