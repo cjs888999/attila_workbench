@@ -340,6 +340,66 @@ UNIT_ASSOCIATION_SPECS = [
      "fixed": {"unit_key": "new_unit"}, "auto": [], "required": ["technology_key"], "min_rows": 0},
 ]
 
+FACTION_FIELD_LABELS = {
+    "factions.index": "派系索引",
+    "factions.name_group": "名称组",
+    "factions.skin": "皮肤",
+    "factions.ui_skin": "UI 皮肤",
+    "factions.mp_available": "多人可用",
+    "factions.mp_available_naval": "多人海军可用",
+    "factions.icons_path_units": "单位图标路径",
+    "factions.flags_path": "旗帜路径",
+    "factions.republican_flag_path": "共和旗帜路径",
+    "factions.same_gov_type_revolution_flag_path": "同政体革命旗帜路径",
+    "factions.settler_rebellion_faction": "移民叛军派系",
+    "factions.movie_death_event": "死亡影片",
+    "factions.mp_use_republic_early": "多人早期共和",
+    "factions.mp_use_republic_late": "多人晚期共和",
+    "factions.unit_regiment_name_group": "兵团名称组",
+    "factions.ship_name_group": "舰船名称组",
+    "factions.attack_desc": "进攻描述",
+    "factions.defend_desc": "防御描述",
+    "factions.mp_stats_name": "多人统计名",
+    "factions.pre_battle_speech_parameter": "战前演讲参数",
+    "factions.senator_total": "元老总数",
+    "factions.use_military_force_morale": "使用军队士气",
+    "factions.mp_force_gen_template": "多人军队生成模板",
+    "factions.win_movie": "胜利影片",
+    "factions.voiceover_subculture": "语音子文化",
+    "factions.primary_colour_hex": "主色",
+    "factions.alt_primary_colour_hex": "备用主色",
+    "factions.secondary_colour_hex": "副色",
+    "factions.alt_secondary_colour_hex": "备用副色",
+    "factions.rebel_colour_hex": "叛军颜色",
+    "factions.uniform_colour_hex": "制服颜色",
+    "factions.alt_uniform_colour_hex": "备用制服颜色",
+    "factions.card_colour_hex": "卡面颜色",
+    "building_chains.tech_category_position": "科技页签位置",
+}
+
+ADVANCED_FIELD_TABLES = {
+    "factions": ["factions"],
+    "units": ["main_units", "land_units"],
+    "buildings": ["building_levels"],
+    "building_chains": ["building_chains"],
+}
+
+ADVANCED_FIELD_SKIP = {
+    "factions": {"key", "index"},
+    "main_units": {"unit", "unique_index"},
+    "land_units": {"key"},
+    "building_levels": {"level_name", "unique_index"},
+    "building_chains": {"key"},
+}
+
+ADVANCED_FIELD_TABLE_LABELS = {
+    "factions": "factions 字段",
+    "main_units": "main_units 字段",
+    "land_units": "land_units 字段",
+    "building_levels": "building_levels 字段",
+    "building_chains": "building_chains 字段",
+}
+
 
 class Workbench:
     def __init__(self):
@@ -1238,6 +1298,160 @@ class Workbench:
             for conn in conns:
                 conn.close()
 
+    def _advanced_field_layout(self, svc, object_id: str, key: str) -> dict:
+        obj = svc.get_object(object_id)
+        tables = ADVANCED_FIELD_TABLES.get(object_id)
+        if not tables:
+            raise ValueError("该对象没有更多字段编辑配置：%s" % object_id)
+        primary = obj.get("primary_table") or ""
+        primary_row = svc.resolver._row(primary, key)
+        if not primary_row:
+            raise KeyError("对象不存在：%s / %s" % (object_id, key))
+        rows = {primary: primary_row}
+        shown = {table: set() for table in tables}
+        for field in obj.get("fields") or []:
+            table, column = svc.resolver._binding_base(
+                field.get("binding") or {}, primary,
+            )
+            if table in shown and column:
+                shown[table].add(column)
+        for table in tables:
+            if table == primary:
+                continue
+            row = None
+            for field in obj.get("fields") or []:
+                target_table, _column = svc.resolver._binding_base(
+                    field.get("binding") or {}, primary,
+                )
+                if target_table != table:
+                    continue
+                result = svc.resolver.resolve_binding(
+                    field.get("binding") or {}, primary_row.get("data") or {},
+                    primary_row.get("source"), primary, diagnostics=False,
+                    field_sources=primary_row.get("field_sources"),
+                    default_source=primary_row.get("default_source"),
+                )
+                target_key = str(result.get("target_key") or "")
+                if target_key:
+                    row = svc.resolver._row(table, target_key)
+                    break
+            if row is None:
+                raise ValueError("关联表行不存在：%s / %s" % (table, key))
+            rows[table] = row
+        labels = {}
+        labels.update(FACTION_FIELD_LABELS)
+        labels.update(UNIT_FIELD_LABELS)
+        labels.update(BUILDING_LEVEL_FIELD_LABELS)
+        groups = []
+        for table in tables:
+            columns = svc.resolver._table_columns(table)
+            keys = set(svc.resolver._table_keys(table))
+            skip = set(ADVANCED_FIELD_SKIP.get(table) or set()) | keys | shown.get(table, set())
+            row = rows[table]
+            data = row.get("data") or {}
+            fields = []
+            for name, coldef in columns.items():
+                if name in skip:
+                    continue
+                field_type = str(coldef.get("field_type") or "")
+                required = (not field_type.startswith("Optional")
+                            and coldef.get("default_value") is None)
+                fields.append({
+                    "name": name,
+                    "label": labels.get("%s.%s" % (table, name), name),
+                    "input": svc.resolver._input_spec(table, name),
+                    "value": data.get(name),
+                    "required": required,
+                })
+            groups.append({
+                "table": table,
+                "name_zh": ADVANCED_FIELD_TABLE_LABELS.get(table, table),
+                "fields": fields,
+            })
+        return {
+            "object": svc.resolver.object_def(obj), "key": key,
+            "rows": rows, "groups": groups,
+        }
+
+    def object_advanced_fields(self, object_id: str, key: str) -> dict:
+        _project_id, sid, conns, svc, _meta = self._business_context()
+        try:
+            layout = self._advanced_field_layout(svc, object_id, key)
+            return {
+                "snapshot": sid,
+                "type": layout["object"],
+                "key": key,
+                "groups": layout["groups"],
+                "total": sum(len(g["fields"]) for g in layout["groups"]),
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+
+    def object_advanced_fields_change(self, object_id: str, key: str,
+                                      values: dict | None = None,
+                                      note: str | None = None) -> dict:
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        current_layer_id = session.get("current_layer_id")
+        _project_id, sid, conns, svc, _meta = self._business_context(active_id)
+        changes = []
+        try:
+            layout = self._advanced_field_layout(svc, object_id, key)
+            provided = values if isinstance(values, dict) else {}
+            for table, table_values in provided.items():
+                group = next((g for g in layout["groups"] if g["table"] == table), None)
+                if not group:
+                    raise ValueError("字段表不允许编辑：%s" % table)
+                if not isinstance(table_values, dict):
+                    raise ValueError("字段值必须是对象：%s" % table)
+                allowed = {f["name"]: f for f in group["fields"]}
+                columns = svc.resolver._table_columns(table)
+                current_row = layout["rows"].get(table)
+                if current_row is None:
+                    raise ValueError("目标行不存在：%s" % table)
+                current = current_row.get("data") or {}
+                for name, raw in table_values.items():
+                    if name not in allowed:
+                        raise ValueError("字段不允许编辑：%s.%s" % (table, name))
+                    coldef = columns.get(name) or {}
+                    coerced = self.projects._coerce(coldef.get("field_type"), raw)
+                    old_value = current.get(name)
+                    if old_value in (None, "") and coerced in (None, ""):
+                        continue
+                    if old_value == coerced:
+                        continue
+                    if allowed[name].get("required") and coerced in (None, ""):
+                        raise ValueError("必填字段不能为空：%s.%s" % (table, name))
+                    changes.append({
+                        "kind": "db", "operation": "update", "table_name": table,
+                        "row_key": str(current_row.get("row_key") or key),
+                        "column": name, "new_value": raw,
+                    })
+        finally:
+            for conn in conns:
+                conn.close()
+        if not changes:
+            raise ValueError("没有字段发生变化")
+        obj = svc.get_object(object_id)
+        operation = {
+            "kind": "advanced_field_edit",
+            "name": "编辑更多字段：%s" % (obj.get("name_zh") or object_id),
+            "source_type": "manual",
+            "source_detail": "%s / %s / advanced_fields" % (object_id, key),
+            "target": {"type": "object", "object_id": object_id, "object_key": key},
+            "note": str(note or "").strip(),
+        }
+        result = self.projects.add_changes(
+            active_id, int(current_layer_id), changes, operation=operation,
+        )
+        return {
+            "snapshot": sid, "project_id": active_id, "layer_id": int(current_layer_id),
+            "operation_id": result.get("operation_id"),
+            "revision": result.get("revision"),
+            "changes": result.get("changes") or [],
+        }
+
     def object_export_xlsx(self, object_id: str, key: str | None = None, q: str = "",
                            include_sections: bool = True, project_id: str | None = None,
                            campaign: str | None = None) -> tuple[str, bytes]:
@@ -1779,13 +1993,12 @@ class Workbench:
                     if not svc.resolver._row(target_obj["primary_table"], target_key):
                         raise KeyError("目标不存在：%s / %s" % (target_id, target_key))
                     key_column = key_column or target_obj.get("primary_key") or ""
-                if not key_column:
-                    raise ValueError("新增配置缺少目标列")
                 row_values = {
                     col: default_for(coldef) for col, coldef in columns.items()
                 }
                 row_values[match.get("column")] = match_value
-                row_values[key_column] = target_key
+                if key_column:
+                    row_values[key_column] = target_key
                 for col, raw in provided.items():
                     row_values[col] = raw
                 auto_key = add.get("auto_key") if isinstance(add.get("auto_key"), dict) else None
@@ -1824,6 +2037,15 @@ class Workbench:
                 for col, label in list_required(add.get("fields") or []):
                     if row_values.get(col) in (None, ""):
                         raise ValueError("新增行缺少必填字段：%s" % label)
+                required_any = [
+                    str(col) for col in (add.get("required_any") or []) if col
+                ]
+                if required_any and not any(
+                    row_values.get(col) not in (None, "") for col in required_any
+                ):
+                    raise ValueError(
+                        "新增行至少需要填写一个限定字段：%s" % "、".join(required_any)
+                    )
                 changes = [{
                     "kind": "db", "operation": "insert",
                     "table_name": section_table, "values": row_values,

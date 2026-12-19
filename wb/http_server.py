@@ -191,6 +191,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(wb.object_effect_editor(
                     q1("type") or "effects", q1("source_key") or None,
                 ))
+            elif path == "/api/object/advanced-fields":
+                self.send_json(wb.object_advanced_fields(q1("type"), q1("key")))
             elif path == "/api/object":
                 self.send_json(wb.object_detail(
                     q1("type"), q1("key"), q1("project_id") or None,
@@ -423,6 +425,12 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("type", "")), str(body.get("key", "")),
                     str(body.get("field_id", "")), body.get("new_value"),
                     note=body.get("note")))
+            elif path == "/api/object/advanced-fields":
+                self.send_json(wb.object_advanced_fields_change(
+                    str(body.get("type", "")), str(body.get("key", "")),
+                    body.get("values") if isinstance(body.get("values"), dict) else {},
+                    note=body.get("note"),
+                ))
             elif path == "/api/object/section/change":
                 self.send_json(wb.object_section_change(
                     str(body.get("type", "")), str(body.get("key", "")),

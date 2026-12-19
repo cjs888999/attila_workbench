@@ -99,6 +99,9 @@ FACTION_REVERSE_SKIP_TABLES = {
     "faction_political_parties_junctions",
     "commander_unit_permissions",
     "units_custom_battle_permissions",
+    "faction_banners",
+    "faction_uniform_colours",
+    "cai_personality_group_overrides",
 }
 
 FACTION_REVERSE_NOTES = {
@@ -3228,6 +3231,12 @@ class BusinessResolver:
                 }
             return spec
         if kind == "loc_related":
+            if result.get("loc_key"):
+                return {
+                    "kind": "loc", "loc_key": result.get("loc_key"),
+                    "editable": True, "input": {"kind": "text"},
+                    "note": "只修改当前显示选中的那条 loc 名称；其他文化/派系变体的名称需要在对应 loc 中维护。",
+                }
             return {"kind": "loc_related", "editable": False, "reason": "关联 loc 名称暂不支持直接编辑"}
         return {"kind": kind or "unknown", "editable": False, "reason": "该字段没有可编辑映射"}
 

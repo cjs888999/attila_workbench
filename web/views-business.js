@@ -1808,6 +1808,7 @@
       <div class="card panel">
         <div class="section-head">
           <div><h3 class="section-title">业务字段</h3><div class="section-sub">每个字段都显示实际来源；loc 字段显示命中的 key，沿关系字段显示目标行来源。带「编辑到工程」的字段会映射到具体表/行/列或 loc key；编辑前需要先在工程页创建工程并启用变更层。</div></div>
+          ${['factions','units','buildings','building_chains'].includes(type.id) ? `<div class="toolbar"><button class="btn btn-sm" id="biz-advanced-fields" ${session && session.edit_ready ? '' : 'disabled'} title="${session && session.edit_ready ? '编辑未显示在页面上的基础表字段' : '请先在工程页开启工程并选择当前编辑层'}">更多字段</button></div>` : ''}
         </div>
         ${sourceSummaryHtml(fieldSources, '字段来源汇总')}
         <div class="object-fields">${(detail.fields || []).map(fieldHtml).join('')}</div>
@@ -1833,6 +1834,8 @@
     });
     const exportDetail = root.querySelector('#biz-export-detail');
     if (exportDetail) exportDetail.addEventListener('click', () => openBusinessExportModal(detail));
+    const advancedFieldsBtn = root.querySelector('#biz-advanced-fields');
+    if (advancedFieldsBtn) advancedFieldsBtn.addEventListener('click', () => openAdvancedFieldsModal(detail));
     const editEffect = root.querySelector('#biz-edit-effect');
     if (editEffect) editEffect.addEventListener('click', () => openEffectEditorModal('effects', detail.key, 'edit'));
     bindModelCard(root, b, detail, modelInfo);
@@ -3926,6 +3929,86 @@
         },
       ],
     });
+  }
+
+  async function openAdvancedFieldsModal(detail) {
+    const session = S.session || {};
+    if (!session.edit_ready) {
+      const reasons = session.blocking_reasons || [];
+      AP.toast(reasons.length ? reasons.join('；') : '请先在工程页开启工程并选择当前编辑层', 'error', {
+        ms: 8000,
+        action: { label: '去工程页', onClick: () => { AP.go('projects'); } },
+      });
+      return;
+    }
+    let spec = null;
+    let modal = null;
+    modal = AP.showModal({
+      title: `更多字段：${(detail.type && detail.type.name_zh) || '业务对象'}`,
+      subtitle: `${detail.key} · 主键、自动索引和已显示字段不在此表单`,
+      wide: true,
+      html: '<div class="empty-state">加载基础表字段…</div>',
+      actions: [
+        { label: '取消' },
+        {
+          label: '保存更多字段', primary: true,
+          onClick: async (close) => {
+            if (!spec) throw new Error('字段尚未加载完成');
+            const values = {};
+            for (const group of spec.groups) {
+              const tableValues = {};
+              for (const field of group.fields) {
+                const el = modal.body.querySelector(`#adv-${group.table}-${field.name}`);
+                if (el) tableValues[field.name] = el.value;
+              }
+              values[group.table] = tableValues;
+            }
+            const res = await AP.post('/api/object/advanced-fields', {
+              type: detail.type.id, key: detail.key, values,
+            });
+            close();
+            await refreshAfterBusinessEdit();
+            AP.toast(`已写入更多字段（${AP.fmtCount((res.changes || []).length)} 项变化）`, 'success', { ms: 7000 });
+            return true;
+          },
+        },
+      ],
+    });
+    const saveButton = modal.overlay.querySelector('.modal-actions .btn-primary');
+    if (saveButton) saveButton.disabled = true;
+    try {
+      spec = await AP.get('/api/object/advanced-fields' + AP.query({
+        type: detail.type.id, key: detail.key,
+      }));
+      if (!spec.groups || !spec.groups.length) {
+        modal.body.innerHTML = '<div class="notice">没有可编辑的更多字段。</div>';
+        return;
+      }
+      const groups = [];
+      for (const group of spec.groups) {
+        const fieldHtml = [];
+        for (const field of group.fields) {
+          const id = `adv-${group.table}-${field.name}`;
+          const input = await renderEditInput(
+            field.input || { kind: 'text' }, field.value, id,
+          );
+          fieldHtml.push(`<div class="field"><label class="field-label" for="${esc(id)}">${esc(field.label || field.name)}${field.required ? ' *' : ''}</label>${input}</div>`);
+        }
+        groups.push(`<details class="card panel" open>
+          <summary class="small" style="cursor:pointer">${esc(group.name_zh || group.table)} · ${AP.fmtCount(group.fields.length)} 个字段</summary>
+          <div class="form-grid" style="margin-top:8px">${fieldHtml.join('')}</div>
+        </details>`);
+      }
+      modal.body.innerHTML = `<div class="stack" style="gap:10px;max-height:72vh;overflow:auto">
+        <div class="notice small">
+          这里是未在上方业务字段卡片里展示的主表/关联表列；保存只提交发生变化的字段。主键、自动索引、计算/聚合字段和已展示字段不在本表单。
+        </div>
+        ${groups.join('')}
+      </div>`;
+      if (saveButton) saveButton.disabled = false;
+    } catch (e) {
+      modal.body.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+    }
   }
 
   document.addEventListener('focusin', (ev) => {

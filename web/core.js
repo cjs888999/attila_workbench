@@ -290,6 +290,7 @@
   const NOTE_POST_PATHS = new Set([
     '/api/project/changes', '/api/project/file-changes',
     '/api/object/change', '/api/object/section/change',
+    '/api/object/advanced-fields',
     '/api/object/row/add', '/api/object/row/clone',
     '/api/object/effect/save', '/api/project/business-operation',
     '/api/model/slot/apply', '/api/model/slots/apply',
@@ -307,6 +308,7 @@
     '/api/project/file-changes': '写入资源文件改动',
     '/api/object/change': '编辑业务字段',
     '/api/object/section/change': '编辑关联区',
+    '/api/object/advanced-fields': '编辑更多字段',
     '/api/object/row/add': '新增业务对象',
     '/api/object/row/clone': '克隆业务对象',
     '/api/object/effect/save': '保存效果语义/数值',
