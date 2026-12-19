@@ -207,6 +207,139 @@ BUILDING_LEVEL_TEXT_FIELDS = [
     {"name": "description", "label": "长描述", "required": False},
 ]
 
+UNIT_FIELD_LABELS = {
+    # main_units
+    "main_units.unit": "兵种 key",
+    "main_units.land_unit": "陆地单位 key",
+    "main_units.unique_index": "唯一索引",
+    "main_units.additional_building_requirement": "额外建筑需求",
+    "main_units.campaign_cap": "战役数量上限",
+    "main_units.caste": "兵种类别",
+    "main_units.create_time": "招募回合",
+    "main_units.is_naval": "是否海军兵种",
+    "main_units.num_men": "人数",
+    "main_units.multiplayer_cap": "多人数量上限",
+    "main_units.multiplayer_cost": "多人招募费用",
+    "main_units.naval_unit": "海军单位",
+    "main_units.num_ships": "船只数",
+    "main_units.min_men_per_ship": "每船最少人数",
+    "main_units.max_men_per_ship": "每船最多人数",
+    "main_units.prestige": "声望",
+    "main_units.recruitment_cost": "招募费用",
+    "main_units.recruitment_movie": "招募影片",
+    "main_units.religion_requirement": "宗教需求",
+    "main_units.upkeep_cost": "维护费用",
+    "main_units.weight": "重量等级",
+    "main_units.campaign_total_cap": "战役总数量上限",
+    "main_units.resource_requirement": "资源需求",
+    "main_units.world_leader_only": "仅世界领袖",
+    "main_units.can_trade": "可交易",
+    "main_units.special_edition_mask": "特别版掩码",
+    "main_units.in_encyclopedia": "在图鉴",
+    "main_units.region_unit_resource_requirement": "地区单位资源需求",
+    "main_units.voiceover": "语音",
+    "main_units.ui_unit_group_land": "陆军 UI 组",
+    "main_units.ui_unit_group_naval": "海军 UI 组",
+    "main_units.tier": "等级",
+    # land_units
+    "land_units.accuracy": "精准度",
+    "land_units.ammo": "弹药",
+    "land_units.armour": "护甲",
+    "land_units.campaign_action_points": "战役行动点",
+    "land_units.category": "兵种类型",
+    "land_units.charge_bonus": "冲锋加成",
+    "land_units.class": "兵种分类",
+    "land_units.dismounted_charge_bonus": "下马冲锋加成",
+    "land_units.dismounted_melee_attack": "下马近战攻击",
+    "land_units.dismounted_melee_defence": "下马近战防御",
+    "land_units.historical_description_text": "历史描述 loc",
+    "land_units.key": "陆地单位 key",
+    "land_units.man_animation": "动作表",
+    "land_units.man_entity": "模型实体",
+    "land_units.melee_attack": "近战攻击",
+    "land_units.melee_defence": "近战防御",
+    "land_units.morale": "士气",
+    "land_units.bonus_hit_points": "额外生命",
+    "land_units.mount": "坐骑",
+    "land_units.num_animals": "动物数量",
+    "land_units.animal": "动物",
+    "land_units.num_mounts": "坐骑数量",
+    "land_units.primary_melee_weapon": "主近战武器",
+    "land_units.primary_missile_weapon": "主远程武器",
+    "land_units.rank_depth": "队列深度",
+    "land_units.shield": "盾牌",
+    "land_units.short_description_text": "短描述 loc",
+    "land_units.spacing": "间距",
+    "land_units.strengths_weaknesses_text": "强弱项 loc",
+    "land_units.supports_first_person": "支持第一人称",
+    "land_units.training_level": "训练等级",
+    "land_units.num_guns": "火炮数量",
+    "land_units.officers": "军官",
+    "land_units.articulated_record": "铰接记录",
+    "land_units.engine": "引擎",
+    "land_units.is_male": "男性",
+    "land_units.visibility_spotting_range_min": "最小视野范围",
+    "land_units.visibility_spotting_range_max": "最大视野范围",
+    "land_units.ability_global_recharge": "技能全局充能",
+    "land_units.attribute_group": "属性组",
+    "land_units.spot_dist_tree": "树木视野",
+    "land_units.spot_dist_scrub": "灌木视野",
+    "land_units.chariot": "战车",
+    "land_units.num_chariots": "战车数量",
+    "land_units.reload": "装填",
+    "land_units.loose_spacing": "松散队形",
+    "land_units.spotting_and_hiding": "视野与隐蔽",
+    "land_units.selection_vo": "选中语音",
+    "land_units.selected_vo_secondary": "选中语音（二）",
+    "land_units.selected_vo_tertiary": "选中语音（三）",
+    "land_units.hiding_scalar": "隐蔽系数",
+    "land_units.capture_power": "捕获力",
+    # 关联表
+    "land_units_to_unit_abilites_junctions.ability": "兵种技能",
+    "land_units_to_unit_abilites_junctions.land_unit": "陆地单位",
+    "units_to_groupings_military_permissions.unit": "兵种",
+    "units_to_groupings_military_permissions.military_group": "军事组",
+    "building_units_allowed.building": "建筑等级",
+    "building_units_allowed.unit": "兵种",
+    "building_units_allowed.faction": "派系",
+    "building_units_allowed.XP": "经验",
+    "building_units_allowed.enabled": "启用",
+    "building_units_allowed.conditions": "条件",
+    "building_units_allowed.key": "主键（自动）",
+    "units_custom_battle_permissions.faction": "派系",
+    "units_custom_battle_permissions.unit": "兵种",
+    "units_custom_battle_permissions.general_unit": "将领卫队",
+    "units_custom_battle_permissions.siege_unit_attacker": "攻城单位（攻方）",
+    "units_custom_battle_permissions.siege_unit_defender": "攻城单位（守方）",
+    "commander_unit_permissions.unit_key": "兵种",
+    "commander_unit_permissions.culture_key": "文化",
+    "commander_unit_permissions.faction_key": "派系",
+    "commander_unit_permissions.subculture_key": "子文化",
+    "units_to_exclusive_faction_permissions.key": "兵种",
+    "units_to_exclusive_faction_permissions.faction": "派系",
+    "units_to_exclusive_faction_permissions.allowed": "允许",
+    "unit_required_technology_junctions.unit_key": "兵种",
+    "unit_required_technology_junctions.technology_key": "科技",
+}
+
+UNIT_ASSOCIATION_SPECS = [
+    {"id": "abilities", "name_zh": "兵种技能", "table": "land_units_to_unit_abilites_junctions",
+     "fixed": {"land_unit": "new_land"}, "auto": [], "required": ["ability"], "min_rows": 0},
+    {"id": "military_groups", "name_zh": "军事组许可", "table": "units_to_groupings_military_permissions",
+     "fixed": {"unit": "new_unit"}, "auto": [], "required": ["military_group"], "min_rows": 0},
+    {"id": "buildings_allowed", "name_zh": "可招募建筑", "table": "building_units_allowed",
+     "fixed": {"unit": "new_unit"}, "auto": ["key"], "required": ["building"], "min_rows": 0},
+    {"id": "custom_battle", "name_zh": "自定义战斗许可", "table": "units_custom_battle_permissions",
+     "fixed": {"unit": "new_unit"}, "auto": [], "required": ["faction"], "min_rows": 0},
+    {"id": "commander_permissions", "name_zh": "将领卫队权限", "table": "commander_unit_permissions",
+     "fixed": {"unit_key": "new_unit"}, "auto": [], "required": [],
+     "required_any": ["culture_key", "faction_key", "subculture_key"], "min_rows": 0},
+    {"id": "exclusive_factions", "name_zh": "专属派系权限", "table": "units_to_exclusive_faction_permissions",
+     "fixed": {"key": "new_unit"}, "auto": [], "required": ["faction"], "min_rows": 0},
+    {"id": "required_technologies", "name_zh": "所需科技", "table": "unit_required_technology_junctions",
+     "fixed": {"unit_key": "new_unit"}, "auto": [], "required": ["technology_key"], "min_rows": 0},
+]
+
 
 class Workbench:
     def __init__(self):
@@ -2686,6 +2819,300 @@ class Workbench:
             "levels": len(level_map), "warnings": warnings,
             "changes": result.get("changes") or [],
         }
+
+    def unit_create_form_spec(self) -> dict:
+        """从零新建兵种弹窗的字段规格。"""
+        _project_id, sid, conns, svc, _meta = self._business_context()
+        try:
+            def fallback_value(field_type):
+                if "Boolean" in field_type:
+                    return False
+                if field_type in ("F32", "F64"):
+                    return 0.0
+                if re.search(r"(^|Optional)(I8|I16|I32|I64|U8|U16|U32|U64)$", field_type):
+                    return 0
+                return ""
+
+            def default_value(table, name, coldef):
+                if coldef.get("default_value") is not None:
+                    raw = coldef.get("default_value")
+                else:
+                    raw = fallback_value(str(coldef.get("field_type") or ""))
+                return self.projects._coerce(coldef.get("field_type"), raw)
+
+            def field_spec(table, name, coldef, hidden=False, auto=False, required=False):
+                default = "" if auto else default_value(table, name, coldef)
+                return {
+                    "name": name,
+                    "label": UNIT_FIELD_LABELS.get("%s.%s" % (table, name), name),
+                    "input": svc.resolver._input_spec(table, name),
+                    "hidden": bool(hidden),
+                    "auto": bool(auto),
+                    "required": bool(required and not auto),
+                    "default": default,
+                }
+
+            def required_col(coldef):
+                field_type = str(coldef.get("field_type") or "")
+                return (not field_type.startswith("Optional")
+                        and coldef.get("default_value") is None)
+
+            def base_fields(table, hidden_names):
+                columns = svc.resolver._table_columns(table)
+                fields = []
+                for name, coldef in columns.items():
+                    fields.append(field_spec(
+                        table, name, coldef,
+                        hidden=name in hidden_names,
+                        auto=name == "unique_index",
+                        required=required_col(coldef),
+                    ))
+                return fields
+
+            associations = []
+            for spec in UNIT_ASSOCIATION_SPECS:
+                table = spec["table"]
+                fixed = set((spec.get("fixed") or {}).keys())
+                auto = set(spec.get("auto") or [])
+                required = set(spec.get("required") or [])
+                columns = svc.resolver._table_columns(table)
+                fields = [
+                    field_spec(
+                        table, name, coldef,
+                        hidden=name in fixed,
+                        auto=name in auto,
+                        required=name in required,
+                    )
+                    for name, coldef in columns.items()
+                ]
+                associations.append({
+                    "id": spec["id"], "name_zh": spec["name_zh"], "table": table,
+                    "min_rows": int(spec.get("min_rows") or 0),
+                    "required_any": list(spec.get("required_any") or []),
+                    "fields": fields,
+                })
+            return {
+                "snapshot": sid,
+                "bases": [
+                    {"table": "main_units", "name_zh": "main_units 字段",
+                     "fields": base_fields("main_units", {"unit", "land_unit", "unique_index"})},
+                    {"table": "land_units", "name_zh": "land_units 字段",
+                     "fields": base_fields("land_units", {"key"})},
+                ],
+                "associations": associations,
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+
+    def unit_create(self, payload: dict | None = None, note: str | None = None) -> dict:
+        """从零写入一个新兵种；模型/单位卡从模板兵种复制。"""
+        session = self._edit_session()
+        active_id = session.get("open_project_id") or ""
+        layer_id = session.get("current_layer_id")
+        _project_id, sid, conns, svc, _meta = self._business_context(active_id)
+        payload = payload if isinstance(payload, dict) else {}
+        try:
+            new_unit = str(payload.get("unit") or "").strip()
+            new_land = str(payload.get("land_unit") or new_unit).strip()
+            display_name = str(payload.get("display_name") or "").strip()
+            template_unit = str(payload.get("model_template_unit") or "").strip()
+            if not new_unit:
+                raise ValueError("请填写新兵种 key")
+            if not new_land:
+                raise ValueError("请填写新陆地单位 key")
+            if not display_name:
+                raise ValueError("请填写兵种显示名")
+            if not template_unit:
+                raise ValueError("请选择一个模型/单位卡模板兵种")
+            if svc.resolver._row("main_units", new_unit):
+                raise ValueError("目标兵种 key 已存在：%s" % new_unit)
+            if svc.resolver._row("land_units", new_land):
+                raise ValueError("目标陆地单位 key 已存在：%s" % new_land)
+            template = svc.resolver._row("main_units", template_unit)
+            if not template:
+                raise KeyError("模板兵种不存在：%s" % template_unit)
+            template_data = template.get("data") or {}
+            template_land = str(template_data.get("land_unit") or "")
+            land_columns = svc.resolver._table_columns("land_units")
+            main_columns = svc.resolver._table_columns("main_units")
+
+            def required_names(table, columns, skip):
+                names = []
+                for name, coldef in columns.items():
+                    if name in skip:
+                        continue
+                    field_type = str(coldef.get("field_type") or "")
+                    if (not field_type.startswith("Optional")
+                            and coldef.get("default_value") is None):
+                        names.append(name)
+                return names
+
+            main_required = required_names("main_units", main_columns, {"unit", "land_unit", "unique_index"})
+            land_required = required_names("land_units", land_columns, {"key"})
+            changes = []
+            warnings = []
+            counts = {}
+            main_payload = payload.get("main_units") if isinstance(payload.get("main_units"), dict) else {}
+            land_payload = payload.get("land_units") if isinstance(payload.get("land_units"), dict) else {}
+            main_row = dict(main_payload)
+            main_row.update({
+                "unit": new_unit, "land_unit": new_land,
+                "unique_index": max(
+                    int(self._max_int_field_for(svc, "main_units", "unique_index")) + 1,
+                    15201,
+                ),
+            })
+            main_row = self._complete_building_row(svc, "main_units", main_row)
+            for name in main_required:
+                if main_row.get(name) in (None, ""):
+                    raise ValueError("main_units 需要填写：%s" % UNIT_FIELD_LABELS.get("main_units.%s" % name, name))
+            changes.append({
+                "kind": "db", "operation": "insert", "table_name": "main_units", "values": main_row,
+            })
+            counts["main_units"] = 1
+            land_row = dict(land_payload)
+            land_row["key"] = new_land
+            land_row = self._complete_building_row(svc, "land_units", land_row)
+            for name in land_required:
+                if land_row.get(name) in (None, ""):
+                    raise ValueError("land_units 需要填写：%s" % UNIT_FIELD_LABELS.get("land_units.%s" % name, name))
+            changes.append({
+                "kind": "db", "operation": "insert", "table_name": "land_units", "values": land_row,
+            })
+            counts["land_units"] = 1
+
+            loc_keys = list(dict.fromkeys([
+                "land_units_onscreen_name_%s" % new_unit,
+                "land_units_onscreen_name_%s" % new_land,
+            ]))
+            if new_unit and new_land and new_unit == new_land:
+                loc_keys = ["land_units_onscreen_name_%s" % new_unit]
+            for loc_key in loc_keys:
+                if svc.resolver._loc(loc_key) is not None:
+                    raise ValueError("目标 loc key 已存在：%s" % loc_key)
+
+            variants = svc.resolver._rows("unit_variants")
+            for row in variants:
+                data = row.get("data") or {}
+                if str(data.get("unit") or "") in (new_unit, new_land):
+                    raise ValueError("目标兵种已有 unit_variants 行：%s" % data.get("unit"))
+            src_unit_variants = [
+                dict(row.get("data") or {}) for row in variants
+                if str((row.get("data") or {}).get("unit") or "") == template_unit
+            ]
+            src_land_variants = [
+                dict(row.get("data") or {}) for row in variants
+                if str((row.get("data") or {}).get("unit") or "") == template_land
+            ]
+            if new_unit == new_land:
+                templates = src_land_variants or src_unit_variants
+                target_variants = [(new_unit, templates)]
+            else:
+                target_variants = [
+                    (new_unit, src_unit_variants or src_land_variants),
+                    (new_land, src_land_variants or src_unit_variants),
+                ]
+            variant_count = 0
+            seen_variants = set()
+            for target_key, templates in target_variants:
+                if not templates:
+                    raise ValueError("模型/单位卡模板没有 unit_variants 行：%s" % template_unit)
+                for source_variant in templates:
+                    item = dict(source_variant)
+                    item["unit"] = target_key
+                    item["name"] = target_key
+                    marker = (item.get("faction"), item.get("unit"))
+                    if marker in seen_variants:
+                        continue
+                    seen_variants.add(marker)
+                    changes.append({
+                        "kind": "db", "operation": "insert",
+                        "table_name": "unit_variants", "values": item,
+                    })
+                    variant_count += 1
+            counts["unit_variants"] = variant_count
+
+            next_keys = {}
+            for spec in UNIT_ASSOCIATION_SPECS:
+                table = spec["table"]
+                rows = payload.get(spec["id"]) if isinstance(payload.get(spec["id"]), list) else []
+                columns = svc.resolver._table_columns(table)
+                required = list(spec.get("required") or [])
+                required_any = list(spec.get("required_any") or [])
+                fixed = spec.get("fixed") or {}
+                auto = set(spec.get("auto") or [])
+                for item in rows:
+                    if not isinstance(item, dict):
+                        continue
+                    data = dict(item)
+                    for field, source in fixed.items():
+                        data[field] = new_unit if source == "new_unit" else new_land
+                    if table == "building_units_allowed" and "key" in auto:
+                        if "building_units_allowed" not in next_keys:
+                            next_keys["building_units_allowed"] = max(
+                                [int((row.get("data") or {}).get("key") or 0)
+                                 for row in svc.resolver._rows("building_units_allowed")] or [0]
+                            ) + 1
+                        data["key"] = next_keys["building_units_allowed"]
+                        next_keys["building_units_allowed"] += 1
+                    full = self._complete_building_row(svc, table, data)
+                    for name in required:
+                        if full.get(name) in (None, ""):
+                            raise ValueError("%s 需要填写：%s" % (
+                                spec["name_zh"],
+                                UNIT_FIELD_LABELS.get("%s.%s" % (table, name), name),
+                            ))
+                    if required_any and not any(full.get(name) not in (None, "") for name in required_any):
+                        raise ValueError("%s 至少填写一个限定：%s" % (
+                            spec["name_zh"], "、".join(required_any),
+                        ))
+                    changes.append({
+                        "kind": "db", "operation": "insert", "table_name": table, "values": full,
+                    })
+                counts[table] = len(rows)
+            if not counts.get("units_to_groupings_military_permissions"):
+                warnings.append("未填写军事组许可，兵种不会出现在招募/自定义战斗列表")
+            if not counts.get("building_units_allowed"):
+                warnings.append("未填写可招募建筑，兵种不会通过建筑解锁")
+            for loc_key in loc_keys:
+                changes.append({
+                    "kind": "loc", "operation": "insert", "key": loc_key, "new_text": display_name,
+                })
+
+            operation = {
+                "kind": "unit_create",
+                "name": "从零新建兵种：%s" % new_unit,
+                "source_type": "manual",
+                "source_detail": "units / %s / create" % new_unit,
+                "target": {
+                    "type": "unit", "unit": new_unit, "land_unit": new_land,
+                    "model_template_unit": template_unit,
+                },
+                "note": str(note or "").strip(),
+            }
+        finally:
+            for conn in conns:
+                conn.close()
+        result = self.projects.add_changes(
+            active_id, int(layer_id), changes, operation=operation,
+        )
+        return {
+            "snapshot": sid, "project_id": active_id, "layer_id": int(layer_id),
+            "operation_id": result.get("operation_id"), "revision": result.get("revision"),
+            "unit": new_unit, "land_unit": new_land, "display_name": display_name,
+            "model_template_unit": template_unit, "warnings": warnings,
+            "counts": counts, "changes": result.get("changes") or [],
+        }
+
+    def _max_int_field_for(self, svc, table: str, field: str) -> int:
+        maximum = 0
+        for row in svc.resolver._rows(table):
+            try:
+                maximum = max(maximum, int((row.get("data") or {}).get(field) or 0))
+            except (TypeError, ValueError):
+                continue
+        return maximum
 
     def table_rows(self, name: str, q: str = "", limit: int = 100, offset: int = 0) -> dict:
         limit = max(1, min(int(limit), 500))

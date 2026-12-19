@@ -297,7 +297,7 @@
     '/api/unitcard/save',
     '/api/action/unit/apply', '/api/action/table/create',
     '/api/business/faction/add-building-chain', '/api/business/building-chain/add-building',
-    '/api/business/building-chain/clone',
+    '/api/business/building-chain/clone', '/api/business/unit/create',
     '/api/startpos/import',
     '/api/ui/save',
   ]);
@@ -320,6 +320,7 @@
     '/api/business/faction/add-building-chain': '派系添加建筑链',
     '/api/business/building-chain/add-building': '建筑链添加建筑',
     '/api/business/building-chain/clone': '克隆建筑链',
+    '/api/business/unit/create': '从零新建兵种',
     '/api/startpos/import': '写入生成的 startpos',
     '/api/model/rename': '重命名模型',
     '/api/ui/save': '保存 UI 布局',

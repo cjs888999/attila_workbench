@@ -187,6 +187,7 @@
         <input id="biz-search" class="input" placeholder="按名称或 key 搜索…" autocomplete="off">
         <span class="spacer"></span>
         <span id="biz-total" class="muted small"></span>
+        ${b.typeId === 'units' ? `<button class="btn btn-sm" id="biz-create-unit" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? '填写完整兵种数据并从模板兵种复用模型/单位卡' : '请先在工程页开启工程并选择当前编辑层'}">新建兵种</button>` : ''}
         <button class="btn btn-sm btn-primary" id="biz-add" ${sessionReady ? '' : 'disabled'} title="${sessionReady ? (b.typeId === 'effects' ? '新增效果及实际效果' : '新增一条主表记录') : '请先在工程页开启工程并选择当前编辑层'}">新增</button>
         <button class="btn btn-sm" id="biz-export-list" title="按当前搜索条件导出全部匹配记录">导出 Excel</button>
       </div>
@@ -216,6 +217,8 @@
     });
     const addButton = root.querySelector('#biz-add');
     if (addButton) addButton.addEventListener('click', () => openRowFormModal(b.typeId, null, 'add'));
+    const createUnitButton = root.querySelector('#biz-create-unit');
+    if (createUnitButton) createUnitButton.addEventListener('click', () => openUnitCreateModal());
     root.querySelector('#biz-back-types').addEventListener('click', async () => {
       b.typeId = null;
       b.key = null;
@@ -2417,6 +2420,199 @@
         },
       ],
     });
+  }
+
+  async function openUnitCreateModal() {
+    let spec = null;
+    let modal = null;
+    let templateKey = '';
+    const uidBase = `uc${Date.now().toString(36)}`;
+    let uidSeq = 0;
+    let specById = new Map();
+    let templateResults = null;
+    let templateSelected = null;
+    const fieldHtml = async (field, id, value) => {
+      const input = await renderEditInput(field.input || { kind: 'text' }, value === undefined || value === null ? '' : value, id);
+      const hint = field.auto ? '<div class="field-hint">留空由后端自动生成</div>' : '';
+      return `<div class="field"><label class="field-label" for="${esc(id)}">${esc(field.label || field.name)}${field.required ? ' *' : ''}</label>${input}${hint}</div>`;
+    };
+    const associationRowHtml = async (assocSpec, uid, rowData) => {
+      const fields = [];
+      for (const field of assocSpec.fields) {
+        if (field.hidden) continue;
+        const id = `uc-${assocSpec.id}-${uid}-${field.name}`;
+        const value = rowData && Object.prototype.hasOwnProperty.call(rowData, field.name)
+          ? rowData[field.name] : field.default;
+        fields.push(await fieldHtml(field, id, value));
+      }
+      return `<div class="card panel" data-uc-row="${esc(assocSpec.id)}" data-uid="${esc(uid)}" style="padding:10px;margin:8px 0">
+        <div class="section-head" style="margin-bottom:6px">
+          <div><span class="section-title" style="font-size:13px">${esc(assocSpec.name_zh)}</span></div>
+          <button class="btn btn-sm btn-danger" data-uc-assoc-remove>删除此行</button>
+        </div>
+        <div class="form-grid">${fields.join('')}</div>
+      </div>`;
+    };
+    const addAssociationRow = async (assocSpec, rowData = {}) => {
+      const holder = modal && modal.body.querySelector(`#uc-rows-${assocSpec.id}`);
+      if (!holder) return;
+      const uid = `${uidBase}${++uidSeq}`;
+      holder.insertAdjacentHTML('beforeend', await associationRowHtml(assocSpec, uid, rowData));
+    };
+    const collectBase = (base) => {
+      const data = {};
+      for (const field of base.fields) {
+        if (field.hidden) continue;
+        const el = modal.body.querySelector(`#uc-${base.table}-${field.name}`);
+        if (!el) continue;
+        if (field.auto && el.value === '') continue;
+        data[field.name] = el.value;
+      }
+      return data;
+    };
+    const collectAssoc = (assocSpec) => {
+      const rows = [];
+      modal.body.querySelectorAll(`[data-uc-row="${assocSpec.id}"]`).forEach((rowEl) => {
+        const uid = rowEl.dataset.uid;
+        const item = {};
+        for (const field of assocSpec.fields) {
+          if (field.hidden) continue;
+          const el = modal.body.querySelector(`#uc-${assocSpec.id}-${uid}-${field.name}`);
+          if (!el) continue;
+          if (field.auto && el.value === '') continue;
+          item[field.name] = el.value;
+        }
+        rows.push(item);
+      });
+      return rows;
+    };
+    modal = AP.showModal({
+      title: '新建兵种',
+      subtitle: '完整填写 main_units / land_units 数据，模型和单位卡从模板兵种复用',
+      wide: true,
+      html: '<div class="empty-state">加载兵种字段…</div>',
+      actions: [
+        { label: '取消' },
+        {
+          label: '保存新兵种', primary: true,
+          onClick: async (close) => {
+            if (!spec) throw new Error('表单尚未加载完成');
+            const unit = (modal.body.querySelector('#uc-unit-key') || {}).value || '';
+            const landUnit = (modal.body.querySelector('#uc-land-key') || {}).value || '';
+            const display = (modal.body.querySelector('#uc-display-name') || {}).value || '';
+            if (!unit.trim()) throw new Error('请填写新兵种 key');
+            if (!display.trim()) throw new Error('请填写兵种显示名');
+            if (!templateKey) throw new Error('请选择模型/单位卡模板兵种');
+            const payload = {
+              unit: unit.trim(), land_unit: landUnit.trim(), display_name: display.trim(),
+              model_template_unit: templateKey,
+            };
+            for (const base of spec.bases) payload[base.table] = collectBase(base);
+            for (const assocSpec of spec.associations) payload[assocSpec.id] = collectAssoc(assocSpec);
+            const result = await AP.post('/api/business/unit/create', payload);
+            close();
+            await refreshAfterBusinessEdit();
+            const warning = (result.warnings || []).join('；');
+            AP.toast(`已新建兵种：${result.unit}${warning ? '（' + warning + '）' : ''}`, 'success', { ms: 9000 });
+            return true;
+          },
+        },
+      ],
+    });
+    try {
+      spec = await AP.get('/api/business/unit/form-spec');
+      specById = new Map(spec.associations.map((item) => [item.id, item]));
+      let baseHtml = '';
+      for (const base of spec.bases) {
+        const fields = [];
+        for (const field of base.fields) {
+          if (field.hidden) continue;
+          fields.push(await fieldHtml(field, `uc-${base.table}-${field.name}`, field.default));
+        }
+        baseHtml += `<details class="card panel" style="margin-top:10px" open>
+          <summary class="small" style="cursor:pointer">${esc(base.name_zh)}</summary>
+          <div class="form-grid" style="margin-top:8px">${fields.join('')}</div>
+        </details>`;
+      }
+      const assocHtml = spec.associations.map((assocSpec) => {
+        const requiredNote = assocSpec.required_any && assocSpec.required_any.length
+          ? `（至少填写一个限定：${assocSpec.required_any.join(' / ')}）` : '';
+        return `<details class="card panel" style="margin-top:10px">
+          <summary class="small" style="cursor:pointer">${esc(assocSpec.name_zh)}${esc(requiredNote)}</summary>
+          <div class="stack" style="gap:6px;margin-top:8px">
+            <div><button class="btn btn-sm" data-uc-assoc-add="${esc(assocSpec.id)}">添加${esc(assocSpec.name_zh)}行</button></div>
+            <div id="uc-rows-${esc(assocSpec.id)}"></div>
+          </div>
+        </details>`;
+      }).join('');
+      modal.body.innerHTML = `<div class="stack" style="gap:12px;max-height:72vh;overflow:auto">
+        <div class="notice small">
+          带 * 为必填。模型/单位卡模板只复制 <span class="mono">unit_variants</span>（以及其中的 variant / unit_card 绑定），不会复制模板的兵种数值、技能、军事组、建筑解锁或权限。新兵种至少需要一组军事组许可和一条可招募建筑行才会在战役招募/自定义战斗中出现。
+        </div>
+        <div class="form-grid">
+          <div class="field"><label class="field-label" for="uc-unit-key">新兵种 key *</label>
+            <input id="uc-unit-key" class="input mono" placeholder="cj_..." autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="uc-land-key">新陆地单位 key</label>
+            <input id="uc-land-key" class="input mono" placeholder="留空则与新兵种 key 相同" autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="uc-display-name">兵种显示名 *</label>
+            <input id="uc-display-name" class="input" autocomplete="off"></div>
+          <div class="field wide"><label class="field-label" for="uc-template-search">模型/单位卡模板兵种 *</label>
+            <input id="uc-template-search" class="input" placeholder="搜索兵种名称或 key…" autocomplete="off">
+            <div id="uc-template-results" class="stack" style="max-height:180px;overflow:auto;margin-top:6px"></div>
+            <div id="uc-template-selected" class="faint small">尚未选择</div></div>
+        </div>
+        ${baseHtml}
+        ${assocHtml}
+      </div>`;
+      templateResults = modal.body.querySelector('#uc-template-results');
+      templateSelected = modal.body.querySelector('#uc-template-selected');
+      const templateSearch = modal.body.querySelector('#uc-template-search');
+      const loadTemplateOptions = async (q) => {
+        if (!templateResults) return;
+        if (templateSelected && !templateKey) templateSelected.textContent = '正在搜索模板兵种…';
+        try {
+          const data = await AP.get('/api/objects' + AP.query({ type: 'units', q: q || '', limit: 30 }));
+          const items = data.items || [];
+          templateResults.innerHTML = items.map((item) => (
+            `<button class="btn btn-sm btn-ghost" data-pick-unit-template="${esc(item.key)}" title="${esc(item.key)}" style="text-align:left;display:block">${esc(item.display || item.key)} <span class="faint mono">${esc(item.key)}</span></button>`
+          )).join('') || '<div class="faint small">没有匹配的兵种。</div>';
+          if (templateSelected && !templateKey) templateSelected.textContent = items.length
+            ? `找到 ${items.length} 个模板兵种，点击选择` : '没有匹配的模板兵种';
+        } catch (e) {
+          templateResults.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+        }
+      };
+      if (templateSearch) {
+        templateSearch.addEventListener('input', AP.debounce(() => loadTemplateOptions(templateSearch.value.trim()), 250));
+      }
+      if (templateResults) {
+        templateResults.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('[data-pick-unit-template]');
+          if (!btn) return;
+          templateKey = btn.dataset.pickUnitTemplate || '';
+          if (templateSelected) templateSelected.textContent = '已选择：' + btn.textContent.trim();
+        });
+      }
+      await loadTemplateOptions('');
+      modal.body.addEventListener('click', async (ev) => {
+        const add = ev.target.closest('[data-uc-assoc-add]');
+        if (add) {
+          const assocSpec = specById.get(add.dataset.ucAssocAdd);
+          if (assocSpec) await addAssociationRow(assocSpec, {});
+          return;
+        }
+        const remove = ev.target.closest('[data-uc-assoc-remove]');
+        if (remove) {
+          const rowEl = remove.closest('[data-uc-row]');
+          if (rowEl) rowEl.remove();
+        }
+      });
+      for (const assocSpec of spec.associations) {
+        for (let i = 0; i < (assocSpec.min_rows || 0); i++) await addAssociationRow(assocSpec, {});
+      }
+    } catch (e) {
+      modal.body.innerHTML = `<div class="notice error">${esc(e.message || String(e))}</div>`;
+    }
   }
 
   async function openBuildingChainManualModal(detail, b) {

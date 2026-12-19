@@ -154,6 +154,8 @@ class Handler(BaseHTTPRequestHandler):
                     q1("project_id") or None))
             elif path == "/api/business/building-level/form-spec":
                 self.send_json(wb.building_level_form_spec())
+            elif path == "/api/business/unit/form-spec":
+                self.send_json(wb.unit_create_form_spec())
             elif path == "/api/business/building-levels":
                 self.send_json(wb.building_level_options(
                     q1("chain"), q1("exclude_chain"), q1("q"),
@@ -433,6 +435,8 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("display_name", "")), str(body.get("level_prefix", "")),
                     note=body.get("note"),
                 ))
+            elif path == "/api/business/unit/create":
+                self.send_json(wb.unit_create(body, note=body.get("note")))
             elif path == "/api/model/slot/apply":
                 self.send_json(wb.model_slot_apply(
                     str(body.get("type", "")), str(body.get("key", "")),
