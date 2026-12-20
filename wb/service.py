@@ -7236,6 +7236,53 @@ class Workbench:
                 part["role_label"] = ""
         return parts
 
+    def _unit_card_mount_pose_offset(self, view, mount_type: str) -> dict:
+        """读取坐骑自身站立动画的根骨位移。
+
+        骑手 RIDER_STAND 的根骨已经在坐骑站立坐标系中；如果坐骑仍用绑定
+        姿势，马根骨比站立姿势落后 0.724 米，骑手视觉上就会落到马颈上。
+        目前只补马：骆驼/象的 stand 根位移会改变当前已确认的卡面构图，
+        等单独确认后再接入。
+        """
+        entry = {
+            "horse": (
+                "horse_r2",
+                "animations/rome2/riders/horse_rider/cycles/horse/horse_stand.anim",
+            ),
+        }.get(str(mount_type or "").strip().casefold())
+        if not entry:
+            return {}
+        skeleton_name, anim_path = entry
+        try:
+            skeleton_content, _source, _change = self._view_resource_content(
+                view, "animations/skeletons/%s.anim" % skeleton_name,
+            )
+            anim_content, _source, _change = self._view_resource_content(
+                view, anim_path,
+            )
+            if not skeleton_content or not anim_content:
+                return {}
+            skeleton = skeleton_tools.parse_skeleton_anim(skeleton_content)
+            clip = skeleton_tools.parse_animation_anim(anim_content, 0, skeleton)
+            bones = skeleton.get("bones") or []
+            root_index = next(
+                (index for index, bone in enumerate(bones) if bone.get("parent") == -1),
+                0,
+            )
+            rest_world = bones[root_index].get("world") if bones else None
+            pose_bones = clip.get("bones") or []
+            pose_world = pose_bones[root_index].get("world") if len(pose_bones) > root_index else None
+            if not rest_world or not pose_world:
+                return {}
+            return {
+                "x": round(float(pose_world[0][3]) - float(rest_world[0][3]), 6),
+                "y": round(float(pose_world[1][3]) - float(rest_world[1][3]), 6),
+                "z": round(float(pose_world[2][3]) - float(rest_world[2][3]), 6),
+                "source": anim_path,
+            }
+        except Exception:
+            return {}
+
     def _unit_card_companions(self, view, info: dict) -> list[dict]:
         """解析会随单位卡一起出现的坐骑和动物（只用于卡面拼装）。
 
@@ -7256,7 +7303,7 @@ class Workbench:
                 if mount_parts:
                     mount_type = str(action.get("mount_type") or "").strip().casefold()
                     names = {"horse": "战马", "camel": "骆驼", "elephant": "战象"}
-                    companions.append({
+                    companion = {
                         "kind": "mount",
                         "name": names.get(mount_type, "坐骑"),
                         "key": mount_key,
@@ -7264,7 +7311,11 @@ class Workbench:
                         "variant": mount_variant,
                         "variant_path": mount_path,
                         "parts": mount_parts,
-                    })
+                    }
+                    root_offset = self._unit_card_mount_pose_offset(view, mount_type)
+                    if root_offset:
+                        companion["pose_root_offset"] = root_offset
+                    companions.append(companion)
         land_unit = str(action.get("land_unit") or "").strip()
         if land_unit:
             land_row = (self._view_table_rows(view, "land_units") or {}).get(land_unit) or {}

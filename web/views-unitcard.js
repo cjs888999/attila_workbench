@@ -1245,6 +1245,14 @@
           group.position.y += -box.min.y;
           group.position.x += 0;
           group.position.z += 0;
+          // 坐骑自身的 IDLE 动画根骨与绑定姿势可能不在同一位置；不补这段
+          // 位移时马会整体偏后，骑手看起来坐在马颈上。
+          const rootOffset = companion.pose_root_offset || null;
+          if (rootOffset) {
+            group.position.x += Number(rootOffset.x) || 0;
+            group.position.y += Number(rootOffset.y) || 0;
+            group.position.z += Number(rootOffset.z) || 0;
+          }
         } else {
           group.position.y += groundY - box.min.y;
           group.position.x += side * (riderHalf + 0.12 + size.x / 2);
