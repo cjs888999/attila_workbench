@@ -620,7 +620,7 @@
     )).join('');
     holder.innerHTML = `
       <div class="kv"><div class="kv-key">已加载</div><div class="kv-val small">${AP.fmtCount(report.material_count || 0)} 个材质 · ${AP.fmtCount(report.texture_count || 0)} 张贴图 · 缺失 ${AP.fmtCount(report.missing_count || 0)} 张</div></div>
-      <div class="notice small">已应用：Diffuse、Normal、TINT、队伍色 Mask（mask0/1/2 通道重映射）、SkinMask（粗糙度/高光调制）、Specular（高光强度）、GlossMap（粗糙度）、DecalDiffuse（结合 DecalMask）、DecalNormal、DecalDirtmap/DecalDirtmask（法线叠加）。Diffuse/Mask/Gloss/Specular/SkinMask/Decal 走 UV1，Normal 和 DecalDirtmap 走 UV0。皮肤、头发、胡须、眼睛和牙齿不套队伍色 Mask。</div>
+      <div class="notice small">已应用：Diffuse、Normal、TINT、队伍色 Mask（mask0/1/2 通道重映射）、SkinMask（粗糙度/高光调制）、Specular（高光强度）、GlossMap（粗糙度）、DecalDiffuse（结合 DecalMask）、DecalNormal、DecalDirtmap/DecalDirtmask（法线叠加）。全部使用 UV0（RPFM glTF 的 TEXCOORD_1 是退化数据，不能作为贴图 UV）。皮肤、头发、胡须、眼睛和牙齿不套队伍色 Mask。</div>
       ${missing.length ? `<details style="margin-top:8px"><summary>缺失贴图（显示前 ${missing.length} 条）</summary><div style="overflow:auto"><table class="table"><thead><tr><th>材质</th><th>类型</th><th>路径</th></tr></thead><tbody>${missingRows}</tbody></table></div></details>` : ''}
     `;
   }
@@ -841,6 +841,13 @@
         const copy = item && item.clone ? item.clone() : item;
         if (copy) {
           copy.name = `uc_${partIndex}_${meshIndex}` + (originals.length > 1 ? `_${materialIndex}` : '');
+          // RPFM 导出的 glTF 把 baseColor 标成 texCoord=1，但 RigidModel 的
+          // TEXCOORD_1 是退化数据；显式指定 UV0，避免支持 texture.channel 的
+          // Three.js 版本把贴图采到第二套 UV。
+          for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) {
+            const texture = copy[key];
+            if (texture && 'channel' in texture) texture.channel = 0;
+          }
         }
         return copy;
       });

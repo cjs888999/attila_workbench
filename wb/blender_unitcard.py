@@ -203,10 +203,14 @@ def set_image_uv(image_node, uv_name):
 
 
 def assign_texture_uv_channels(scene):
-    """Attila 的 diffuse/mask/gloss/decal 用 UV1，正常贴图用 UV0。
+    """把所有 RigidModel 材质贴图显式连到 UV0。
 
-    RPFM 的 glTF 会写 baseColor texCoord=1、normal texCoord=0，但前端
-    GLTFExporter 再导出时会丢掉 texCoord；这里在 Blender 侧显式补回。
+    RPFM 导出的 glTF 会把 baseColor 标成 texCoord=1，但实际 RigidModel 的
+    TEXCOORD_1 在这些模型上是退化数据（V 恒为 -1，只有 U 变化），并不是
+    真正的第二套贴图 UV；真正可用的贴图 UV 是 TEXCOORD_0。此前按 glTF
+    元数据把 Diffuse/Mask/Gloss/Specular/Decal 连到 UV1，结果大量盔甲、
+    衣服和盾牌贴图都采到了纹理图集的空白背景，表现为无纹理或玻璃感。
+    这里统一使用 UV0，并保留 Normal 的 UV0 采样。
     """
     for material in bpy.data.materials:
         bsdf = principled_of(material)
@@ -214,7 +218,7 @@ def assign_texture_uv_channels(scene):
             continue
         base_node = base_color_image_node(material)
         if base_node:
-            set_image_uv(base_node, "UVMap.001")
+            set_image_uv(base_node, "UVMap")
         normal_node = normal_map_node_of(bsdf)
         if normal_node:
             color_input = normal_node.inputs.get("Color")
