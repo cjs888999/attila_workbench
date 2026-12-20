@@ -1656,6 +1656,7 @@ window.AP_I18N_EN = {
   "官方兵牌（暖主光 + 冷补光）": "Official card (warm key + cool fill)",
   "工作室（中性）": "Studio (neutral)",
   "日光（暖色）": "Sunlight (warm)",
+  "已应用：Diffuse、Normal、TINT、队伍色 Mask（mask0/1/2 通道重映射）、SkinMask（粗糙度/高光调制）、Specular（高光强度）、GlossMap（粗糙度）、DecalDiffuse（结合 DecalMask）、DecalNormal、DecalDirtmap/DecalDirtmask（法线叠加）。Diffuse/Mask/Gloss/Specular/SkinMask/Decal 走 UV1，Normal 和 DecalDirtmap 走 UV0。皮肤、头发、胡须、眼睛和牙齿不套队伍色 Mask。": "Applied: Diffuse, Normal, TINT, faction-colour Mask (mask0/1/2 channel remapping), SkinMask (roughness/specular modulation), Specular (specular intensity), GlossMap (roughness), DecalDiffuse (with DecalMask), DecalNormal, and DecalDirtmap/DecalDirtmask (normal overlay). Diffuse/Mask/Gloss/Specular/SkinMask/Decal use UV1; Normal and DecalDirtmap use UV0. Skin, hair, beards, eyes and teeth do not use faction-colour masks.",
   "兵种 key": "Unit key",
   "陆地单位 key": "Land unit key",
   "等级": "Tier",

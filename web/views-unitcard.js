@@ -620,7 +620,7 @@
     )).join('');
     holder.innerHTML = `
       <div class="kv"><div class="kv-key">已加载</div><div class="kv-val small">${AP.fmtCount(report.material_count || 0)} 个材质 · ${AP.fmtCount(report.texture_count || 0)} 张贴图 · 缺失 ${AP.fmtCount(report.missing_count || 0)} 张</div></div>
-      <div class="notice small">已应用：队伍色 Mask（mask0/1/2 通道重映射）、DecalDiffuse、GlossMap 粗糙度；Diffuse/Mask/Gloss/Decal 走 UV1，Normal 走 UV0。皮肤、头发、胡须、眼睛和牙齿不套队伍色 Mask。已加载但仍未参与着色：Specular、SkinMask；DecalDirtmap 实际是补充法线贴图，未当作颜色叠加。</div>
+      <div class="notice small">已应用：Diffuse、Normal、TINT、队伍色 Mask（mask0/1/2 通道重映射）、SkinMask（粗糙度/高光调制）、Specular（高光强度）、GlossMap（粗糙度）、DecalDiffuse（结合 DecalMask）、DecalNormal、DecalDirtmap/DecalDirtmask（法线叠加）。Diffuse/Mask/Gloss/Specular/SkinMask/Decal 走 UV1，Normal 和 DecalDirtmap 走 UV0。皮肤、头发、胡须、眼睛和牙齿不套队伍色 Mask。</div>
       ${missing.length ? `<details style="margin-top:8px"><summary>缺失贴图（显示前 ${missing.length} 条）</summary><div style="overflow:auto"><table class="table"><thead><tr><th>材质</th><th>类型</th><th>路径</th></tr></thead><tbody>${missingRows}</tbody></table></div></details>` : ''}
     `;
   }
