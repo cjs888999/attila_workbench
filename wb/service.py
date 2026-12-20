@@ -34,6 +34,7 @@ from . import models as model_tools
 from . import actions as action_tools
 from . import skeleton as skeleton_tools
 from . import model_preview as model_preview_tools
+from . import model_gltf_fix
 from .util import key_text, make_row_key
 
 
@@ -4375,6 +4376,7 @@ class Workbench:
         preview_dir = cfgmod.CACHE_DIR / "model_preview"
         preview_dir.mkdir(parents=True, exist_ok=True)
         temp_path = preview_dir / ("export_" + os.urandom(8).hex() + ".gltf")
+        raw_result = None
         with self.rpfm.op_lock:
             self.rpfm.ensure_running()
             session = self.rpfm.session()
@@ -4404,6 +4406,15 @@ class Workbench:
                 }, timeout=900)
                 if not ok:
                     raise RpfmError("RPFM export_gltf 失败：%s" % result)
+                # RPFM export_gltf currently mis-maps Attila vertex attributes:
+                # UVs receive normals, NORMAL receives a tangent, etc.  Read the
+                # decoded RigidModel and repair the generated glTF from it.
+                ok, raw_result = session.call_tool("read_file", {
+                    "file": {"source": source, "path": rigid_path},
+                    "format": "decoded",
+                }, timeout=900)
+                if not ok:
+                    raw_result = None
             finally:
                 if pack_key:
                     try:
@@ -4423,6 +4434,19 @@ class Workbench:
                 temp_path.unlink()
             except Exception:
                 pass
+        if raw_result is not None:
+            rigid = model_gltf_fix.extract_rigid(raw_result)
+            if rigid is not None:
+                try:
+                    stats = model_gltf_fix.fix_gltf_attributes(gltf, rigid)
+                    gltf.setdefault("extras", {})["wbAttributeFix"] = stats
+                    gltf.setdefault("extras", {})["wbAttachmentPoints"] = (
+                        model_gltf_fix.extract_attachment_points(rigid)
+                    )
+                except Exception:
+                    gltf.setdefault("extras", {})["wbAttributeFix"] = {
+                        "patched": 0, "skipped": 0,
+                    }
         return gltf
 
     def _model_rigid_skin_data(self, rigid_path: str, pack_path: str = "",
@@ -4564,6 +4588,7 @@ class Workbench:
                 except Exception:
                     skin_data = None
             cache_key = model_tools.sha256_text("|".join([
+                "gltf_attr_fix_2",
                 str(view["sid"]), pack_path, rigid_path, str(record.get("size") or 0),
             ]))
             cache_dir = cfgmod.CACHE_DIR / "model_preview"
@@ -4580,6 +4605,9 @@ class Workbench:
                         "rigid_count": len(rigid_paths), "gltf": gltf,
                         "snapshot": view["sid"], "project_id": view.get("project_id"),
                         "cached": True,
+                        "attachments": (
+                            (gltf.get("extras") or {}).get("wbAttachmentPoints") or []
+                        ),
                     }
                     if skin_data is not None:
                         result["skin"] = skin_data
@@ -4595,6 +4623,9 @@ class Workbench:
                 "rigid_count": len(rigid_paths), "gltf": gltf,
                 "snapshot": view["sid"], "project_id": view.get("project_id"),
                 "cached": False,
+                "attachments": (
+                    (gltf.get("extras") or {}).get("wbAttachmentPoints") or []
+                ),
             }
             if skin_data is not None:
                 result["skin"] = skin_data

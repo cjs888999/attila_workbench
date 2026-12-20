@@ -729,6 +729,46 @@
     const gltfCache = new Map();
     const loader = new THREE.GLTFLoader();
 
+    function resolveAttachmentPoint(part, partIndex) {
+      const name = String(part.attach_point || '');
+      if (!name || part.attach_bone || part.hand || part.role || part.weapon_kind) {
+        return null;
+      }
+      const slot = part.slot_path || [];
+      const parentSlot = slot.slice(0, -1);
+      if (!parentSlot.length) return null;
+      const parentKey = parentSlot.join('/');
+      // First prefer the parent slot (the usual helmet → crest relation); only
+      // fall back to any loaded part when a VMD points at a shared attachment.
+      for (let pass = 0; pass < 2; pass++) {
+        for (let index = 0; index < partIndex; index++) {
+          const other = rigParts[index];
+          if (!other) continue;
+          const otherSlot = other.part.slot_path || [];
+          if (pass === 0
+              && (otherSlot.length !== parentSlot.length || otherSlot.join('/') !== parentKey)) {
+            continue;
+          }
+          const found = (other.attachments || []).find(
+            (item) => item && item.name === name && (item.matrix || []).length >= 16,
+          );
+          if (!found) continue;
+          const def = ((st.preview && st.preview.skeleton_bones) || [])[Number(found.bone_index)];
+          const bone = def ? boneWorld[def.name] : null;
+          if (!bone) continue;
+          const local = new THREE.Matrix4().set(...found.matrix);
+          return {
+            attachment: found,
+            bone,
+            boneName: def.name,
+            local,
+            world: new THREE.Matrix4().multiplyMatrices(bone.matrixWorld, local),
+          };
+        }
+      }
+      return null;
+    }
+
     function buildSkeletonFrame(defs, targetScene) {
       if (!defs.length) return null;
       const bones = [];
@@ -1104,7 +1144,11 @@
             material.needsUpdate = true;
           }
         });
-        return { model, skin: data.skin || null };
+        return {
+          model,
+          skin: data.skin || null,
+          attachments: data.attachments || [],
+        };
       })();
       gltfCache.set(path, promise);
       return promise;
@@ -1201,9 +1245,14 @@
           const model = loaded.model;
           const skin = loaded.skin;
           if (!alive) return;
-          rigParts[index] = { part, model, skin };
+          rigParts[index] = { part, model, skin, attachments: loaded.attachments || [] };
           const holder = new THREE.Group();
           const bodyPart = skeletonFrame && !part.attach_point;
+          const attachment = bodyPart ? null : resolveAttachmentPoint(part, index);
+          if (attachment) {
+            part.attach_bone = attachment.boneName;
+            part.attach_mode = 'point';
+          }
           if (bodyPart) {
             const group = buildLodGroup(model, skin, !!skin, index);
             if (group) {
@@ -1217,7 +1266,10 @@
             holder.matrixAutoUpdate = false;
             const attachBone = part.attach_bone || part.hand || '';
             const handBone = attachBone ? boneWorld[attachBone] : null;
-            if (handBone) {
+            if (attachment) {
+              holder.matrix.copy(attachment.world);
+              holder.userData.attachBone = attachment.boneName;
+            } else if (handBone) {
               const position = new THREE.Vector3().setFromMatrixPosition(handBone.matrixWorld);
               const matrix = new THREE.Matrix4();
               const role = part.role || '';

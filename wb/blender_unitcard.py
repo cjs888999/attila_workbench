@@ -135,8 +135,13 @@ def fix_normal_maps(scene):
         alpha = pixels[..., 3]
         if not (float(red.min()) > 0.99 and float(blue.max()) < 0.01 and float(alpha.max()) > 0.1):
             continue
-        nx = green * 2.0 - 1.0
-        ny = alpha * 2.0 - 1.0
+        # CA DXT5 normal maps store X in alpha and Y in green (the same
+        # packing the game shader reads through the W/G swizzle).  The
+        # green channel is Y-flipped for Blender/OpenGL's tangent-space
+        # convention; R is a constant 1.0 and is multiplied in by the game
+        # shader's X reconstruction.
+        nx = red * alpha * 2.0 - 1.0
+        ny = 1.0 - green * 2.0
         nz = np.sqrt(np.maximum(0.0, 1.0 - nx * nx - ny * ny))
         fixed = np.empty_like(pixels)
         fixed[..., 0] = nx * 0.5 + 0.5
