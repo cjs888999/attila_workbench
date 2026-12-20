@@ -63,7 +63,7 @@ CARD_POSE_LABEL_ORDER = (
 )
 
 CARD_POSE_STANDING_LABEL = "standing"
-CARD_POSE_STANDING_NAME = "固定站姿（默认）"
+CARD_POSE_STANDING_NAME = "固定站姿（备用）"
 
 CARD_POSE_LABEL_NAMES = {
     "AIM": "瞄准",
@@ -7147,11 +7147,12 @@ class Workbench:
 
     def _unit_card_assign_roles(self, parts: list[dict], info: dict,
                                 land_row: dict | None = None) -> list[dict]:
-        """给 VMD 部件标注主武器/盾牌/背后，供固定站姿和 Blender 骨架使用。
+        """给 VMD 部件标注主武器/盾牌/背后，供 UI 分类和缺省插槽回退使用。
 
         判定规则：远程单位优先取 missile 部件作主武器，否则取 melee 主武器；
         盾牌单独走左手；其余武器、弹药和副武器放背后。分类来自当前 VMD
-        顶层槽位的武器分类（model.slots[].weapon）。
+        顶层槽位的武器分类（model.slots[].weapon）。游戏姿势下武器优先按
+        VMD attach_point 的原生骨骼插槽摆放，这里的角色映射只作回退。
         """
         slots = (info.get("model") or {}).get("slots") or []
         action = info.get("action") or {}
@@ -7240,7 +7241,8 @@ class Workbench:
 
         单位顶层 VMD 只描述骑手；坐骑外观来自 mounts.variant，动物（战犬）
         来自 land_units.animal 对应的 animal_<animal>.variantmeshdefinition。
-        这些部件在卡面里保持模型的静止站姿，放在人物旁边，不参与骑手骨架蒙皮。
+        这些部件在卡面里保持模型的静止站姿，不参与骑手骨架蒙皮；骑乘姿势
+        放在骑手下方，非骑乘姿势和动物放在人物旁边。
         """
         action = info.get("action") or {}
         companions = []
@@ -7513,10 +7515,25 @@ class Workbench:
             pose_error = ""
             pose = standing
             requested_pose = str(pose_label or "").strip()
+            auto_pose = not requested_pose
             try:
                 pose_context = self._unit_card_pose_context(view, action, land_row)
+                labels = pose_context.get("labels") or {}
+                if auto_pose:
+                    mounted = bool(pose_context.get("mounted"))
+                    game_options = list(pose_context.get("options") or [])
+                    default_label = "RIDER_STAND" if mounted else "STAND"
+                    if default_label in labels:
+                        requested_pose = default_label
+                    elif mounted:
+                        requested_pose = next(
+                            (label for label in game_options if label.startswith("RIDER_")),
+                            "",
+                        )
+                    else:
+                        requested_pose = game_options[0] if game_options else ""
                 if requested_pose and requested_pose != CARD_POSE_STANDING_LABEL:
-                    if requested_pose not in (pose_context.get("labels") or {}):
+                    if requested_pose not in labels:
                         pose_error = "没有这个动作：%s" % requested_pose
                     else:
                         pose_result = self._unit_card_select_pose(
@@ -7526,6 +7543,8 @@ class Workbench:
                             pose = pose_result["pose"]
                             pose_selected = pose_result["selected"]
                             pose_error = ""
+                            if auto_pose:
+                                pose_selected["requested"] = False
                         else:
                             pose_error = pose_result.get("error") or ""
             except Exception as exc:
@@ -7613,10 +7632,10 @@ class Workbench:
             "skeleton": skeleton_name,
             "skeleton_bones": skeleton_bones,
             "pose": (pose_selected or {}).get("label") or "standing",
-            "pose_options": [{
+            "pose_options": ([{
                 "label": CARD_POSE_STANDING_LABEL,
                 "name": CARD_POSE_STANDING_NAME,
-            }] + [
+            }] if not (pose_context.get("options") or []) else []) + [
                 {
                     "label": label,
                     "name": CARD_POSE_LABEL_NAMES.get(label, label),
